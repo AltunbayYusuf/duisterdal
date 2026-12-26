@@ -406,6 +406,20 @@ export function fountain(s) {
   return s;
 }
 export function board(s) { s.box(0.2, 2.4, 0.2, -1.1, 1.2, 0, '#5a3a22', T.BARK).box(0.2, 2.4, 0.2, 1.1, 1.2, 0, '#5a3a22', T.BARK).box(2.4, 1.4, 0.12, 0, 1.6, 0, '#a8783e', T.PLANK, { c: 1 }).box(2.8, 0.2, 0.6, 0, 2.46, 0, '#a8442e', T.ROOF, { c: 0 }); for (const [x, y, c] of [[-0.7, 1.8, '#f4ecd8'], [-0.1, 1.5, '#f0e0b0'], [0.6, 1.85, '#f4ecd8'], [0.7, 1.3, '#f0e0b0'], [-0.6, 1.2, '#f4ecd8']]) s.box(0.42, 0.5, 0.03, x, y, 0.08, c, T.PLAIN, { c: 0 }).box(0.06, 0.06, 0.04, x, y + 0.2, 0.1, '#c23a2e', T.PLAIN, { c: 0 }); return s; }
+/** Het vuur van de huurlingen: tenten, boomstammen, een rek met wapens en een stropop om op te slaan. */
+export function mercCamp(s) {
+  s.fire(0, 0, 1.15).put('boomstam', 0, 2, { s: 0.8 }).put('boomstam', -2.1, 0.7, { q: 1, s: 0.75 }).put('boomstam', 2.2, 0.9, { q: 1, s: 0.75 });
+  tent(s, 4.6, -4.4, '#8a3f4a', 3, 1); tent(s, -0.4, -6.2, '#4a5f8a', 0, 1.05);
+  // Wapenrek
+  s.box(0.16, 1.5, 0.16, -4.9, 0.75, -2.4, '#5a3a22', T.BARK).box(0.16, 1.5, 0.16, -4.9, 0.75, 0, '#5a3a22', T.BARK).box(0.14, 0.14, 2.6, -4.9, 1.32, -1.2, '#7a5230', T.PLANK, { c: 0 }).box(0.14, 0.14, 2.6, -4.9, 0.5, -1.2, '#7a5230', T.PLANK, { c: 0 });
+  for (const [z, c, h] of [[-2, '#b8c4d4', 1.5], [-1.45, '#d8b45a', 1.7], [-0.85, '#b8c4d4', 1.35], [-0.35, '#8fa8c8', 1.6]]) s.box(0.07, h, 0.12, -4.76, h / 2 + 0.1, z, '#6b4526', T.BARK, { c: 0, r: [0, 0, 0.14] }).box(0.06, 0.42, 0.22, -4.86, h + 0.12, z, c, T.METAL, { c: 0, r: [0, 0, 0.14] });
+  // Stropop met een emmer op zijn hoofd
+  s.box(0.16, 2, 0.16, 5, 1, 2, '#5a3a22', T.BARK).box(0.62, 0.8, 0.42, 5, 1.2, 2, '#d8b450', T.THATCH, { c: 0 }).box(1.5, 0.16, 0.16, 5, 1.45, 2, '#6b4526', T.BARK, { c: 0 }).box(0.42, 0.4, 0.42, 5, 1.82, 2, '#e0c060', T.THATCH, { c: 0 }).box(0.5, 0.26, 0.5, 5, 2.08, 2, '#8a8f9a', T.METAL, { c: 0 }).box(0.3, 0.3, 0.05, 5, 1.24, 1.78, '#c8402e', T.CLOTH, { c: 0 });
+  s.put('krat', 2.6, -6.6).put('ton', 3.6, -7.2).put('ton', -3.4, -5.6);
+  // Vaandel met een gouden munt: hier wordt betaald
+  s.box(0.22, 4.4, 0.22, -4, 2.2, 3.4, '#5a3a22', T.BARK).banner(-4, 3.56, 4.1, '#7a2f3f', 1, 1.9);
+  return s.torch(5.4, -1.4);
+}
 /** Put zonder bodem achter het dorp. */
 export function abyss(s) {
   for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, h = rand(0.6, 2.4, s.rng); if (i % 7 === 0) continue; s.box(2.1, h, 1.1, sin(a) * 4.6, h / 2, cos(a) * 4.6, i % 2 ? '#4a4460' : '#3f3a52', T.STONE, { r: [0, a, 0], c: 1 }); }

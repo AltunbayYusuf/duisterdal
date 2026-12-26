@@ -6,7 +6,8 @@ import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
 import { HARD } from '../data/hard.js';
 import { FISH } from '../data/fish.js';
 import { cleared, countHard } from './hard.js';
-import { GIANT_SPOTS } from '../world/layout.js';
+import { bondRank } from './hire.js';
+import { GIANT_SPOTS, VILLAGE } from '../world/layout.js';
 import { fmt, pick, polar, randInt } from '../core/util.js';
 
 export const questDef = (p, id) => QUESTS[id] || p.quests.offers[id];
@@ -36,7 +37,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
+  const have = { bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -78,7 +79,8 @@ export function questGoal(g, id) {
     if (a >= b) continue;
     if (goal.type === 'boss') return door(goal.zone);
     if (goal.type === 'pages') return door(STORY.find((z) => !p.pages.includes(z)));
-    if (['secret', 'riddle', 'riddles'].includes(goal.type)) return door(STORY.filter((z) => p.level >= ZONES[z].dungeon.levels[0] - 1).at(-1) || 'weide');
+    if (goal.type === 'hire' || (['duo', 'bond'].includes(goal.type) && !p.hire)) return { x: VILLAGE.mercs[0], z: VILLAGE.mercs[1], label: 'Huurlingen' };
+    if (['secret', 'riddle', 'riddles', 'duo'].includes(goal.type)) return door(STORY.filter((z) => p.level >= ZONES[z].dungeon.levels[0] - 1).at(-1) || 'weide');
     if (goal.type === 'visit') return { ...pickXZ(OUTPOSTS[goal.zone]), label: OUTPOSTS[goal.zone].name };
     if (goal.type === 'giant') return { ...pickXZ(GIANT_SPOTS[goal.id]), label: GIANTS[goal.id].name };
     if (goal.type === 'upgrade' || goal.type === 'craft') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }

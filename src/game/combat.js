@@ -7,6 +7,7 @@ import { stopBoss } from './bosses.js';
 import { danger, pool, fallingRock } from './shots.js';
 import { onKill } from './quests.js';
 import { updateDoom } from './forms.js';
+import { hurtMerc, mercKill } from './merc.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
 
@@ -56,7 +57,7 @@ export function hurtMob(g, m, amount, o = {}) {
     if (has(g, m, 'curse')) amount *= 1.15;
     if (has(g, m, 'freeze')) amount *= 1.25;
     // Een schild vangt klappen van voren op, behalve als de drager zelf uithaalt.
-    if (m.def.ai?.shield && !m.atk && !has(g, m, 'stun') && !has(g, m, 'freeze') && !o.area && Math.abs(angleDiff(angleTo(m, me), m.yaw)) < 1.1) {
+    if (m.def.ai?.shield && !m.atk && !has(g, m, 'stun') && !has(g, m, 'freeze') && !o.area && Math.abs(angleDiff(angleTo(m, o.kind === 'ally' && o.from ? o.from : me), m.yaw)) < 1.1) {
       if (o.heavy) { afflict(g, m, 'stun', 1.2); txt = 'Schild gebroken!'; } else { amount *= 0.3; m.blockT = g.t + 0.4; txt = 'Geblokt'; g.sound('block', m); }
     }
   }
@@ -181,6 +182,7 @@ export function killMob(g, m) {
   const gold = Math.round(m.gold * rand(0.8, 1.25) * (1 + d.gold / 100));
   for (let i = 0, n = m.boss ? 12 : Math.min(5, 1 + Math.floor(gold / 12)); i < n; i++) g.gold(m.x, m.y + 0.6, m.z, Math.max(1, Math.round(gold / n)));
   dropLoot(g, m);
+  mercKill(g, m);
 
   p.kills[m.kind] = (p.kills[m.kind] || 0) + 1;
   g.tally('kills');
@@ -204,6 +206,7 @@ export function killMob(g, m) {
  */
 export function hurtPlayer(g, raw, level, o = {}) {
   const { me, d, p } = g;
+  if (me.merc) return hurtMerc(g, raw, level, o);
   if (me.dead || g.safe) return 'niets';
   const dot = o.kind === 'dot';
   if (g.mods.has('razend') && o.from?.maxHp && o.from.hp < o.from.maxHp * 0.35) raw *= 1.4;

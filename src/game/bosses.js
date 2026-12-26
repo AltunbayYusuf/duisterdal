@@ -165,7 +165,7 @@ const SPECIALS = {
 
 function throwBomb(g, m, x, z, time) {
   const y0 = m.base + m.h * 0.8, y1 = g.area.floor(x, z, g.me.y + 2) + 0.3, s = fire(g, { x: m.x, y: y0, z: m.z, dir: [0, 1, 0], speed: 0.01, kind: 'bomb', color: '#ffb02e', dmg: 0, level: 1, life: time });
-  s.done.add(g.me);
+  s.done.add(g.hero);
   s.vx = (x - m.x) / time; s.vz = (z - m.z) / time; s.gravity = 12; s.vy = (y1 - y0) / time + 0.5 * 12 * time;
 }
 

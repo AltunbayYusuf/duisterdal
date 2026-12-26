@@ -5,6 +5,7 @@ import { NPCS, PETS } from '../data/quests.js';
 import { BOSSES } from '../data/mobs.js';
 import { RARITIES } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
+import { MERCS } from '../data/mercs.js';
 import { CLASSES } from '../data/classes.js';
 import { Overworld } from '../world/overworld.js';
 import { Dungeon } from '../world/dungeon.js';
@@ -21,6 +22,8 @@ import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
 import { gain, useFeather } from './trade.js';
 import { digUp, placeHunt } from './hunt.js';
+import { foeOf, helpUp, join, mercModel, refit, seatMercs, slipIn, updateMerc } from './merc.js';
+import { dayPrice } from './hire.js';
 import { explain, hidden, hitWall, readPage, senseWall, solved, stab } from './secrets.js';
 import { updateWeather } from './mood.js';
 import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
@@ -41,7 +44,9 @@ export class Game {
     Object.assign(this, { stage, p: player, ui: ui || quiet, audio, look: look || (() => {}), particles: stage.particles, fx: stage.fx, lights: stage.lights });
     this.t = 0;
     this.mobs = []; this.critters = []; this.drops = []; this.shots = []; this.dangers = []; this.pools = []; this.waves = []; this.allies = []; this.floats = []; this.timers = []; this.npcs = [];
-    this.me = newBody();
+    // me is wie er aan de beurt is om geslagen te worden: bijna altijd de speler zelf, soms zijn huurling
+    this.me = this.hero = newBody();
+    this.merc = this.trail = null;
     this.buff = {};
     this.cds = [0, 0, 0, 0];
     this.cdMax = [1, 1, 1, 1];
@@ -59,6 +64,7 @@ export class Game {
     this.world.seals?.userData.set(STORY.slice(0, 6).map((z) => player.bosses.includes(z)));
     refreshBounties(player);
     setPet(this);
+    if (player.hire) join(this);
     for (const w of this.world.winds) { w.route ||= makeRoute(this.world, w); w.stone.label = windLabel(player, w); }
     this.world.home.set(player);
     this.world.home.creak = () => this.sound('creak', this.world.home.front);
@@ -75,7 +81,7 @@ export class Game {
     this.me.hp = this.me.dead ? 0 : Math.max(1, Math.min(this.d.maxHp, Math.round(h * this.d.maxHp)));
     this.me.mana = Math.min(this.d.maxMana, m * this.d.maxMana);
   }
-  changed() { this.refresh(); this.ui.changed(); }
+  changed() { this.refresh(); refit(this); this.ui.changed(); }
   after(delay, fn) { this.timers.push({ at: this.t + delay, fn }); }
   sound(name, at) { this.audio?.play(name, at && { x: at.x - this.me.x, z: at.z - this.me.z, yaw: this.me.yaw }); }
   shake(v) { this.shakeV = Math.max(this.shakeV, v); }
@@ -396,8 +402,8 @@ export class Game {
     this.inBossRoom = r?.type === 'boss';
     if (this.inBossRoom && !D.done && !me.dead) {
       const inside = Math.abs(me.x - D.X(r.x)) < (r.hw - 0.9) * 1.5 && Math.abs(me.z - D.Z(r.y)) < (r.hh - 0.9) * 1.5;
-      if (m && !m.dead && !m.awake && inside) { D.setGate(false); this.bossWakes(m); }
-      if (!m && inside) { if (!D.fight) { D.fight = true; D.setGate(false); for (const n of this.mobs) if (n.room === r.id) wake(this, n, false); } if (!this.mobs.some((n) => !n.dead && n.room === r.id && !n.minion)) { this.ui.banner('Verdieping gewist!', 'De weg omlaag is open', '#c56bff'); this.sound('questdone'); this.reward(); } }
+      if (m && !m.dead && !m.awake && inside) { D.setGate(false); slipIn(this, r); this.bossWakes(m); }
+      if (!m && inside) { if (!D.fight) { D.fight = true; D.setGate(false); slipIn(this, r); for (const n of this.mobs) if (n.room === r.id) wake(this, n, false); } if (!this.mobs.some((n) => !n.dead && n.room === r.id && !n.minion)) { this.ui.banner('Verdieping gewist!', 'De weg omlaag is open', '#c56bff'); this.sound('questdone'); this.reward(); } }
     }
     if (this.mods.has('puin') && !me.dead && !(this.rubble > this.t) && this.mobs.some((n) => n.awake && !n.dead && dist(n, me) < 14)) {
       this.rubble = this.t + rand(2.4, 4);
@@ -435,6 +441,7 @@ export class Game {
     me.mana = this.d.maxMana;
     me.inv = this.t + 3;
     this.buff = {};
+    if (this.merc) { helpUp(this, 1); this.merc.hp = this.merc.maxHp; }
     this.ui.alive();
     this.ui.changed();
   }
@@ -456,6 +463,7 @@ export class Game {
   // ---------- Doen ----------
   chestOpen(c) { return c.dungeon ? !!c.used : this.p.chests[c.id] !== undefined && this.p.time - this.p.chests[c.id] < CHEST_WAIT; }
   usable(o) {
+    if (o.kind === 'npc') return !o.away;
     if (o.kind === 'chest') return !this.chestOpen(o);
     if (o.kind === 'rune') return !this.p.runes.includes(o.id);
     if (o.kind === 'kruid') return !(this.p.picked[o.id] > this.p.time - HERB_WAIT);
@@ -469,7 +477,7 @@ export class Game {
   findTarget() {
     const { me } = this, f = me.yaw + Math.PI;
     let best = null, score = 1e9;
-    for (const list of [this.area.interact, this.dungeon ? [] : this.npcs]) for (const o of list) {
+    for (const list of [this.area.interact, this.dungeon ? [] : this.npcs, this.merc?.dead ? [this.merc.help] : []]) for (const o of list) {
       const D = Math.hypot(o.x - me.x, o.z - me.z);
       if (D > o.r || Math.abs(o.y - me.y) > 3 || !this.usable(o)) continue;
       const a = Math.abs(angleDiff(angleTo(me, o), f));
@@ -490,6 +498,7 @@ export class Game {
     if (!o || me.dead || this.locked) return;
     if (me.horse && o.kind !== 'way') this.dismount();
     switch (o.kind) {
+      case 'huurling': helpUp(this); break;
       case 'npc': this.sound('talk'); this.ui.open('praat', o.id); break;
       case 'stash': this.sound('chest'); this.ui.open('opslag'); break;
       case 'board': refreshBounties(p); this.ui.open('bord'); break;
@@ -583,19 +592,20 @@ export class Game {
     for (const [id, def] of Object.entries(NPCS)) {
       const at = def.poi ? this.beside(POIS.find((q) => q.name === def.poi)) : def.zone ? OUTPOSTS[def.zone].npcAt : VILLAGE.npcs[id];
       if (!at) continue;
-      const [x, z] = at, rig = makeModel({ kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, 1e9), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
+      const [x, z] = at, rig = makeModel(MERCS[id] ? mercModel(this.p, id) : { kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, 1e9), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
       rig.group.position.set(x, y, z);
       this.world.group.add(rig.group);
-      this.world.space.add({ x, z, r: 0.42, top: y + 1.8, bottom: y });
-      this.npcs.push({ kind: 'npc', id, def, x, y, z, r: 3, h: rig.height, rig, rot, yaw: rot, t: rand(0, 9), label: `Praat met ${def.name}` });
+      const solid = this.world.space.add({ x, z, r: 0.42, top: y + 1.8, bottom: y });
+      this.npcs.push({ kind: 'npc', id, def, x, y, z, r: 3, h: rig.height, rig, rot, yaw: rot, t: rand(0, 9), label: `Praat met ${def.name}`, solid, away: false, worn: '' });
     }
+    seatMercs(this);
   }
   updateNpcs(dt) {
     const { me } = this;
     for (const n of this.npcs) {
       const D = dist(n, me);
-      n.rig.group.visible = D < 90;
-      if (D > 70) continue;
+      n.rig.group.visible = D < 90 && !n.away;
+      if (D > 70 || n.away) continue;
       n.t += dt;
       const want = D < 7 ? angleTo(n, me) : n.rot;
       n.yaw += clamp(angleDiff(want, n.yaw), -4 * dt, 4 * dt);
@@ -608,7 +618,7 @@ export class Game {
   update(dt, inp) {
     if (this.trans) this.runTransition(dt);
     if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.12; }
-    const { me, p } = this;
+    const { p } = this, me = (this.me = this.hero);
     this.t += dt;
     p.time += dt;
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].at <= this.t) this.timers.splice(i, 1)[0].fn();
@@ -636,13 +646,15 @@ export class Game {
     if (me.spin > 0) me.spin -= dt;
     if (me.slam > 0) me.slam -= dt;
 
-    for (const m of [...this.mobs]) if (!m.gone) { this.acting = m; updateMob(this, m, dt); }
+    for (const m of [...this.mobs]) if (!m.gone) { this.acting = m; this.me = foeOf(this, m) || me; updateMob(this, m, dt); }
     this.acting = null;
+    this.me = me;
     separate(this);
     updateShots(this, dt);
     updateDangers(this, dt);
     updateDrops(this, dt);
     updateAllies(this, dt);
+    updateMerc(this, dt);
     updateRoute(this, dt);
     if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.world.update(dt, this.t, me, this.night); }
     this.findTarget();
@@ -661,6 +673,8 @@ export class Game {
     this.embers = d.powers.has('ember') ? Math.min(5, this.mobs.filter((m) => !m.dead && m.st.burn?.until > this.t && dist(m, me) < 10).length) : 0;
     if (d.powers.has('wraith') && !me.dead && !(this.wraithAt > this.t) && this.mobs.some((m) => m.awake && !m.dead && dist(m, me) < 14)) { this.wraithAt = this.t + 12; summonWraith(this); }
     if (!this.dungeon) {
+      seatMercs(this);
+      if (this.safe && !p.hire && p.level >= 4 && p.gold >= dayPrice(p, 'dirk') * 1.5 && Math.hypot(me.x, me.z) < 40) this.tip('huurling', 'Achter de smidse zit een groepje huurlingen bij het vuur. Voor goud vechten ze een hele dag met je mee. Vanzelf gaan ze nooit mee.');
       const z = this.world.zoneAt(me.x, me.z);
       // Pas na een seconde aan de andere kant telt het, anders springt de naam op de grens heen en weer.
       if (z === this.zone) this.nextZone = null; else if (this.nextZone !== z) this.nextZone = z; else {

@@ -136,7 +136,7 @@ export class MiniMap {
     if (!g.dungeon) {
       if ((this.spotT -= dt) <= 0) { this.spotT = 1; this.spots = places(g).filter((o) => Math.hypot(o.x - me.x, o.z - me.z) < 85 && (o.always || known(g.p, o.x, o.z)) && o.icon !== 'punt' && o.icon !== 'roep'); }
       for (const o of this.spots) { const [a, b] = at(o.x, o.z); icon(x, o.icon, a, b, o.size * 0.75 * (W / 180), o.color); }
-      for (const n of g.npcs) if (Math.hypot(n.x - me.x, n.z - me.z) < 70) { const [a, b] = at(n.x, n.z), m = npcMark(g.p, n.id); x.fillStyle = '#7ae07a'; x.fillRect(a - 2.5, b - 2.5, 5, 5); if (m && m !== '...') label(x, m[0], a, b - 3, 20 * (W / 180), '#ffe95a'); }
+      for (const n of g.npcs) if (!n.away && Math.hypot(n.x - me.x, n.z - me.z) < 70) { const [a, b] = at(n.x, n.z), m = npcMark(g.p, n.id); x.fillStyle = '#7ae07a'; x.fillRect(a - 2.5, b - 2.5, 5, 5); if (m && m !== '...') label(x, m[0], a, b - 3, 20 * (W / 180), '#ffe95a'); }
     } else for (const o of g.dungeon.interact) { if (o.kind === 'raadsel') continue; const [a, b] = at(o.x, o.z); if (this.seen?.has(g.dungeon.roomAt(o.x, o.z)?.id)) icon(x, o.kind === 'chest' ? 'kist' : o.kind === 'shrine' ? 'ster' : o.kind === 'gate' ? 'steen' : 'ruit', a, b, 6 * (W / 180), o.kind === 'chest' ? (o.used ? '#6a5a48' : '#ffcf3e') : '#8fe0ff'); }
     const riddle = g.dungeon?.riddle;
     if (riddle && !riddle.done) { const { room } = riddle, [a, b] = at(riddle.cx, riddle.cz); if (this.seen?.has(room.id) || this.seen?.has(room.from.id)) label(x, '?', a, b + 7 * (W / 180), 22 * (W / 180), '#8fe8ff'); }
@@ -150,6 +150,7 @@ export class MiniMap {
       x.fillStyle = m.key ? '#ffe95a' : m.elite ? '#ffb02e' : m.awake ? '#ff4a3a' : '#c05a50';
       x.fillRect(a - r, b - r, r * 2, r * 2);
     }
+    if (g.merc) { const [a, b] = at(g.merc.x, g.merc.z); x.fillStyle = '#120e1a'; x.fillRect(a - 4.5, b - 4.5, 9, 9); x.fillStyle = g.merc.dead ? '#8a8098' : g.merc.M.color; x.fillRect(a - 3.5, b - 3.5, 7, 7); }
     if (!g.dungeon) for (const q of goals(g)) { const [a, b] = edge(q.x, q.z); icon(x, q.icon || 'ruit', a, b, 7.5 * (W / 180), q.color); }
     const n = edge(me.x, me.z - 1000, 11);
     x.restore();

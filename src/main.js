@@ -132,7 +132,7 @@ let warm = 0, slowest = 0;
 
 // ---------- Beginnen ----------
 const TOGGLES = { i: 'tas', tab: 'tas', k: 'held', j: 'logboek', m: 'kaart' };
-const ACTIONS = { f: () => game.drink('hp'), g: () => game.drink('mana'), e: () => game.interact(), r: () => game.quickEquip(), h: () => game.toggleHorse(), t: () => game.portalHome() };
+const ACTIONS = { f: () => game.drink('hp'), g: () => game.drink('mana'), e: () => game.interact(), r: () => game.quickEquip(), h: () => game.toggleHorse(), t: () => game.portalHome(), v: () => (game.merc ? panels.open('huurling', game.p.hire.id) : hud.msg('Je hebt geen huurling bij je. Ze zitten in het dorp, bij het vuur achter de smidse.', '#ffcf8a')) };
 
 function start(n, player) {
   slot = n;
@@ -150,7 +150,7 @@ function start(n, player) {
       if (!game) return;
       if (k === 'escape') return panels.open(panels.name ? null : 'menu');
       if (TOGGLES[k] && !game.me.dead) return panels.toggle(TOGGLES[k]);
-      if (panels.name) { if (k === 'e') panels.close(); return; }
+      if (panels.name) { if (k === 'e' || (k === 'v' && panels.name === 'huurling')) panels.close(); return; }
       ACTIONS[k]?.();
     },
     lost() { if (!panels.name) panels.open('menu'); }, // Esc geeft de muis vrij en pauzeert

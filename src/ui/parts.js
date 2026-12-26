@@ -62,7 +62,7 @@ export function describe(p, item, o = {}) {
     ${s ? `<p class="set"><b>${s.name} (${n}/5)</b>${Object.entries(s.text).map(([k, t]) => `<span class="${n >= k ? 'on' : ''}">${k} delen: ${t}</span>`).join('')}</p>` : ''}
     ${item.craft ? '<p class="dim">Gemaakt door Smid Bram, van je eigen buit.</p>' : ''}
     ${w && !own ? `<p class="down">Een ${CLASSES[p.cls].name.toLowerCase()} is hier minder goed mee.</p>` : ''}
-    ${o.worn ? '<p class="dim">Dit draag je nu.</p>' : `<ul class="cmp">${compare(p, item) || '<li class="dim">Even goed als wat je nu draagt</li>'}</ul>`}
+    ${o.worn ? `<p class="dim">${o.of ? `${o.of} draagt dit nu.` : 'Dit draag je nu.'}</p>` : `<ul class="cmp">${compare(p, item) || '<li class="dim">Even goed als wat je nu draagt</li>'}</ul>`}
     ${o.price ? `<p class="price">${coin(o.price)}</p>` : o.worth ? `<p class="price"><small>Waard bij verkoop</small> ${coin(R.sellPrice(item))}</p>` : ''}${item.lock ? '<p class="dim">Op slot: wordt niet verkocht of afgebroken.</p>' : ''}${o.hint ? `<p class="dim">${o.hint}</p>` : ''}`;
 }
 export const coin = (n) => `<span class="coin"><img src="${thingIcon('goud')}" alt="">${fmt(n)}</span>`;

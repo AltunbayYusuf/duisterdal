@@ -8,6 +8,7 @@ import { ELITE } from '../data/mobs.js';
 import { HARD, MODS } from '../data/hard.js';
 import * as R from '../game/rules.js';
 import { aim, DASHES } from '../game/player.js';
+import { clock } from '../game/hire.js';
 import { itemColor } from '../game/loot.js';
 import { medalOf, MEDALS, title } from '../game/glide.js';
 import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
@@ -117,6 +118,18 @@ export class Hud {
     clearTimeout(this.tipT);
     this.tipT = setTimeout(() => { el.hidden = true; }, 11000);
   }
+  /** Je huurling zegt iets. */
+  say(name, text, color) {
+    const el = $('say');
+    el.innerHTML = `<b>${escapeHtml(name)}:</b>${escapeHtml(text)}`;
+    el.style.borderLeft = `5px solid ${color}`;
+    el.className = '';
+    el.hidden = true;
+    void el.offsetWidth;
+    el.hidden = false;
+    clearTimeout(this.sayT);
+    this.sayT = setTimeout(() => { el.className = 'uit'; this.sayT = setTimeout(() => { el.hidden = true; }, 350); }, 2600 + text.length * 45);
+  }
   hurt(a) { this.hits.push({ a, t: 0 }); if (this.hits.length > 6) this.hits.shift(); }
   dead(name, lost, hard) {
     const el = $('dead');
@@ -154,6 +167,17 @@ export class Hud {
     put($('guard'), '--v', me.guard.toFixed(2));
     put($('guard'), 'class', `bar${me.guardBroken ? ' broken' : ''}`);
 
+    const { merc } = g, box = $('merc');
+    put(box, 'hidden', !merc);
+    if (merc) {
+      const [name, time, bar] = box.children, { left } = p.hire;
+      put(box, 'class', merc.dead ? 'neer' : '');
+      put(box, '--c', merc.M.color);
+      put(name, 'text', merc.dead ? `${merc.M.short} ligt neer` : merc.M.short);
+      put(time, 'text', left > 0 ? clock(left) : 'tijd is om');
+      put(time, 'class', left < 60 ? 'weinig' : '');
+      put(bar, '--v', (merc.dead ? 0 : merc.hp / merc.maxHp).toFixed(3));
+    }
     this.bar();
     if (this.frameN % 6 === 0) this.slow();
     this.boss(dt);
@@ -292,12 +316,17 @@ export class Hud {
     // Bewoners en buit
     if (!g.dungeon) for (const n of g.npcs) {
       const D = Math.hypot(n.x - me.x, n.z - me.z);
-      if (D > 60) continue;
+      if (D > 60 || n.away) continue;
       const mark = npcMark(p, n.id), at = (mark || D < 9) && this.project(camera, n.x, n.y + n.h + 0.3, n.z);
       if (!at) continue;
       const s = k * clamp(10 / D, 0.5, 1.1);
       if (D < 9) { label(x, n.def.name, at[0], at[1], 20 * s, '#bff0b0'); label(x, n.def.role, at[0], at[1] + 15 * s, 15 * s, '#cfc8ba'); }
       if (mark) label(x, mark === '...' ? '...' : mark[0], at[0], at[1] - (D < 9 ? 20 : 0) * s - Math.abs(Math.sin(g.t * 3)) * 6 * s, (mark === '!!' ? 54 : 44) * s, mark === '...' ? '#b8b0a0' : mark === '!!' ? '#ffe95a' : mark === '?' ? '#7aff8a' : '#ffd23e');
+    }
+    const { merc } = g;
+    if (merc && !g.indoors) {
+      const D = Math.hypot(merc.x - me.x, merc.z - me.z), at = D > 1.6 && D < 60 && this.project(camera, merc.x, merc.y + (merc.dead ? 1 : merc.rig.height + 0.24), merc.z), s = k * clamp(9 / D, 0.6, 1.05);
+      if (at) label(x, merc.dead ? `Help ${merc.M.short}!` : merc.M.short, at[0], at[1] - (merc.dead ? Math.abs(Math.sin(g.t * 3)) * 6 * s : 0), (merc.dead ? 26 : 19) * s, merc.dead ? '#ff8a6a' : merc.M.color);
     }
     for (const e of g.drops) {
       if (e.type !== 'item' || e.t < 0.4) continue;

@@ -12,10 +12,11 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **Gear**: acht soorten wapens, 32 unieke voorwerpen, zes sets, smeden en betoveren.
 - **Geheimen in de kerkers**: muren met barsten waar een kamer vol goud achter zit, vijf soorten raadsels met een kist achter tralies, en een oud dagboek waarvan in elke kerker één bladzijde ligt.
 - **Handel**: 110 soorten buit van vijanden en uit schatkisten. Verkoop ze in de winkel, hoe zeldzamer hoe meer goud, of laat de smid er gear van maken. Met je goud koop je topstukken, elixers, een grotere tas, feniksveren en schatkaarten.
+- **Huurlingen**: vier vechtersbazen bij het vuur achter de smidse, van een schildvechter tot een goblin die buit zoekt. Voor goud lopen ze een dag met je mee en vechten ze naast je. Je geeft ze gear, leert ze kennen en hoort hun verhaal. Zonder goud gaat er niemand mee.
 - **Zweefvleugels**: spring van een berg of stijg op in warme lucht. Er zijn acht vliegroutes met ringen, elk met brons, zilver en goud.
 - **Vissen en koken**: dertig vissoorten in meren, zee en lava, drie hengels, een visboek en twaalf recepten met vis, vlees en geurkruid.
 - **Een eigen huis** in het dorp waar je echt naar binnen kunt, met negen dingen om erbij te zetten: van een trofeeënkast tot een aquarium met je eigen vissen.
-- **47 opdrachten**, premies op het prikbord, 50 prestaties, huisdieren en een paard.
+- **50 opdrachten**, premies op het prikbord, 53 prestaties, huisdieren en een paard.
 - **Heldhaftig en Mythisch**: speel elke kerker opnieuw met vijanden van jouw level, wisselende vloeken en buit die je nergens anders vindt.
 - **De Afgrond**: verdieping na verdieping, steeds zwaarder.
 
@@ -35,6 +36,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 | R | Gevonden gear meteen aantrekken |
 | H | Paard |
 | T | Stadsportaal |
+| V | Je huurling: langer inhuren, gear geven, opdracht geven |
 | I, K, J, M | Tas, held, logboek, kaart |
 | Esc | Menu |
 
@@ -53,4 +55,4 @@ Je voortgang wordt in de browser bewaard, op drie plekken. Met een reservekopie 
 - `src/ui/`: het startscherm, de HUD en alle vensters.
 - `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is en of handelen loont zonder dat je oneindig goud kunt maken.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of een huurling je overal kan volgen en of handelen loont zonder dat je oneindig goud kunt maken.

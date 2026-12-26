@@ -2,6 +2,8 @@
 // Doelen: kill (mobs, n), boss (zone), visit (kamp), chest (n), giant (id), rune (n), level (n),
 // upgrade (n), sell (n), craft (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n). Beloning: xp en goud schalen met het level van de opdracht.
 
+import { MERCS } from './mercs.js';
+
 export const NPCS = {
   alva: { name: 'Burgemeester Alva', role: 'Burgemeester', lines: ['Duisterdal rekent op jou.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
   bram: { name: 'Smid Bram', role: 'Smid', does: 'smith', lines: ['Een goed zwaard is het halve werk.', 'Breng me iets moois om op te slaan!', 'Breek je oude troep af, dan hou je essentie over.'], look: { skin: '#c98f64', cloth: '#5a3a24', hair: '#2d1c10', beard: '#2d1c10', bulky: true, weapon: 'hamer' } },
@@ -18,6 +20,8 @@ export const NPCS = {
   ingrid: { name: 'Berggids Ingrid', role: 'Berghut', does: 'shop', zone: 'sneeuw', lines: ['Koud? Dit is zomer.', "Yeti's ruiken je van een kilometer ver."], look: { skin: '#f0d0b8', cloth: '#6b4a34', hair: '#f0d070', cape: '#e8e4dc', fur: true } },
   ferro: { name: 'Alchemist Ferro', role: 'Askamp', does: 'shop', zone: 'vulkaan', lines: ['Mijn wenkbrauwen? Die groeien wel terug.', 'Adem niet te diep in. Of beter: helemaal niet.'], look: { skin: '#b8825a', cloth: '#7a3a1c', hair: '#1a1a1a', goggles: true } },
   elara: { name: 'Paladijn Elara', role: 'Laatste Wacht', does: 'shop', zone: 'schaduw', lines: ['Wij zijn de laatste wacht. Achter ons is niemand meer.', 'Het licht houdt stand zolang wij dat doen.'], look: { skin: '#c98f64', cloth: '#e8e4dc', plate: '#e8bd4a', hair: '#f4e8c0', cape: '#f4f0e6', weapon: 'zwaard', shield: '#e8bd4a' } },
+  // De huurlingen bij het vuur achter de smidse
+  ...Object.fromEntries(Object.entries(MERCS).map(([id, m]) => [id, { name: m.name, role: `Huurling, ${m.role.toLowerCase()}`, does: 'hire', lines: m.lines.idle, look: m.look }])),
 };
 
 const GOBLINS = ['goblin', 'goblinschutter', 'bomgoblin', 'schatgoblin'];
@@ -60,6 +64,11 @@ export const QUESTS = {
   h2: { giver: 'zeno', after: 'h1', level: 16, name: 'Drie keer is scheepsrecht', text: 'Een keer kan geluk zijn. Speel drie verschillende kerkers uit op Heldhaftig, dan geloof ik je.', done: 'Geen geluk dus. Vakwerk.', goals: [{ type: 'hard', level: 1, n: 3 }], reward: { xp: 0.6, gold: 10, essence: 30, item: { type: 'amulet', rarity: 'episch' } } },
   h3: { giver: 'zeno', after: 'h2', level: 20, name: 'Wat niemand durft', text: 'Er is nog een trap hoger. Mythisch. Ik ken maar een iemand die daar levend uit is gekomen, en die praat er niet over. Dat was ik.', done: 'Dan zijn we nu met twee. Ga zitten, dan praten we er eindelijk eens over.', goals: [{ type: 'hard', level: 2, n: 1 }], reward: { xp: 0.8, gold: 15, skill: 1, item: { type: 'ring', rarity: 'legendarisch' } } },
   s_afgrond: { giver: 'zeno', after: 's_zeno', level: 10, name: 'Kijk in de Afgrond', text: 'Achter het dorp gaapt een gat dat geen bodem heeft. Elke verdieping is erger dan de vorige. Daal af tot verdieping 5, en kom heel terug.', done: 'Je hebt in de Afgrond gekeken. En hij keek terug, zeker?', goals: [{ type: 'abyss', n: 5 }], reward: { xp: 0.8, gold: 8, item: { type: 'gloves', rarity: 'episch' } } },
+
+  // Huurlingen
+  u1: { giver: 'olle', level: 5, when: (p) => p.level >= 4, name: 'Hulp te koop', text: 'Zie je dat vuur achter de smidse? Daar zitten mijn beste klanten. Vechtersbazen. Ze drinken veel, maar ze slaan hard. Voor goud gaan ze een dag met je mee. Voor niets doen ze niets, dus begin daar niet over. Probeer er eens een uit.', done: 'En? Leef je nog? Dan was het zijn geld waard. Hier, een deel van je goud terug. Van het huis.', goals: [{ type: 'hire', n: 1, label: 'Huur iemand in bij het vuur achter de smidse' }], reward: { xp: 0.4, gold: 6 } },
+  u2: { giver: 'olle', after: 'u1', level: 8, name: 'Met zijn tweeën', text: 'Alleen een eindbaas verslaan is knap. Maar samen vertelt het veel beter aan de toog. Neem iemand mee een kerker in en versla de baas. En onthoud goed wie er het eerst wegliep.', done: 'Ha! En wie liep er het eerst weg? Niemand? Dan heb je goed gekozen.', goals: [{ type: 'duo', n: 1, label: 'Versla een eindbaas samen met een huurling' }], reward: { xp: 0.6, gold: 9, item: { type: 'ring', rarity: 'zeldzaam' } } },
+  u3: { giver: 'alva', after: 'u2', level: 12, name: 'Meer dan goud', text: 'Ze zeggen dat huurlingen alleen van goud houden. Ik geloof daar niets van. Trek lang genoeg op met een van die vier, en bewijs dat ik gelijk heb.', done: 'Zie je wel. Onder al dat ijzer zit gewoon een hart. En soms een goblin.', goals: [{ type: 'bond', n: 1, label: 'Word kameraden met een huurling' }], reward: { xp: 0.8, gold: 12, essence: 40, skill: 1 } },
 
   // Geheimen in de kerkers
   g1: { giver: 'olle', after: 's_olle', level: 5, name: 'Barsten in de muur', text: 'Een gast sloeg eens uit boosheid tegen een muur, in die Goblingrot. En weet je wat erachter zat? Een kamer vol goud! Let op barsten, en op gruis dat uit de muur valt. Sla dan drie keer. In elke kerker schijnt er zo een te zijn.', done: 'Dus het was waar! En ik heb die man nog uitgelachen. Hij heeft wel betaald met een gouden kroon, nu ik erover nadenk.', goals: [{ type: 'secret', n: 1, label: 'Vind een geheime kamer in een kerker' }], reward: { xp: 0.6, gold: 5, potions: 3, item: { type: 'pants', rarity: 'zeldzaam' } } },
@@ -129,6 +138,9 @@ export const ACHIEVEMENTS = {
   geheim15: { name: 'Neus voor geheimen', text: 'Vind 15 geheime kamers', stat: 'secrets', n: 15 },
   denker: { name: 'Meesterbrein', text: 'Los elk soort raadsel een keer op', check: (p) => Object.keys(p.riddles).length, n: 5 },
   denker25: { name: 'Denkt eerst, slaat later', text: 'Los 25 raadsels op', stat: 'riddles', n: 25 },
+  huurling: { name: 'Versterking', text: 'Huur een huurling in', stat: 'hires', n: 1 },
+  heelkamp: { name: 'Het hele kamp', text: 'Huur alle vier de huurlingen een keer in', check: (p) => Object.values(p.mercs).filter((m) => m.days).length, n: 4 },
+  vriend: { name: 'Vrienden voor het leven', text: 'Haal de hoogste band met een huurling', stat: 'friends', n: 1 },
   dagboek: { name: 'Het hele verhaal', text: 'Vind alle zeven bladzijden van het dagboek', check: (p) => p.pages.length, n: 7 },
   ster: { name: 'Ster van Duisterdal', text: 'Vind de zeldzaamste schat van het eiland', check: (p) => p.found.ster || 0, n: 1 },
   thuis: { name: 'Thuis', text: 'Koop een eigen huis', check: (p) => +!!p.house, n: 1 },

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Terrain, WATER, HALF, SIZE } from './terrain.js';
 import { Space, solidsOf } from './space.js';
 import { Home } from './home.js';
-import { Site, HOUSES, ownHouse, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss } from './buildings.js';
+import { Site, HOUSES, ownHouse, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss, mercCamp } from './buildings.js';
 import { prop, SOLID, FLORA } from './props.js';
 import { POIS, VILLAGE, BRIDGE, ABYSS, WINDS, VOLCANO } from './layout.js';
 import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
@@ -145,6 +145,7 @@ export class Overworld {
       this.thing({ kind: 'stash', x, y, z, r: 2.4, mesh: g, label: 'Open je opslagkist' });
     }
     this.build(S(3).fire(0, 0).pot(0, 0), ...VILLAGE.cook, 0);
+    this.build(mercCamp(S(5)), ...VILLAGE.mercs, 0);
     this.addWay('dorp', VILLAGE.stone[0], VILLAGE.stone[1], 'Duisterdal');
     for (let i = 0; i < 248; i++) {
       const a = (i / 248) * Math.PI * 2, x = Math.sin(a) * VILLAGE.radius, z = Math.cos(a) * VILLAGE.radius;

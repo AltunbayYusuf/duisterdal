@@ -12,6 +12,9 @@ import { buyMap, mapPrice } from '../game/hunt.js';
 import { BAG_STEP, CRAFTS, DROPS, ELIXIRS, ELIXIR_POINTS, FEATHER_MAX, SPOILS, TROPHY, spoilValue } from '../data/spoils.js';
 import { copyAge, saveCopy } from '../core/save.js';
 import { PAGES } from '../data/pages.js';
+import { BONDS, HIRE_DAY, MERCS, WEARS } from '../data/mercs.js';
+import * as team from '../game/hire.js';
+import { goHome, hire, mercModel } from '../game/merc.js';
 import { canEnter, cleared, clockTime, hardDef, modsFor } from '../game/hard.js';
 import { ACHIEVEMENTS, NPCS, PETS, QUESTS } from '../data/quests.js';
 import { BOSSES, MOBS } from '../data/mobs.js';
@@ -28,9 +31,9 @@ import { goals, icon, known, label, places } from './map.js';
 import { button, coin, cost, describe, describeSpoil, dps, ess, meter, num, slot, spoilSlot } from './parts.js';
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
-const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde' };
-export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
-const DOES = { shop: ['Kopen en verkopen', 'kopen'], smith: ['Gear verbeteren, of maken van je buit', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'] };
+const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde', huurling: 'Huurling' };
+export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['V', 'je huurling'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
+const DOES = { shop: ['Kopen en verkopen', 'kopen'], smith: ['Gear verbeteren, of maken van je buit', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'], hire: ['Inhuren, gear geven en verhalen', 'huur'] };
 
 export class Panels {
   /** on: { closed(), opened(name), quit(), option(key, value), report(), fullscreen(), map: canvas } */
@@ -38,7 +41,7 @@ export class Panels {
     Object.assign(this, { g, on, el: document.getElementById('panel'), hover: document.getElementById('hover'), name: null, tab: {}, angle: 0.5 });
     const { el, hover } = this;
     el.addEventListener('click', (e) => this.click(e));
-    el.addEventListener('contextmenu', (e) => { const s = e.target.closest('[data-spoil]'); if (s && g.p.spoils[s.dataset.spoil]) { trade.keep(g.p, s.dataset.spoil); g.audio?.play('click'); this.render(); return; } const b = e.target.closest('[data-item]'); if (b && ['tas', 'praat', 'opslag', 'werkbank'].includes(this.name)) this.lock(b.dataset.item); });
+    el.addEventListener('contextmenu', (e) => { const s = e.target.closest('[data-spoil]'); if (s && g.p.spoils[s.dataset.spoil]) { trade.keep(g.p, s.dataset.spoil); g.audio?.play('click'); this.render(); return; } const b = e.target.closest('[data-item]'); if (b && ['tas', 'praat', 'opslag', 'werkbank', 'huurling'].includes(this.name)) this.lock(b.dataset.item); });
     el.addEventListener('mousemove', (e) => this.point(e));
     el.addEventListener('mouseleave', () => { hover.hidden = true; });
     el.addEventListener('input', (e) => { const o = e.target.dataset.opt; if (o) { this.on.option(o, e.target.type === 'range' ? Number(e.target.value) : e.target.value); const out = e.target.parentElement.querySelector('output'); if (out) out.textContent = this.optText(o, e.target.value); } });
@@ -75,9 +78,9 @@ export class Panels {
   render() {
     const scroll = [...this.el.querySelectorAll('.scroll')].map((x) => x.scrollTop), { p } = this.g;
     this.items = new Map();
-    for (const i of [...p.bag, ...p.stash, ...Object.values(p.gear), ...this.g.sold]) if (i && !i.spoil) this.items.set(i.id, i);
+    for (const i of [...p.bag, ...p.stash, ...Object.values(p.gear), ...this.g.sold, ...Object.values(p.mercs).flatMap((m) => Object.values(m.gear))]) if (i && !i.spoil) this.items.set(i.id, i);
     this.hover.hidden = true;
-    const title = this.name === 'poort' ? ZONES[this.data].dungeon.name : this.name === 'praat' ? `${NPCS[this.data].name} <small>${NPCS[this.data].role}</small>` : TITLES[this.name];
+    const title = this.name === 'poort' ? ZONES[this.data].dungeon.name : this.name === 'praat' || this.name === 'huurling' ? `${NPCS[this.data].name} <small>${NPCS[this.data].role}</small>` : TITLES[this.name];
     this.el.innerHTML = `<header><h2>${title}</h2><div class="purse">${coin(p.gold)}${ess(p.essence)}</div><button class="close" data-do="sluit">Sluiten <kbd>Esc</kbd></button></header><div class="body">${this[this.name]()}</div>`;
     this.el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = scroll[i] || 0; });
     this.canvases = [...this.el.querySelectorAll('canvas[data-model]')];
@@ -92,7 +95,7 @@ export class Panels {
     for (const c of this.canvases || []) {
       const [kind, id] = c.dataset.model.split(':'), { p } = this.g;
       if (kind === 'held') drawModel(c, heroModel(p), `held${Object.values(p.gear).map((i) => i?.id).join()}${p.cls}`, Math.sin(this.angle) * 0.6 + 0.3);
-      else if (kind === 'npc') drawModel(c, { kind: 'humanoid', ...NPCS[id].look }, `npc${id}`, Math.sin(this.angle * 0.7) * 0.3 + 0.15, { talk: true });
+      else if (kind === 'npc') drawModel(c, MERCS[id] ? mercModel(p, id) : { kind: 'humanoid', ...NPCS[id].look }, `npc${id}${MERCS[id] ? Object.values(team.known(p, id).gear).map((i) => i.id).join() : ''}`, Math.sin(this.angle * 0.7) * 0.3 + 0.15, { talk: true });
       else if (kind === 'pet') drawModel(c, { ...PETS[id].model, scale: 1 }, `pet${id}`, this.angle);
       else { const def = MOBS[id] || BOSSES[id]; drawModel(c, def.model, `mob${id}`, this.angle, { hover: def.ai?.fly ? 0.3 : 0 }); }
     }
@@ -114,7 +117,9 @@ export class Panels {
     let html = '';
     if (item) {
       const i = this.items.get(item.dataset.item), { p } = this.g, worn = Object.values(p.gear).includes(i), act = item.dataset.do, price = { koop: R.buyPrice, topstuk: trade.warePrice }[act];
-      if (i) html = describe(p, i, { worn, price: price?.(i), worth: !['verkoop', 'terug', 'koop', 'topstuk'].includes(act), hint: { topstuk: 'Klik om te kopen.', kijk: 'Dit maakt Bram ervan.', draag: 'Klik om aan te trekken. Rechtsklik: op slot. Shift en klik: afbreken.', uit: 'Klik om uit te doen.', koop: 'Klik om te kopen.', verkoop: `Klik om te verkopen voor ${fmt(R.sellPrice(i))} goud.`, terug: `Klik om terug te kopen voor ${fmt(R.sellPrice(i))} goud.`, breek: `Klik om af te breken: ${R.salvageValue(i)} essentie.`, bewaar: 'Klik om op te bergen.', haal: 'Klik om in je tas te stoppen.' }[item.dataset.do] });
+      const merc = (act === 'mercAan' || act === 'mercUit') && this.data, who = merc ? { ...p, ...team.asPlayer(p, merc) } : p;
+      if (merc && i) html = describe(who, i, { worn: act === 'mercUit', worth: true, of: MERCS[merc].short, hint: act === 'mercUit' ? 'Klik om terug te nemen.' : `Klik om aan ${MERCS[merc].short} te geven. Rechtsklik: op slot.` });
+      else if (i) html = describe(p, i, { worn, price: price?.(i), worth: !['verkoop', 'terug', 'koop', 'topstuk'].includes(act), hint: { topstuk: 'Klik om te kopen.', kijk: 'Dit maakt Bram ervan.', draag: 'Klik om aan te trekken. Rechtsklik: op slot. Shift en klik: afbreken.', uit: 'Klik om uit te doen.', koop: 'Klik om te kopen.', verkoop: `Klik om te verkopen voor ${fmt(R.sellPrice(i))} goud.`, terug: `Klik om terug te kopen voor ${fmt(R.sellPrice(i))} goud.`, breek: `Klik om af te breken: ${R.salvageValue(i)} essentie.`, bewaar: 'Klik om op te bergen.', haal: 'Klik om in je tas te stoppen.' }[item.dataset.do] });
     } else if (spoil) html = describeSpoil(this.g.p, spoil.dataset.spoil, { buit: 'Klik: alles verkopen. Shift en klik: één stuk. Rechtsklik: op slot.', buitTerug: 'Klik om terug te kopen.' }[spoil.dataset.do] || (this.name === 'tas' ? 'Rechtsklik: op slot, dan gaat het niet mee als je alles verkoopt.' : ''));
     else if (this.name === 'kaart' && e.target.id === 'bigmap') html = this.mapTip(e);
     else if (tip) html = tip.dataset.tip;
@@ -129,6 +134,12 @@ export class Panels {
 
   // ---------- Wat knoppen doen ----------
   act = {
+    huur(arg) { const [id, days] = arg.split(':'); if (hire(this.g, id, Number(days)) && this.name === 'praat') this.close(); },
+    houding(v) { this.g.p.hire.close = v === 'dicht'; },
+    naarhuis() { const { g } = this, id = g.p.hire.id; this.close(); goHome(g); g.ui.msg(`${MERCS[id].short} gaat terug naar het vuur.`, '#ffcf8a'); },
+    mercAan(id) { const { g } = this; if (team.giveItem(g.p, this.data, id)) { g.sound('equip'); g.changed(); } },
+    mercUit(slotName) { const { g } = this; if (team.takeItem(g.p, this.data, slotName)) { g.sound('equip'); g.changed(); } else g.ui.msg('Je tas is vol.', '#ff8a6a'); },
+    mercBest() { const { g } = this, n = team.giveBest(g.p, this.data); if (!n) return; g.sound('equip'); g.changed(); g.ui.msg(`${MERCS[this.data].short} trekt ${n} ${n > 1 ? 'stukken' : 'stuk'} aan.`, '#9be88a'); },
     sluit() { this.close(); },
     tab(t) { this.tab[this.name + (this.data ?? '')] = t; this.sel = null; },
     open(n) { this.open(n); },
@@ -351,6 +362,35 @@ export class Panels {
       html = `<h3>${esc(q.name)}</h3><p class="say">"${esc(q.done || 'Goed gedaan!')}"</p>${this.reward(q)}${r.item ? `<div class="got">${slot(r.item)}<span style="color:${itemColor(r.item)}">${esc(r.item.name)}</span></div>` : ''}<div class="row">${more ? button(`Volgende: ${esc(more.q.name)}`, 'opdracht', more.id, { cls: 'gold' }) : ''}${button('Terug', 'zicht', 'begin')}</div>`;
     } else return `<div class="service">${button('Terug', 'zicht', 'begin')}${this[`d_${this.view}`]()}</div>`;
     return `<div class="talk">${who}<section>${html}</section></div>`;
+  }
+
+  // ---------- Huurlingen ----------
+  huurling() { return this.g.p.hire ? this.d_huur() : '<p class="dim">Je hebt geen huurling bij je.</p>'; }
+  /** Contract, gear en verhalen. In het dorp via het gesprek, onderweg met V. */
+  d_huur() {
+    const { p } = this.g, id = this.data, M = MERCS[id], s = team.mercStats(p, id), rank = team.bondRank(p, id), k = team.known(p, id), next = BONDS[rank + 1], best = team.spare(p, id);
+    const nav = this.tabs([['contract', 'Contract'], ['gear', `Gear${best.length ? ` (${best.length} beter)` : ''}`], ['verhaal', `Verhalen (${rank}/3)`]], 'contract'), t = this.tab[this.name + this.data];
+    const side = `<section class="who merc"><canvas data-model="npc:${id}" width="210" height="300"></canvas><dl class="mini"><dt>Level</dt><dd>${p.level}</dd><dt>Schade per seconde</dt><dd>${fmt(s.dps)}</dd><dt>Leven</dt><dd>${fmt(s.maxHp)}</dd><dt>Pantser</dt><dd>${fmt(s.armor)}</dd></dl><b class="gold">${BONDS[rank].name}</b>${next ? meter(k.bond - BONDS[rank].at, next.at - BONDS[rank].at) : '<small class="dim">Beter dan dit wordt het niet.</small>'}</section>`;
+    return `<div class="talk">${side}<section>${nav}${this[`merc_${t}`](id, M, { s, rank, k, next, best })}</section></div>`;
+  }
+  merc_contract(id, M) {
+    const { p } = this.g, on = p.hire?.id === id, other = p.hire && !on ? MERCS[p.hire.id] : null, min = HIRE_DAY / 60;
+    const deal = (days, name, text) => { const price = team.hirePrice(p, id, days), room = team.roomFor(p, id, days); return `<div class="ware"><span>${name}<small>${text}</small></span>${room ? button(cost(price, 0, p), 'huur', `${id}:${days}`, { cls: 'gold', off: p.gold < price }) : '<small class="ok">Verder vooruit betalen kan niet</small>'}</div>`; };
+    return `<p>${M.does}</p>${on ? `<p class="say">${M.short} loopt met je mee. Nog ${p.hire.left > 0 ? `${team.clock(p.hire.left)} minuten` : 'tot je de kerker uit bent'}.</p>` : ''}
+      <h3>${on ? 'Langer laten blijven' : 'Inhuren'}</h3><div class="grid2">${deal(1, on ? 'Een dag erbij' : 'Een dag', `${min} minuten onderweg`)}${deal(3, on ? 'Drie dagen erbij' : 'Drie dagen', `${min * 3} minuten, 13% goedkoper`)}</div>
+      <p class="dim">In het dorp en in de kampen staat de tijd stil. Als de tijd om is, gaat ${M.short} naar huis. Langer blijven gebeurt nooit vanzelf.${other ? '' : ` In een kerker blijft ${M.short} altijd tot je buiten bent.`}</p>
+      ${other ? `<p class="bad">Je bent nu op pad met ${other.short}. Huur je ${M.short} in, dan gaat ${other.short} naar huis en ben je de rest van die tijd kwijt.</p>` : ''}
+      ${on ? `<h3>Wat moet ${M.short} doen?</h3><div class="row">${button('Overal meevechten', 'houding', 'vrij', { cls: p.hire.close ? '' : 'gold' })}${button('Dicht bij mij blijven', 'houding', 'dicht', { cls: p.hire.close ? 'gold' : '' })}${button('Naar huis sturen', 'naarhuis', '', { tip: 'Je krijgt geen goud terug.' })}</div>` : ''}`;
+  }
+  merc_gear(id, M, { k, best }) {
+    const { p } = this.g, list = p.bag.filter((i) => team.canWear(id, i)), of = (s) => (k.gear[s] ? slot(k.gear[s], { do: 'mercUit', arg: s }) : `<div class="slot empty" data-tip="${SLOTS[s].name}: eigen spullen"><small>${s === 'gloves' ? 'Handen' : SLOTS[s].name}</small></div>`);
+    return `<h3>${M.short} draagt</h3><div class="bag wide">${WEARS.map(of).join('')}</div>
+      <div class="row">${button(best.length ? `Geef het beste uit je tas (${best.length})` : list.some((i) => team.betterFor(p, id, i)) ? 'De rest kun je zelf ook gebruiken' : 'Niets beters in je tas', 'mercBest', '', { cls: 'gold', off: !best.length, tip: 'Alleen wat beter is dan wat hij draagt, en wat je zelf niet nodig hebt. Wat op slot staat, blijft in je tas.' })}</div>
+      <h3>In je tas <small>klik om te geven</small></h3><div class="bag wide">${list.map((i) => slot(i, { do: 'mercAan', up: team.betterFor(p, id, i) })).join('')}</div>${list.length ? '' : `<p class="dim">Je hebt niets bij je dat ${M.short} kan dragen.</p>`}
+      <p class="dim">Alles wat je geeft, blijft van jou. Klik erop om het terug te nemen, ook als ${M.short} niet met je meeloopt.</p>`;
+  }
+  merc_verhaal(id, M, { rank, k }) {
+    return `<p>Hoe meer vijanden jullie samen verslaan, hoe beter jullie elkaar kennen. ${M.short} wordt dan sterker en vraagt minder goud.</p>${M.story.map((text, n) => (rank > n ? `<div class="sheet"><h3>${BONDS[n + 1].name}</h3>${text.map((x) => `<p>"${esc(x)}"</p>`).join('')}</div>` : `<div class="sheet dicht"><p>${BONDS[n + 1].name}: nog ${fmt(BONDS[n + 1].at - k.bond)} vijanden samen verslaan${n === 2 ? ', en dan krijg je een cadeau' : ''}.</p></div>`)).join('')}`;
   }
 
   // ---------- Diensten ----------

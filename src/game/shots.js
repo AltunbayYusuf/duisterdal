@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { projectileModel } from '../gfx/fx.js';
 import { angleDiff, dist, rand } from '../core/util.js';
 import { hurtMob, hurtPlayer, afflict, blast } from './combat.js';
+import { hurtMerc } from './merc.js';
 
 const Z = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3();
 const SOLID_SHOT = new Set(['arrow', 'bolt', 'knife', 'bomb', 'rock']);
 
 /**
  * Schiet iets af. o: { x, y, z, to of dir, speed, kind, color, size, dmg, level, mine, type,
- * pierce, splash, boom + boomDmg, homing (0..1), gravity, life, crit, skill, hit, from, onHit, proc }
+ * pierce, splash, boom + boomDmg, homing (0..1), gravity, life, crit, skill, hit, from, onHit, proc, ally = de huurling schoot }
  */
 export function fire(g, o) {
   const d = o.dir ? dir.set(...o.dir) : dir.set(o.to.x - o.x, o.to.y - o.y, o.to.z - o.z);
   d.normalize();
-  const s = { name: o.mine ? undefined : g.acting?.name, r: 0.12, life: 2.6, pierce: 0, size: 1, color: '#ffffff', type: 'phys', ...o, vx: d.x * o.speed, vy: d.y * o.speed, vz: d.z * o.speed, t: 0, done: new Set(), mesh: projectileModel(o.kind, o.color, o.size || 1) };
+  const s = { name: o.mine ? undefined : g.acting?.name, foe: !o.mine && g.me.merc ? g.me : null, r: 0.12, life: 2.6, pierce: 0, size: 1, color: '#ffffff', type: 'phys', ...o, vx: d.x * o.speed, vy: d.y * o.speed, vz: d.z * o.speed, t: 0, done: new Set(), mesh: projectileModel(o.kind, o.color, o.size || 1) };
   s.mesh.position.set(s.x, s.y, s.z);
   s.mesh.quaternion.setFromUnitVectors(Z, d);
   g.stage.scene.add(s.mesh);
@@ -39,7 +40,7 @@ export function clearShots(g) {
 /** Buigt een projectiel langzaam naar zijn doel. */
 function steer(g, s, dt) {
   let t = null;
-  if (!s.mine) t = g.me.hidden > g.t ? null : { x: g.me.x, y: g.me.y + 1, z: g.me.z };
+  if (!s.mine) { const q = s.foe && !s.foe.dead ? s.foe : g.me; t = q.hidden > g.t ? null : { x: q.x, y: q.y + 1, z: q.z }; }
   else {
     let best = 11;
     const v = Math.hypot(s.vx, s.vz) || 1;
@@ -71,8 +72,8 @@ function hitMobs(g, s) {
     if (m.dead || m.buried || m.gone || s.done.has(m)) continue;
     if (s.y < m.y - 0.2 || s.y > m.y + m.h + 0.2 || Math.hypot(m.x - s.x, m.z - s.z) > m.r + s.r + 0.16) continue;
     s.done.add(m);
-    const head = SOLID_SHOT.has(s.kind) && !s.skill && s.y - m.y > m.rig.headBox.y0;
-    if (s.dmg > 0) hurtMob(g, m, s.dmg, { type: s.type, kind: s.skill ? 'skill' : 'shot', crit: s.crit, head, knock: s.knock ?? 2, from: { x: s.x - s.vx, z: s.z - s.vz }, proc: s.proc, heavy: s.heavy });
+    const head = SOLID_SHOT.has(s.kind) && !s.skill && !s.ally && s.y - m.y > m.rig.headBox.y0;
+    if (s.dmg > 0) hurtMob(g, m, s.dmg, { type: s.type, kind: s.ally ? 'ally' : s.skill ? 'skill' : 'shot', crit: s.crit, head, knock: s.knock ?? 2, from: { x: s.x - s.vx, z: s.z - s.vz }, proc: s.proc, heavy: s.heavy });
     s.onHit?.(m, s);
     if (s.splash) {
       for (const n of g.mobs) if (n !== m && !n.dead && !n.buried && Math.hypot(n.x - s.x, n.z - s.z) < s.splash + n.r && Math.abs(n.y + n.h / 2 - s.y) < s.splash + n.h / 2) hurtMob(g, n, s.dmg * 0.6, { type: s.type, kind: s.skill ? 'skill' : 'shot', proc: 0.3, area: true, crit: s.crit });
@@ -104,6 +105,15 @@ function hitPlayer(g, s) {
   return r !== 'ontweken';
 }
 
+/** Je huurling vangt wat voor hem bedoeld is, en ook wat voor jou bedoeld was als hij ervoor staat. */
+function hitMerc(g, s) {
+  const a = g.merc;
+  if (!a || a.dead || s.done.has(a) || !(s.dmg > 0) || s.y < a.y - 0.1 || s.y > a.y + a.h + 0.1 || Math.hypot(a.x - s.x, a.z - s.z) > a.r + s.r + 0.14) return false;
+  s.done.add(a);
+  hurtMerc(g, s.dmg, s.level, { kind: 'shot' });
+  return true;
+}
+
 /** Messen die om je heen cirkelen en alles raken waar ze langs komen. */
 function circle(g, s, dt) {
   const { me } = g, o = s.orbit, a = o.a + s.t * o.w, r = o.r * Math.min(1, s.t * 4);
@@ -129,7 +139,7 @@ export function updateShots(g, dt) {
     let gone = s.t > s.life, wall = false;
     for (let k = 0; k < n && !gone; k++) {
       s.x += (s.vx * dt) / n; s.y += (s.vy * dt) / n; s.z += (s.vz * dt) / n;
-      gone = s.mine ? hitMobs(g, s) : hitPlayer(g, s);
+      gone = s.mine ? hitMobs(g, s) : hitPlayer(g, s) || hitMerc(g, s);
       if (!gone && space.hit(s.x, s.y, s.z, 0.04)) gone = wall = true;
     }
     if (gone) {
@@ -214,6 +224,7 @@ export function updateDangers(g, dt) {
     e.fx?.(e);
     g.acting = null;
     if (e.dmg > 0 && !me.dead && Math.abs(me.y - e.y) < 2.8 && inside(e, me.x, me.z)) hurtPlayer(g, e.dmg, e.level, { kind: 'area', from: e.from || e, hit: e.hit });
+    if (e.dmg > 0 && g.merc && Math.abs(g.merc.y - e.y) < 2.8 && inside(e, g.merc.x, g.merc.z)) hurtMerc(g, e.dmg, e.level, { kind: 'area' });
   }
   for (let i = g.pools.length - 1; i >= 0; i--) {
     const e = g.pools[i];
