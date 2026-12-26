@@ -22,13 +22,19 @@ export class Folk {
   graph() {
     const free = (x, z) => this.free(x, z);
     const nodes = [...SPOTS, ...DOORS].map(([x, z], i) => ({ i, x, z, door: i >= SPOTS.length, next: [] })).filter((n) => free(n.x, n.z));
-    const open = (a, b) => { const d = dist(a, b), n = Math.ceil(d / 0.35); if (d > LINK) return false; for (let i = 1; i < n; i++) if (!free(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false; return true; };
-    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (open(nodes[i], nodes[j])) { nodes[i].next.push(nodes[j]); nodes[j].next.push(nodes[i]); }
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (this.clear(nodes[i], nodes[j])) { nodes[i].next.push(nodes[j]); nodes[j].next.push(nodes[i]); }
     // Alleen wat vanaf het plein te bereiken is
     const start = nodes.reduce((a, b) => (Math.hypot(b.x, b.z - 9) < Math.hypot(a.x, a.z - 9) ? b : a)), seen = new Set([start]);
     for (const n of seen) for (const m of n.next) seen.add(m);
     this.nodes = [...seen];
     this.version = this.g.world.village.version;
+  }
+  /** Kun je in een rechte lijn van a naar b? */
+  clear(a, b) {
+    const d = dist(a, b), n = Math.ceil(d / 0.35);
+    if (d > LINK) return false;
+    for (let i = 1; i < n; i++) if (!this.free(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
+    return true;
   }
   nearest(o) { return this.nodes.reduce((a, b) => (dist(b, o) < dist(a, o) ? b : a)); }
   /** Kortste weg langs de punten. */
@@ -96,6 +102,15 @@ export class Folk {
     g.after(2.6, () => { const f = pick(this.list); if (f) this.talk(f, pick(['Hoera voor onze held!', 'Kijk nu toch! Kijk nu toch!', 'Dat het hier ooit zo mooi zou worden...', 'Leve Duisterdal!'])); });
   }
 
+  /** Naast het pad beland omdat jij in de weg stond: verder langs het dichtste punt dat recht te bereiken is. */
+  rejoin(f) {
+    const goal = f.way.at(-1);
+    f.off = false;
+    if (!goal || this.clear(f, f.way[0])) return;
+    const n = [...this.nodes].sort((a, b) => dist(a, f) - dist(b, f)).find((x) => this.clear(f, x));
+    if (n) f.way = [n, ...this.route(n, goal).slice(1)];
+  }
+
   update(dt) {
     const { g } = this, { me } = g, cheer = this.cheer > g.t, late = g.night > 0.62;
     if (Math.hypot(me.x, me.z) > 130) { for (const f of this.list) f.rig.group.visible = false; return; }
@@ -112,18 +127,20 @@ export class Folk {
       else if ((f.wait -= dt) <= 0) {
         f.face = undefined;
         if (!f.way.length) f.way = late && !f.guard ? this.route(f.at, f.home) : this.stroll(f);
+        if (f.off && D >= 0.95) this.rejoin(f);
         const to = f.way[0];
         if (to) {
           const a = angleTo(f, to), d = dist(f, to), v = f.speed * (late && !f.guard ? 1.5 : 1), turn = Math.abs(angleDiff(a, f.yaw));
           f.yaw += clamp(angleDiff(a, f.yaw), -6 * dt, 6 * dt);
-          if (turn < 0.9) { const step = Math.min(d, v * dt); f.x += Math.sin(a) * step; f.z += Math.cos(a) * step; f.gait += step; move = Math.min(1, v / 2); }
+          const step = turn < 0.9 ? Math.min(d, v * dt) : 0, x = f.x + Math.sin(a) * step, z = f.z + Math.cos(a) * step;
+          if (step && (!f.off || this.free(x, z))) { f.x = x; f.z = z; f.gait += step; f.held = 0; move = Math.min(1, v / 2); } else if (f.off && (f.held = (f.held || 0) + dt) > 2) { f.held = 0; f.way = []; continue; }
           // Sta jij net op die plek, dan is dichtbij goed genoeg
-          if (d < 0.12 || (d < 1.3 && dist(me, to) < 1.2)) { f.at = to; f.way.shift(); if (!f.way.length) { if (late && !f.guard && to === f.home) f.away = true; f.wait = f.def.kid ? rand(0, 1.6) : rand(1.5, 9); } }
+          if (d < 0.12 || (d < 1.3 && dist(me, to) < 1.2)) { f.at = to; f.way.shift(); if (d > 0.2) f.off = true; if (!f.way.length) { if (late && !f.guard && to === f.home) f.away = true; f.wait = f.def.kid ? rand(0, 1.6) : rand(1.5, 9); } }
         } else f.wait = 2;
       }
       if (D > 2.4) f.meet = 0;
       // Om de speler heen, niet erdoor
-      if (move && D < 0.95 && Math.abs(me.y - f.y) < 1.6 && f.way.length) { const b = angleTo(me, f), a = b + clamp(angleDiff(angleTo(me, f.way[0]), b), -2.4 * dt, 2.4 * dt), x = me.x + Math.sin(a) * 0.96, z = me.z + Math.cos(a) * 0.96; if (this.free(x, z)) { f.x = x; f.z = z; } }
+      if (move && D < 0.95 && Math.abs(me.y - f.y) < 1.6 && f.way.length) { const b = angleTo(me, f), a = b + clamp(angleDiff(angleTo(me, f.way[0]), b), -2.4 * dt, 2.4 * dt), x = me.x + Math.sin(a) * 0.96, z = me.z + Math.cos(a) * 0.96; if (this.free(x, z)) { f.x = x; f.z = z; f.off = true; } }
       if (hear && g.t > f.nextTalk && g.t > this.quiet && !cheer) this.talk(f);
       const group = f.rig.group, hop = cheer && f.face !== undefined ? Math.max(0, Math.sin((g.t + f.jump * 3) * (f.def.kid ? 9 : 6.5))) * (f.def.kid ? 0.4 : 0.22) : 0;
       group.visible = D < 62;
