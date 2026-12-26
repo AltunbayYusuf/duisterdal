@@ -1,17 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { limiter } from '../src/look.js';
+import { turn, PITCH_SPEED, YAW_SPEED, MAX_PITCH } from '../src/look.js';
 
-const run = (moves, max) => moves.map(limiter(max));
-const degrees = (moves) => Math.abs(run(moves, 70).reduce((a, b) => a + b, 0)) * 0.0024 * (180 / Math.PI);
+const dt = 1 / 60;
 
-test('een sprong van de muis draait het beeld nauwelijks', () => {
-  assert.ok(degrees([3, 4, 5, -600, 4, 3]) < 4);
-  assert.ok(degrees([20, 30, 40, -600, -600, -600]) < 25); // drie na elkaar, tegen de richting in
+test('ook een enorme muissprong draait het beeld maar een klein stukje', () => {
+  assert.ok(turn(5000, 1, PITCH_SPEED, dt) < 0.06);
+  // Van recht vooruit helemaal naar boven duurt altijd minstens een derde seconde.
+  assert.ok(MAX_PITCH / PITCH_SPEED > 0.33);
 });
 
-test('gewone en snelle bewegingen blijven gelijk', () => {
-  const upDown = [2, 8, 20, 35, 50, 30, 10, -5, -20, -45, -60, -30], fast = [10, 40, 90, 160, 180, 120, 60];
-  assert.deepEqual(run(upDown, 70), upDown);
-  assert.deepEqual(run(fast, 180), fast);
+test('gewoon rondkijken wordt niet afgeremd', () => {
+  assert.equal(turn(30, 1, PITCH_SPEED, dt), 30 * 0.0014);
+  assert.equal(turn(-100, 1, YAW_SPEED, dt), -100 * 0.0014);
 });

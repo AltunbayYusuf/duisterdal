@@ -1,14 +1,12 @@
-// Browsers sturen met een vastgezette muis soms plots veel te grote bewegingen door, ook
-// meerdere na elkaar en vaak in de omgekeerde richting. Een echte hand versnelt geleidelijk:
-// elke stap mag daarom maar beperkt groter zijn dan de vorige, en nooit groter dan `max` pixels.
-const START = 25;
+const PER_PIXEL = 0.0014; // radialen per muispixel bij gevoeligheid 1
+export const MAX_PITCH = 1.2; // zo ver kun je omhoog en omlaag kijken
+export const YAW_SPEED = 10, PITCH_SPEED = 3.5; // hoogste draaisnelheid in radialen per seconde
 
-export function limiter(max) {
-  let last = 0;
-  return (v) => {
-    const same = Math.sign(v) === Math.sign(last);
-    const allowed = Math.min(max, START + (same ? Math.abs(last) * 2 : 0));
-    last = Math.max(-allowed, Math.min(allowed, v));
-    return last;
-  };
+/**
+ * Zet de muisbeweging van één beeldje om in een draaihoek. Hoe snel of schokkerig de muis ook
+ * doorkomt, het beeld draait nooit sneller dan `speed`. Wat daarboven komt, vervalt.
+ */
+export function turn(pixels, sens, speed, dt) {
+  const max = speed * dt;
+  return Math.max(-max, Math.min(max, pixels * PER_PIXEL * sens));
 }

@@ -8,7 +8,7 @@ import { newPlayer } from './rules.js';
 import { zoneAt } from './world.js';
 import { unlock, toggleMute } from './audio.js';
 import { clamp } from './util.js';
-import { limiter } from './look.js';
+import { turn, MAX_PITCH, YAW_SPEED, PITCH_SPEED } from './look.js';
 import { handModel, dispose } from './models.js';
 
 const SAVE = 'duisterdal-save-1';
@@ -112,8 +112,9 @@ const lock = async () => {
     if (e.name === 'NotSupportedError') try { await canvas.requestPointerLock(); } catch { /* niet beschikbaar */ }
   }
 };
-const smoothX = limiter(180), smoothY = limiter(70);
+const moved = { x: 0, y: 0 }; // muisbeweging sinds het vorige beeldje
 document.addEventListener('pointerlockchange', () => {
+  moved.x = moved.y = 0;
   if (locked()) return;
   attacking = false;
   if (started && !ui.panel) ui.open('help'); // Esc geeft de muis vrij en pauzeert
@@ -147,8 +148,8 @@ addEventListener('mousemove', (e) => {
   // Zonder vastgezette muis draait het beeld ook door zolang de muis aan de zijkant staat.
   const side = (e.clientX / innerWidth) * 2 - 1;
   edge = locked() || e.target !== canvas || Math.abs(side) < 0.7 ? 0 : Math.sign(side) * (Math.abs(side) - 0.7) / 0.3;
-  cam.yaw -= smoothX(e.movementX) * 0.0024 * sens;
-  cam.pitch = clamp(cam.pitch - smoothY(e.movementY) * 0.0024 * sens, -1.4, 1.4);
+  moved.x += e.movementX;
+  moved.y += e.movementY;
 });
 document.addEventListener('mouseleave', () => { edge = 0; });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -157,6 +158,9 @@ $('btn-map').onclick = () => ui.toggle('map');
 $('btn-help').onclick = () => ui.toggle('help');
 
 function readInput(dt) {
+  cam.yaw -= turn(moved.x, sens, YAW_SPEED, dt);
+  cam.pitch = clamp(cam.pitch - turn(moved.y, sens, PITCH_SPEED, dt), -MAX_PITCH, MAX_PITCH);
+  moved.x = moved.y = 0;
   const on = (...c) => c.some((k) => held.has(k));
   const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), r = on('KeyD') - on('KeyA');
   cam.yaw -= (on('ArrowRight') - on('ArrowLeft') + (locked() ? 0 : edge)) * 2.6 * sens * dt;
