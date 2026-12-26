@@ -149,6 +149,7 @@ export class Hud {
     this.boss(dt);
     put($('cast'), 'hidden', !g.casting);
     if (g.casting) { put($('cast').firstChild, '--v', (g.casting.t / g.casting.time).toFixed(2)); put($('cast').querySelector('span'), 'text', g.casting.name); }
+    this.fishing(paused);
     const o = !paused && !me.dead && g.target;
     put($('prompt'), 'hidden', !o);
     if (o) put($('prompt'), 'html', `<kbd>E</kbd>${escapeHtml(o.label)}`);
@@ -178,6 +179,22 @@ export class Hud {
     }
   }
 
+  /** Balken tijdens het vissen. */
+  fishing(paused) {
+    const f = !paused && this.g.fish, el = $('fish');
+    put(el, 'hidden', !f);
+    if (!f) return;
+    const [text, line, tens] = el.children, fight = f.phase === 'strijd';
+    put(el, 'class', fight ? (f.pulling ? 'trekt' : 'haal') : f.phase);
+    put(text, 'text', fight ? (f.pulling ? 'Laat los, er wordt hard getrokken!' : 'Muisknop ingedrukt houden') : f.phase === 'beet' ? 'Beet! Klik!' : f.phase === 'wacht' ? 'Wacht tot je dobber onderduikt' : '');
+    put(line, 'hidden', !fight);
+    put(tens, 'hidden', !fight);
+    if (!fight) return;
+    put(line, '--v', clamp(f.line, 0, 1).toFixed(3));
+    put(tens, '--v', clamp(f.tension, 0, 1).toFixed(3));
+    put(tens, 'class', `bar${f.tension > 0.72 ? ' hot' : ''}`);
+  }
+
   /** Dingen die niet elk beeldje hoeven. */
   slow() {
     const { g } = this, { me, p } = g, h = Math.floor(p.clock * 24), m = Math.floor(((p.clock * 24) % 1) * 6) * 10;
@@ -186,7 +203,7 @@ export class Hud {
     put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
     // Zegens, eten en kwalen
     const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
-    if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, 900]);
+    if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, p.food.time || 900]);
     for (const [k, s] of Object.entries(me.st)) if (s.until > g.t && BUFFS[k]) list.push([BUFFS[k][0], BUFFS[k][1], s.until - g.t, 5, true]);
     put($('buffs'), 'html', list.map(([n, c, left, time, bad]) => `<div class="buff${bad ? ' bad' : ''}" style="--c:${c};--v:${clamp(left / time, 0, 1).toFixed(2)}">${escapeHtml(n)} <small>${left > 90 ? `${Math.ceil(left / 60)} min` : Math.ceil(left)}</small></div>`).join(''));
     // Opdrachten

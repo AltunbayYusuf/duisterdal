@@ -1,11 +1,13 @@
 // Pictogrammen: voorwerpen, vaardigheden en je personage, gerenderd uit dezelfde blokjes als het spel.
 import * as THREE from 'three';
-import { mesh, dispose, sharedGeo } from './build.js';
+import { mesh, dispose, shade, sharedGeo } from './build.js';
 import { itemLook, itemParts } from './gear.js';
+import { fishParts, rodParts } from './fishes.js';
 import { makeModel } from './models.js';
 import { solid } from './material.js';
 import { T } from './textures.js';
 import { CLASSES } from '../data/classes.js';
+import { FISH, RECIPES, RODS } from '../data/fish.js';
 
 const SIZE = 56;
 let r, scene, cam;
@@ -32,7 +34,8 @@ function snap(obj, size, w = size) {
   r.setSize(w, size, false);
   cam.aspect = w / size;
   cam.updateProjectionMatrix();
-  cam.position.set(c.x, c.y, c.z + (s / Math.sin((12 * Math.PI) / 180)) * 0.9);
+  // Een breed plaatje mag dichterbij: daar bepaalt de breedte hoe ver de camera moet staan.
+  cam.position.set(c.x, c.y, c.z + (s / Math.sin(Math.atan(Math.tan((12 * Math.PI) / 180) * Math.max(1, cam.aspect)))) * 0.9);
   cam.lookAt(c);
   r.render(scene, cam);
   scene.remove(obj);
@@ -95,6 +98,9 @@ const THINGS = {
   mana: [[0.6, 0.62, 0.6, 0, -0.14, 0, '#4f7aff', T.CRYSTAL, { glow: 0.7 }], [0.28, 0.24, 0.28, 0, 0.28, 0, '#d8e8f0', T.ICE], [0.34, 0.14, 0.34, 0, 0.46, 0, '#8a5a30', T.BARK]],
   goud: [[0.84, 0.5, 0.16, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.3 }], [0.5, 0.84, 0.16, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.3 }], [0.68, 0.68, 0.15, 0, 0, 0, '#f0b42e', T.METAL, { glow: 0.3 }], [0.24, 0.42, 0.22, 0, 0, 0, '#fff0a0', T.METAL, { glow: 0.4 }]],
   essentie: [[0.5, 0.8, 0.5, 0, 0, 0, '#7affe0', T.CRYSTAL, { r: [0.3, 0.6, 0.35], glow: 0.9 }]],
+  vlees: [[0.7, 0.56, 0.4, -0.1, 0.08, 0, '#b8462e', T.SKIN, { r: [0, 0.2, 0.5] }], [0.4, 0.3, 0.42, -0.16, 0.14, 0.02, '#e88a6a', T.SKIN, { r: [0, 0.2, 0.5] }], [0.5, 0.14, 0.14, 0.4, -0.34, 0, '#f4ecd8', T.BONE, { r: [0, 0, -0.7] }], [0.2, 0.2, 0.18, 0.6, -0.48, 0, '#f4ecd8', T.BONE, { r: [0, 0, 0.1] }]],
+  kruid: [[0.08, 0.7, 0.08, 0, -0.2, 0, '#4f8a3a', T.BARK], [0.4, 0.08, 0.24, -0.2, -0.2, 0, '#6fb84a', T.LEAVES, { r: [0, 0, -0.5] }], [0.4, 0.08, 0.24, 0.2, -0.06, 0, '#6fb84a', T.LEAVES, { r: [0, 0, 0.5] }], ...[0, 1, 2, 3, 4].map((i) => [0.26, 0.26, 0.14, Math.sin(i * 1.257) * 0.24, 0.3 + Math.cos(i * 1.257) * 0.24, 0, '#ff9ad8', T.PLAIN, { glow: 0.6 }]), [0.22, 0.22, 0.2, 0, 0.3, 0.04, '#fff0a8', T.PLAIN, { glow: 1.2 }]],
+  vis: fishParts(FISH.baars.look),
   sleutel: [[0.5, 0.5, 0.14, 0, 0.4, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.2, 0.2, 0.16, 0, 0.4, 0.01, '#6a4a1c'], [0.14, 0.9, 0.14, 0, -0.2, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.3, 0.12, 0.14, 0.16, -0.56, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.22, 0.12, 0.14, 0.14, -0.34, 0, '#ffcf3e', T.METAL, { glow: 0.4 }]],
 };
 export function thingIcon(id) {
@@ -107,6 +113,24 @@ export function thingIcon(id) {
   cache.set(id, url);
   return url;
 }
+
+/** Plaatje van losse blokken, met onthouden resultaat. */
+function shot(key, parts, turn, w = SIZE) {
+  if (cache.has(key)) return cache.get(key);
+  setup();
+  const g = new THREE.Group(), m = mesh(parts, false);
+  m.rotation.set(...turn);
+  g.add(m);
+  const url = snap(g, SIZE, w).toDataURL();
+  dispose(g);
+  cache.set(key, url);
+  return url;
+}
+export const fishIcon = (id) => shot(`vis${id}`, fishParts(FISH[id].look), [0.12, -0.35, 0.06], 112);
+/** Voor een plaatje is een echte hengel te lang en te dun. */
+export const rodIcon = (n) => shot(`hengel${n}`, rodParts(RODS[n].color).map(([w, h, d, x, y, z, ...rest]) => [w * 2.4, h * 2.4, d * 0.55, x * 2.4, y * 2.4, z * 0.55, ...rest]), [0.75, -0.9, 0.2]);
+/** Een kommetje met wat erin zit. */
+export const dishIcon = (id) => { const c = RECIPES[id].color; return shot(`eten${id}`, [[1.1, 0.14, 1.1, 0, 0.16, 0, '#c9a070', T.BARK], [1, 0.3, 1, 0, -0.04, 0, '#a8784a', T.BARK], [0.76, 0.2, 0.76, 0, -0.26, 0, '#8a5a34', T.BARK], [0.9, 0.12, 0.9, 0, 0.2, 0, c, T.MUD], [0.4, 0.34, 0.4, -0.18, 0.36, 0.1, shade(c, 1.3), T.SKIN, { r: [0.3, 0.5, 0.2] }], [0.36, 0.3, 0.36, 0.22, 0.32, -0.08, shade(c, 0.7), T.SKIN, { r: [0.1, 1, 0.3] }], [0.22, 0.1, 0.3, 0.16, 0.42, 0.26, '#6fb84a', T.LEAVES, { r: [0.5, 0.6, 0.3] }], [0.12, 0.12, 0.12, -0.3, 0.46, 0.3, '#ffe0a0', T.PLAIN, { r: [0.4, 0.4, 0] }]], [0.5, 0.55, 0]); };
 
 /** Het uiterlijk van de speler met wat die draagt. */
 export function heroModel(p) {

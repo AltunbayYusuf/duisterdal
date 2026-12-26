@@ -4,12 +4,12 @@ import { Terrain, WATER, HALF, SIZE } from './terrain.js';
 import { Space, solidsOf } from './space.js';
 import { Site, HOUSES, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss } from './buildings.js';
 import { prop, SOLID, FLORA } from './props.js';
-import { POIS, VILLAGE, BRIDGE, ABYSS, WINDS } from './layout.js';
+import { POIS, VILLAGE, BRIDGE, ABYSS, WINDS, VOLCANO } from './layout.js';
 import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
-import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel } from './objects.js';
+import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel } from './objects.js';
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
@@ -95,6 +95,7 @@ export class Overworld {
     for (const p of site.props) { const [px, pz] = at(p.x, p.z); this.plant(p.type, px, pz, { y: p.y === null ? undefined : y + p.y, q: p.q + q, v: p.v, s: p.s }); }
     for (const l of site.lights) { const [lx, lz] = at(l.x, l.z); const n = { ...l, x: lx, y: y + l.y, z: lz }; this.lights.push(n); if (l.fire) this.fires.push(n); }
     for (const [sx, sy, sz] of site.smoke) { const [ax, az] = at(sx, sz); this.smoke.push([ax, y + sy, az]); }
+    for (const c of site.cooks) { const [cx, cz] = at(c.x, c.z); this.thing({ kind: 'kook', x: cx, y, z: cz, r: 2.9, label: 'Koken' }); }
     for (const c of site.chests) { const [cx, cz] = at(c.x, c.z); this.addChest(cx, cz, c.rot + (q * Math.PI) / 2, c.y === null ? undefined : y + c.y, o); }
     for (const m of site.moving) { const [mx, mz] = at(m.x, m.z); this.addMoving(m.kind, mx, y + (m.y || 0), mz, (q * Math.PI) / 2 + (m.rot || 0), o); }
     return { x, y, z, at };
@@ -140,6 +141,7 @@ export class Overworld {
       this.space.add({ x, z, hw: 0.6, hd: 0.4, rot, top: y + 0.8 });
       this.thing({ kind: 'stash', x, y, z, r: 2.4, mesh: g, label: 'Open je opslagkist' });
     }
+    this.build(S(3).fire(0, 0).pot(0, 0), ...VILLAGE.cook, 0);
     this.addWay('dorp', VILLAGE.stone[0], VILLAGE.stone[1], 'Duisterdal');
     for (let i = 0; i < 248; i++) {
       const a = (i / 248) * Math.PI * 2, x = Math.sin(a) * VILLAGE.radius, z = Math.cos(a) * VILLAGE.radius;
@@ -202,6 +204,7 @@ export class Overworld {
     }
     for (const w of WINDS) this.addWind(...w);
     this.scatter();
+    this.addHerbs();
   }
 
   lampAt(x, z, q) { this.plant('lantaarn', x, z, { q }); const a = (q * Math.PI) / 2; this.lights.push({ x: x + 0.4 * Math.cos(a), y: this.terrain.height(x, z) + 1.95, z: z - 0.4 * Math.sin(a), color: '#ffcf7a', power: 15, range: 13 }); }
@@ -239,6 +242,31 @@ export class Overworld {
     }
   }
   windAt(x, y, z) { return this.winds.find((w) => Math.hypot(x - w.x, z - w.z) < w.r && y < w.y + w.high + 3) || null; }
+
+  /** Alles waar je vanaf het dorp te voet kunt komen, op een raster van 2 bij 2 meter. */
+  onFoot() {
+    const N = SIZE / 2, t = this.terrain, h = new Float32Array(N * N), seen = new Uint8Array(N * N), at = (x, z) => Math.floor((z + HALF) / 2) * N + Math.floor((x + HALF) / 2), queue = [at(0, 9)];
+    for (let k = 0; k < N * N; k++) { const x = (k % N) * 2 - HALF + 1, z = Math.floor(k / N) * 2 - HALF + 1; h[k] = Math.hypot(x, z) > 346 || t.surface(x, z) === T.LAVA ? 99 : t.height(x, z); }
+    seen[queue[0]] = 1;
+    for (const a of queue) for (const d of [1, -1, N, -N]) { const b = a + d; if (b >= 0 && b < N * N && !seen[b] && Math.abs(h[b] - h[a]) < 1.05) { seen[b] = 1; queue.push(b); } }
+    return (x, z) => !!seen[at(x, z)];
+  }
+
+  /** Geurkruid: tien plantjes per gebied, op vlakke en vrije plekken. */
+  addHerbs() {
+    const t = this.terrain, r = mulberry(77), near = this.onFoot();
+    for (const zone of STORY) for (let i = 0, made = 0; i < 4000 && made < 10; i++) {
+      const a = r() * 6.283, q = 46 + r() * 260, x = Math.cos(a) * q, z = Math.sin(a) * q;
+      if (t.zoneAt(x, z) !== zone || !near(x, z) || dist(VOLCANO, { x, z }) < VOLCANO.r || !this.clear(x, z, 1.5) || t.depth(x, z) > 0 || t.surface(x, z) === T.LAVA || this.interact.some((o) => dist(o, { x, z }) < 15)) continue;
+      const y = t.height(x, z);
+      if (Math.abs(t.height(x + 1, z) - y) > 0.6 || Math.abs(t.height(x, z + 1) - y) > 0.6 || !this.space.free(x, z, 0.7, y)) continue;
+      const m = herbModel();
+      m.position.set(x, y, z);
+      m.rotation.y = r() * 6;
+      this.group.add(m);
+      this.thing({ kind: 'kruid', id: `g${zone}${made++}`, x, y, z, r: 2.4, mesh: m, label: 'Pluk het geurkruid' });
+    }
+  }
 
   addRune(id, x, z) {
     const y = this.terrain.height(x, z), g = runeStone();

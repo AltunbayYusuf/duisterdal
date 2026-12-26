@@ -19,6 +19,10 @@ import { useSkill } from '../src/game/abilities.js';
 import { removeAlly } from '../src/game/allies.js';
 import { killMob } from '../src/game/combat.js';
 import { canEnter, cleared, omens } from '../src/game/hard.js';
+import { FISH, RECIPES } from '../src/data/fish.js';
+import { ACHIEVEMENTS } from '../src/data/quests.js';
+import { castSpot, pickFish, startFish, waterKind } from '../src/game/fishing.js';
+import { buyRod, canCook, cook, eatDish, sellCatch, sellFish } from '../src/game/cooking.js';
 
 // De wereld bouwen duurt even, dus alle tests delen er een.
 const stage = new Stage(), world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
@@ -305,4 +309,109 @@ test('bijzondere vondsten uit zware kerkers komen alleen daar vandaan en hun kra
   wear('amulet', 'moederhart');
   g.me.hp = 1; g.me.potCd = 0; g.p.potions.hp = 1; g.drink('hp');
   assert.ok(g.buff.guard?.v >= 0.3);
+});
+
+/** Zet de speler op de steiger met het water voor zich. */
+const toDock = (g) => { g.put(-45.5, -45); g.me.yaw = 0; g.waterAt = 0; };
+/** Vist zoals een mens: inhalen als het kan, loslaten als de vis trekt. Geeft true als er iets gevangen is. */
+const angle = (g, id, clumsy) => {
+  const { p } = g, count = () => Object.values(p.fishBook).reduce((n, b) => n + b.n, 0), had = count();
+  startFish(g);
+  assert.ok(g.fish, 'de lijn gaat niet uit');
+  for (let i = 0; i < 2400 && g.fish; i++) {
+    const f = g.fish;
+    g.mobs.length = 0;
+    let attack = f.phase === 'beet' && f.t > 0.2;
+    if (f.phase === 'beet') f.id = id;
+    if (f.phase === 'strijd') { if (f.odd) { delete f.odd; f.def = FISH[id]; } attack = clumsy || (!f.pulling && f.tension < 0.7); }
+    play(g, 1 / 30, () => ({ yaw: 0, attack }));
+  }
+  return count() > had;
+};
+
+test('vissen: elk water heeft zijn vissen, en met geduld vang je ze', () => {
+  assert.equal(Object.keys(FISH).length, ACHIEVEMENTS.visboek.n);
+  for (const kind of ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'schaduw', 'lava', 'zee']) for (const night of [false, true]) { const id = pickFish({ rod: 1 }, kind, night, () => 0.2); assert.ok(FISH[id].in.includes(kind), kind); }
+  const seen = new Set();
+  for (let i = 0; i < 6000; i++) for (const k of ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'schaduw', 'lava', 'zee']) seen.add(pickFish({ rod: 3 }, k, true));
+  assert.equal(seen.size, 30, 'elke soort bijt ooit');
+
+  const g = start('krijger', 4), { p } = g;
+  toDock(g);
+  play(g, 0.4, () => ({ yaw: 0 }));
+  assert.equal(g.target, null, 'zonder hengel geen vissen');
+  p.rod = 1;
+  play(g, 0.4, () => ({ yaw: 0 }));
+  assert.equal(g.target?.kind, 'water');
+  assert.equal(waterKind(world, g.target.x, g.target.z), 'weide');
+  let ok = 0;
+  for (let i = 0; i < 6; i++) ok += angle(g, 'baars');
+  assert.ok(ok >= 5, `${ok} van de 6 gevangen`);
+  assert.equal(p.pantry.baars, ok);
+  assert.ok(p.fishBook.baars.best >= FISH.baars.cm[0]);
+  assert.equal(angle(g, 'zwaardvis', true), false, 'blijven trekken breekt de lijn');
+  // Weglopen haalt de lijn in, en de knop die je nog vasthoudt is geen klap
+  startFish(g);
+  play(g, 1);
+  play(g, 0.1, () => ({ mx: 1, attack: true }));
+  assert.equal(g.fish, null);
+  assert.equal(g.me.atk, null);
+  const gold = p.gold;
+  sellFish(g, 'baars', 1);
+  assert.equal(p.gold, gold + FISH.baars.price);
+  p.pantry.goudkarper = 1;
+  sellCatch(g);
+  assert.deepEqual(p.pantry, { goudkarper: 1 });
+});
+
+test('in lava vissen kan alleen met de Magmahengel', () => {
+  const g = start('krijger', 22), { p, me } = g;
+  p.rod = 2;
+  p.gold = 9000;
+  let spot = null;
+  for (let a = 0; a < 6.28 && !spot; a += 0.1) for (let r = 9; r < 15 && !spot; r += 0.5) { const x = -34 + Math.sin(a) * r, z = -196 + Math.cos(a) * r; if (world.hot(x, z, world.terrain.height(x, z)) || !world.space.free(x, z, 0.6, world.floor(x, z))) continue; g.put(x, z); me.yaw = Math.atan2(-34 - x, -196 - z) + Math.PI; if (castSpot(g)?.zone === 'lava') spot = [x, z, me.yaw]; }
+  assert.ok(spot, 'er is een plek aan de lava');
+  startFish(g);
+  assert.ok(!g.fish, 'een gewone lijn verbrandt');
+  buyRod(g, 3);
+  assert.equal(p.rod, 3);
+  g.mobs.length = 0;
+  startFish(g);
+  assert.equal(g.fish?.zone, 'lava');
+  g.clearArea();
+  assert.equal(g.fish, null);
+});
+
+test('elk recept is te maken en geeft echt een bonus', () => {
+  const g = start('magier', 15), { p } = g;
+  for (const [id, r] of Object.entries(RECIPES)) {
+    assert.ok(!canCook(p, id));
+    for (const [k, n] of Object.entries(r.need)) { assert.ok(k === 'vis' || FISH[k] || ['vlees', 'kruid'].includes(k), k); p.pantry[k === 'vis' ? 'voorn' : k] = (p.pantry[k === 'vis' ? 'voorn' : k] || 0) + n; }
+    cook(g, id);
+    assert.equal(p.dishes[id], 1, id);
+    assert.deepEqual(p.pantry, {}, id);
+    p.food = null;
+    const before = JSON.stringify(R.derive(p));
+    eatDish(g, id);
+    assert.equal(p.dishes[id], undefined);
+    assert.notEqual(JSON.stringify(R.derive(p)), before, `${id} doet niets`);
+  }
+  // Vrije keuze neemt de goedkoopste vis
+  p.pantry = { goudkarper: 1, voorn: 1 };
+  cook(g, 'gebakken');
+  assert.deepEqual(p.pantry, { goudkarper: 1 });
+});
+
+test('geurkruid plukken, en later groeit het terug', () => {
+  const g = start('jager', 5), { p } = g, o = world.interact.find((x) => x.kind === 'kruid');
+  g.put(o.x + 1.2, o.z);
+  g.me.yaw = Math.atan2(-1.2, 0) + Math.PI;
+  play(g, 0.6, () => ({ yaw: g.me.yaw }));
+  assert.equal(g.target, o);
+  assert.equal(o.mesh.visible, true);
+  g.interact();
+  assert.ok(p.pantry.kruid >= 1);
+  assert.ok(!g.usable(o));
+  p.time += 601;
+  assert.ok(g.usable(o));
 });

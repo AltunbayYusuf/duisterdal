@@ -21,10 +21,11 @@ import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
 import { updateWeather } from './mood.js';
 import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
+import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 
 export const DAY = 840; // tellen per etmaal
-const CHEST_WAIT = 720, SHRINE_WAIT = 300;
+const CHEST_WAIT = 720, SHRINE_WAIT = 300, HERB_WAIT = 600;
 const SHRINES = [
   ['power', 90, 0.3, 'Kracht', '30% meer schade'], ['haste', 90, 0.3, 'Haast', '30% sneller aanvallen'], ['guard', 90, 0.3, 'Bescherming', '30% minder schade'],
   ['xp', 180, 0.5, 'Wijsheid', '50% meer XP'], ['speed', 120, 0.3, 'Windvoeten', '30% sneller lopen'], ['regen', 90, 12, 'Leven', 'Je geneest voortdurend'],
@@ -102,7 +103,7 @@ export class Game {
     switch (e.type) {
       case 'gold': p.gold += e.n; this.tally('gold', e.n); this.sound('coin'); this.ui.gold(e.n); if (this.d.powers.has('greed')) this.heal(this.d.maxHp * 0.015, true); break;
       case 'hp': case 'mana': p.potions[e.type]++; this.sound('bag'); this.ui.got(e.type === 'hp' ? 'Levensdrank' : 'Manadrank', e.type === 'hp' ? '#ff5a6a' : '#6a9aff'); break;
-      case 'meat': this.heal(this.d.maxHp * 0.18); this.sound('eat'); break;
+      case 'meat': this.heal(this.d.maxHp * 0.18); this.sound('eat'); this.stock('vlees', 1, 'Vlees'); this.tip('vlees', 'Vlees geneest je meteen, en er blijft een stuk over om te koken. Dat kan bij het kookvuur in het dorp en in elk kamp.'); break;
       case 'essence': p.essence += e.n; this.sound('essence'); this.ui.got(`${e.n} essentie`, '#7affe0'); break;
       case 'key': break;
       default: {
@@ -117,6 +118,8 @@ export class Game {
     }
     return true;
   }
+  /** Ingrediënt erbij. */
+  stock(k, n, name) { const { pantry } = this.p; pantry[k] = (pantry[k] || 0) + n; this.ui.got(n > 1 ? `${n} ${name.toLowerCase()}` : name, '#ffcf8a'); }
   /** Trek het laatst gevonden betere voorwerp aan. */
   quickEquip() {
     const q = this.quick, item = q && this.p.bag.find((i) => i.id === q.id);
@@ -267,6 +270,7 @@ export class Game {
     for (const a of this.allies.filter((x) => x.summon)) removeAlly(this, a);
     clearShots(this);
     stopRoute(this);
+    stopFish(this);
     for (const c of this.world.camps) c.on = false;
     this.boss = null;
     this.floats.length = 0;
@@ -440,6 +444,7 @@ export class Game {
   usable(o) {
     if (o.kind === 'chest') return !this.chestOpen(o);
     if (o.kind === 'rune') return !this.p.runes.includes(o.id);
+    if (o.kind === 'kruid') return !(this.p.picked[o.id] > this.p.time - HERB_WAIT);
     if (o.kind === 'shrine') return !(this.shrines[o.id] > this.t);
     if (o.kind === 'wind') return !!this.p.glider && !this.route;
     if (o.kind === 'gate') return !this.dungeon.gate.open && !this.boss;
@@ -457,10 +462,16 @@ export class Game {
       const s = D + a * 2;
       if (s < score) { score = s; best = o; }
     }
-    this.target = best;
+    // Niets om aan te raken, maar wel water voor je neus
+    if (!best && this.p.rod) {
+      if (!(this.waterAt > this.t)) { this.waterAt = this.t + 0.2; this.shore = canFish(this); }
+      if (this.shore && !this.fish) best = { kind: 'water', ...this.shore, label: this.shore.zone === 'lava' ? 'Vissen in de lava' : 'Vissen' };
+    }
+    this.target = this.fish ? null : best;
   }
   interact() {
     const o = this.target, { p, me } = this;
+    if (this.fish) return useRod(this);
     if (!o || me.dead || this.locked) return;
     if (me.horse && o.kind !== 'way') this.dismount();
     switch (o.kind) {
@@ -476,6 +487,18 @@ export class Game {
       case 'gate': if (this.key) { this.dungeon.opened = true; this.dungeon.setGate(true); this.sound('gate'); } else { this.sound('locked'); this.ui.msg('Het hek zit op slot. De sleutelbewaarder heeft de sleutel.', '#ffcf3e'); } break;
       case 'chest': this.openChest(o); break;
       case 'wind': startRoute(this, o.wind); break;
+      case 'water': startFish(this); break;
+      case 'kook': this.sound('talk'); this.ui.open('koken'); break;
+      case 'kruid': {
+        p.picked[o.id] = Math.round(p.time);
+        o.mesh.visible = false;
+        this.stock('kruid', randInt(1, 2), 'Geurkruid');
+        this.tally('herbs');
+        this.sound('pluck', o);
+        this.particles.burst(o.x, o.y + 0.5, o.z, { n: 16, color: ['#ff9ad8', '#fff0a8', '#6fb84a'], speed: 1.6, up: 2, size: 0.08, life: 0.8, glow: 1.4 });
+        this.tip('kruid', 'Geurkruid gebruik je om te koken. Dat kan bij het kookvuur in het dorp en in elk kamp.');
+        break;
+      }
       case 'rune': {
         p.runes.push(o.id);
         p.skillPoints++; p.bonusSkill++;
@@ -571,6 +594,7 @@ export class Game {
 
     if (this.locked) inp = { ...inp, mx: 0, mz: 0, attack: false, block: false, jump: false, dash: false };
     if (this.casting) this.updateCast(dt, inp);
+    if (this.fish) inp = updateFish(this, dt, inp); else if (this.release) { if (inp.attack) inp = { ...inp, attack: false }; else this.release = false; }
     this.safe = !!this.area.safe(me.x, me.z);
     move(this, dt, inp);
     fight(this, dt, inp);
@@ -615,10 +639,12 @@ export class Game {
       for (const o of this.world.interact) {
         if (o.kind === 'chest') o.mesh.userData.open(this.chestOpen(o));
         else if (o.kind === 'shrine') o.mesh.userData.active(this.usable(o));
+        else if (o.kind === 'kruid') o.mesh.visible = dist(o, me) < 80 && this.usable(o);
         else if (o.kind === 'way' && o.id !== 'dorp' && !p.visited.includes(o.id) && dist(o, me) < 9) this.useStoneFirst(o);
       }
       if (this.back && this.back.until < this.t) this.closeBack();
       if (!p.glider && p.level >= 3 && !p.quests.active.p1) this.tip('pip', 'Uitvinder Pip staat bij de molen, ten zuidwesten van het dorp. Pip zoekt iemand die durft te vliegen.');
+      if (!p.rod && p.level >= 2 && !p.quests.active.f1 && dist(me, POIS.find((q) => q.type === 'dock')) < 60) this.tip('teun', 'Op de steiger hier in de buurt zit visser Teun. Hij leert je vissen.');
       if (this.world.winds.some((w) => dist(w, me) < 12)) { if (p.glider) this.tip('wind', 'Dit is warme lucht. Spring erin en houd spatie vast, dan stijg je op. Druk op vooruit om weg te vliegen.'); else this.tip('wind0', 'Hier stijgt warme lucht op. Met zweefvleugels kun je je erdoor laten optillen.'); }
     } else for (const o of this.dungeon.interact) if (o.kind === 'shrine') o.mesh.userData.active(this.usable(o));
     if (CLASSES[p.cls].skills.some((s) => R.formOpen(p, s, 1))) this.tip('vormen', 'Je hebt een variant vrijgespeeld. Druk op K en kies onder je vaardigheid welke je gebruikt. Wisselen kan altijd en is gratis.');

@@ -5,6 +5,8 @@ import * as Q from '../game/quests.js';
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
 import { RARITIES, SETS, SLOTS, STATS, UNIQUES } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
+import { DISH_TIME, FISH, GOODS, RARE, RECIPES, RODS } from '../data/fish.js';
+import * as kitchen from '../game/cooking.js';
 import { canEnter, cleared, clockTime, hardDef, modsFor } from '../game/hard.js';
 import { ACHIEVEMENTS, NPCS, PETS, QUESTS } from '../data/quests.js';
 import { BOSSES, MOBS } from '../data/mobs.js';
@@ -14,14 +16,14 @@ import { abyssStarts, abyssLevel } from '../game/game.js';
 import { setPet } from '../game/allies.js';
 import { itemColor } from '../game/loot.js';
 import { QUALITY } from '../gfx/stage.js';
-import { drawModel, heroModel, skillColor, skillIcon, thingIcon } from '../gfx/icons.js';
+import { dishIcon, drawModel, fishIcon, heroModel, rodIcon, skillColor, skillIcon, thingIcon } from '../gfx/icons.js';
 import { goals, icon, known, label, places } from './map.js';
 import { button, coin, cost, describe, dps, ess, meter, num, slot } from './parts.js';
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
-const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort' };
-export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, oprapen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
-const DOES = { shop: ['Bekijk de waren', 'kopen'], smith: ['Gear verbeteren of afbreken', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'] };
+const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken' };
+export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
+const DOES = { shop: ['Bekijk de waren', 'kopen'], smith: ['Gear verbeteren of afbreken', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'] };
 
 export class Panels {
   /** on: { closed(), opened(name), quit(), option(key, value), report(), fullscreen(), map: canvas } */
@@ -153,6 +155,11 @@ export class Panels {
     breek(id) { const i = this.items.get(id); if (i.lock) return this.g.ui.msg('Dit voorwerp zit op slot.', '#c9c9c9'); town.salvage(this.g, id); },
     betover(id) { town.enchant(this.g, id); },
     eet(id) { town.eat(this.g, id); },
+    kook(id) { kitchen.cook(this.g, id); },
+    hap(id) { kitchen.eatDish(this.g, id); },
+    vis(a) { const [id, n] = a.split(':'); kitchen.sellFish(this.g, id, +n); },
+    vangst() { kitchen.sellCatch(this.g); },
+    hengel(n) { kitchen.buyRod(this.g, +n); },
     slaap(c) { this.close(); town.sleep(this.g, Number(c)); },
     paard(c) { town.buyHorse(this.g, c); },
     leer(cls) { if (cls === this.g.p.cls || this.sure === cls) { if (town.respec(this.g, cls)) { this.sure = null; this.open('held'); } } else this.sure = cls; },
@@ -181,7 +188,14 @@ export class Panels {
       <dl class="mini"><dt>Schade per seconde</dt><dd>${fmt(dps(d))}</dd><dt>Leven</dt><dd>${d.maxHp}</dd><dt>Pantser</dt><dd>${d.armor}</dd><dt>Kritieke kans</dt><dd>${num(d.crit * 100)}%</dd></dl></section>
       <section><h3>${p.bag.length} van de ${R.BAG_SIZE} vakjes vol</h3><div class="bag">${bag}</div>
       <div class="row">${button('Beste aantrekken', 'besteAan', '', { cls: 'gold' })}${button('Sorteren', 'sorteer')}${button('Rommel afbreken', 'rommel', 'ongewoon', { tip: 'Breekt gewone en ongewone gear af die niet beter is dan wat je draagt. Je krijgt er essentie voor.' })}</div>
-      <p class="dim">Klik: aantrekken. Rechtsklik: op slot zetten. Shift en klik: afbreken voor essentie.</p></section></div>`;
+      <p class="dim">Klik: aantrekken. Rechtsklik: op slot zetten. Shift en klik: afbreken voor essentie.</p>${this.food()}</section></div>`;
+  }
+
+  /** Zelfgemaakte gerechten en wat je aan ingrediënten bij je hebt. */
+  food() {
+    const { p } = this.g, list = Object.keys(p.dishes), n = kitchen.have(p, 'vis'), stock = [...Object.keys(GOODS).filter((k) => p.pantry[k]).map((k) => `${p.pantry[k]} ${GOODS[k].name.toLowerCase()}`), ...(n ? [`${n} ${n > 1 ? 'vissen' : 'vis'}`] : [])];
+    if (!list.length && !stock.length) return '';
+    return `<h3>Proviand</h3>${list.length ? `<div class="bag wide">${list.map((id) => `<button class="slot dish" style="--c:${RECIPES[id].color}" data-do="hap" data-arg="${id}" data-tip="${esc(`<h4>${RECIPES[id].name}</h4>${RECIPES[id].text(p.level)}, ${DISH_TIME / 60} minuten lang. Geneest ook 30% van je leven.<p class='dim'>Klik om op te eten.</p>`)}"><img src="${dishIcon(id)}" alt="${RECIPES[id].name}"><i>${p.dishes[id]}</i></button>`).join('')}</div>` : ''}${stock.length ? `<p class="dim">Om te koken: ${stock.join(', ')}.</p>` : ''}`;
   }
 
   // ---------- Held ----------
@@ -209,13 +223,15 @@ export class Panels {
     if (r.skill) out.push(`<b class="gold">${r.skill} ${r.skill > 1 ? 'vaardigheidspunten' : 'vaardigheidspunt'}</b>`);
     if (r.horse) out.push('<b class="gold">een paard</b>');
     if (r.glider) out.push('<b class="gold">zweefvleugels</b>');
+    if (r.rod) out.push('<b class="gold">een hengel</b>');
     if (r.item) out.push(`<span style="color:${RARITIES[r.item.rarity].color}">${RARITIES[r.item.rarity].name}${r.item.type ? ` (${SLOTS[r.item.type].name.toLowerCase()})` : ' voorwerp'}</span>`);
     return `<div class="reward">${out.join('')}</div>`;
   }
   goalsOf(id) { const { p } = this.g, q = Q.questDef(p, id), on = p.quests.active[id]; return `<ul class="goals">${q.goals.map((x, i) => { const [a, b] = Q.goalState(p, id, i); return `<li class="${on && a >= b ? 'ok' : ''}">${esc(Q.goalLabel(x))}${b > 1 ? ` <b>${on ? a : 0}/${b}</b>` : ''}</li>`; }).join('')}</ul>`; }
   logboek() {
-    const { g } = this, { p } = g, seen = [...Object.keys(MOBS), ...Object.keys(BOSSES)].filter((k) => p.kills[k] || p.seen[k]).length, nav = this.tabs([['opdrachten', `Opdrachten (${Object.keys(p.quests.active).length})`], ['bestiarium', `Bestiarium (${seen})`], ['prestaties', `Prestaties (${p.achievements.length}/${Object.keys(ACHIEVEMENTS).length})`], ['dieren', `Huisdieren (${p.pets.length}/${Object.keys(PETS).length})`]], 'opdrachten'), t = this.tab.logboek;
+    const { g } = this, { p } = g, seen = [...Object.keys(MOBS), ...Object.keys(BOSSES)].filter((k) => p.kills[k] || p.seen[k]).length, nav = this.tabs([['opdrachten', `Opdrachten (${Object.keys(p.quests.active).length})`], ['bestiarium', `Bestiarium (${seen})`], ['prestaties', `Prestaties (${p.achievements.length}/${Object.keys(ACHIEVEMENTS).length})`], ['dieren', `Huisdieren (${p.pets.length}/${Object.keys(PETS).length})`], ['vissen', `Visboek (${Object.keys(p.fishBook).length}/${Object.keys(FISH).length})`]], 'opdrachten'), t = this.tab.logboek;
     if (t === 'bestiarium') return nav + this.beasts();
+    if (t === 'vissen') return nav + this.fishBook();
     if (t === 'prestaties') return `${nav}<div class="scroll grid2">${Object.entries(ACHIEVEMENTS).map(([id, a]) => { const [n, m] = Q.achievementState(p, id), ok = p.achievements.includes(id); return `<div class="card${ok ? ' done' : ''}"><b>${a.name}</b><small>${a.text}</small>${meter(n, m)}</div>`; }).join('')}</div>`;
     if (t === 'dieren') return `${nav}<p class="dim">Huisdieren vallen soms uit eindbazen. Ze lopen met je mee en bijten van zich af.</p><div class="scroll grid4">${Object.entries(PETS).map(([id, a]) => (p.pets.includes(id) ? `<div class="card pet${p.pet === id ? ' done' : ''}"><canvas data-model="pet:${id}" width="150" height="130"></canvas><b>${a.name}</b>${button(p.pet === id ? 'Loopt met je mee' : 'Neem mee', 'dier', id, { cls: p.pet === id ? 'gold' : '' })}</div>` : `<div class="card pet off"><div class="unknown">?</div><b>Nog niet gevonden</b><small>${ZONES[a.from].dungeon.name}</small></div>`)).join('')}</div>`;
     const list = Object.keys(p.quests.active).sort((a, b) => !!Q.questDef(p, b).main - !!Q.questDef(p, a).main), main = STORY.map((_, i) => `m${i + 1}`).concat('m8', 'm9').filter((x, i, a) => a.indexOf(x) === i), next = main.find((id) => QUESTS[id] && Q.questState(p, id) === 'open'), wait = main.find((id) => QUESTS[id] && !p.quests.done.includes(id));
@@ -228,6 +244,12 @@ export class Panels {
     const homes = (id) => STORY.filter((z) => ZONES[z].mobs[id] || ZONES[z].night?.[id] || ZONES[z].dungeon.mobs[id] || ZONES[z].dungeon.boss === id).map((z) => ZONES[z].name).join(', ') || 'Overal op het eiland';
     const cell = (id) => { const d = MOBS[id] || BOSSES[id], known = p.kills[id] || p.seen[id]; return known ? `<button class="beast${BOSSES[id] ? ' boss' : ''}${sel === id ? ' sel' : ''}" data-do="beest" data-arg="${id}"><b>${d.name}</b><small>${fmt(p.kills[id] || 0)} verslagen</small></button>` : '<div class="beast off"><b>???</b><small>nog niet verslagen</small></div>'; };
     return `<div class="cols beasts"><div class="scroll">${STORY.map((z) => `<h3>${ZONES[z].name}</h3><div class="grid3">${[...Object.keys(ZONES[z].mobs), ZONES[z].dungeon.boss].map(cell).join('')}</div>`).join('')}</div><section>${def ? `<canvas data-model="mob:${sel}" width="300" height="300"></canvas><h3>${def.name}</h3><p>Woont in: ${homes(sel)}</p><p>Let op: ${ai(def)}.</p><p>${fmt(p.kills[sel] || 0)} keer verslagen.</p>${def.line ? `<p class="unique">"${def.line}"</p>` : ''}` : '<p class="dim">Kies een vijand die je al eens verslagen hebt.</p>'}</section></div>`;
+  }
+
+  fishBook() {
+    const { p } = this.g, where = [...STORY.map((z) => (z === 'vulkaan' ? ['lava', `${ZONES[z].name}, in de lava`] : [z, ZONES[z].name])), ['zee', 'De zee']], legend = Object.keys(FISH).filter((k) => FISH[k].rare === 3);
+    const card = (id) => { const f = FISH[id], b = p.fishBook[id]; return b ? `<div class="card fish done"><img src="${fishIcon(id)}" alt=""><b style="color:${RARE[f.rare][1]}">${f.name}</b><small>${b.n} gevangen, grootste ${b.best} cm</small></div>` : `<div class="card fish off"><img src="${fishIcon(id)}" alt=""><b>???</b><small>${RARE[f.rare][0].toLowerCase()}${f.night ? ', alleen in het donker' : ''}</small></div>`; };
+    return `${p.rod ? '' : '<p class="gold">Visser Teun, op de steiger ten noordwesten van het dorp, leert je vissen.</p>'}<div class="scroll">${where.map(([z, n]) => `<h3>${n}</h3><div class="grid4">${Object.keys(FISH).filter((k) => FISH[k].in[0] === z && FISH[k].rare < 3).map(card).join('')}</div>`).join('')}<h3>Uit de verhalen</h3><div class="grid4">${legend.map(card).join('')}</div></div>`;
   }
 
   // ---------- Kaart ----------
@@ -325,6 +347,19 @@ export class Panels {
     const { p } = this.g, pr = town.mealPrice(p.level);
     return `<h3>Eten</h3><p class="dim">Een maaltijd helpt een kwartier lang. Je kunt er één tegelijk hebben.${p.food ? ` Nu: ${p.food.name}, nog ${Math.ceil((p.food.until - p.time) / 60)} minuten.` : ''}</p><div class="grid2">${Object.entries(town.MEALS).map(([id, m]) => `<div class="ware"><span>${m.name}<small>${m.text(p.level)}</small></span>${button(cost(pr, 0, p), 'eet', id)}</div>`).join('')}</div>
       <h3>Slapen</h3><div class="row">${button('Slaap tot de ochtend', 'slaap', 0.29)}${button('Slaap tot de nacht', 'slaap', 0.82)}</div><p class="dim">Slapen is gratis en geneest je helemaal. ’s Nachts zijn er andere en meer vijanden.</p>`;
+  }
+  d_vissen() {
+    const { p } = this.g, nav = this.tabs([['vis', 'Vis verkopen'], ['hengel', 'Hengels']], 'vis'), t = this.tab[this.name + this.data], list = kitchen.fishIn(p).sort((a, b) => FISH[b].price - FISH[a].price);
+    if (!p.rod) return '<p class="dim">Help Teun eerst met zijn opdracht. Daarna krijg je je eerste hengel.</p>';
+    if (t === 'hengel') return `${nav}<div class="grid3">${RODS.map((r, n) => (r ? `<div class="card"><img class="rod" src="${rodIcon(n)}" alt=""><b style="color:${r.color}">${r.name}</b><small>${r.text}</small>${p.rod === n ? '<small class="ok">Hier vis je mee</small>' : p.rod > n ? '<small class="dim">Je hebt een betere</small>' : p.level < r.level ? `<small class="bad">Vanaf level ${r.level}</small>` : button(cost(r.price, 0, p), 'hengel', n, { cls: 'gold' })}</div>` : '')).join('')}</div>`;
+    return `${nav}${list.length ? `<div class="row">${button('Gewone en zeldzame vis verkopen', 'vangst', '', { cls: 'gold', off: !list.some((k) => FISH[k].rare < 2), tip: 'Epische en legendarische vissen blijven in je tas.' })}</div><div class="grid2">${list.map((id) => `<div class="ware fish"><img src="${fishIcon(id)}" alt=""><span style="color:${RARE[FISH[id].rare][1]}">${FISH[id].name}<small>je hebt er ${p.pantry[id]}, per stuk ${FISH[id].price} goud</small></span>${button('1', 'vis', `${id}:1`)}${p.pantry[id] > 1 ? button('Alles', 'vis', `${id}:999`) : ''}</div>`).join('')}</div>` : '<p class="dim">Je hebt geen vis bij je. Ga aan het water staan, kijk ernaar en druk op E. In elk gebied zwemmen andere vissen, en ook in de zee.</p>'}<p class="dim">Je kunt vis ook gebruiken om te koken.</p>`;
+  }
+  /** Kookvuur in het dorp en de kampen. */
+  koken() {
+    const { p } = this.g, name = (k) => (k === 'vis' ? 'Vis naar keuze' : (GOODS[k] || FISH[k]).name), known = (k) => k === 'vis' || GOODS[k] || p.fishBook[k];
+    const need = ([k, n]) => { const h = kitchen.have(p, k); return `<li class="${h >= n ? 'ok' : ''}"><img class="${GOODS[k] ? '' : 'wide'}" src="${GOODS[k] ? thingIcon(k) : k === 'vis' ? thingIcon('vis') : fishIcon(k)}" alt="">${known(k) ? name(k) : 'Onbekende vis'} ${Math.min(h, 99)}/${n}</li>`; };
+    const card = ([id, r]) => `<div class="card recipe${kitchen.canCook(p, id) ? ' done' : ''}"><img src="${dishIcon(id)}" alt=""><div><b>${r.name}${p.dishes[id] ? ` <small>je hebt er ${p.dishes[id]}</small>` : ''}</b><small>${r.text(p.level)}</small><ul>${Object.entries(r.need).map(need).join('')}</ul></div>${button('Kook', 'kook', id, { cls: kitchen.canCook(p, id) ? 'gold' : '', off: !kitchen.canCook(p, id) })}</div>`;
+    return `<p class="dim">Een gerecht werkt ${DISH_TIME / 60} minuten en neem je mee in je tas (I). ${GOODS.vlees.name} krijg je van dieren, geurkruid herken je aan de lichtgevende bloemen, en vissen leer je bij Teun op de steiger.</p><div class="scroll grid2">${Object.entries(RECIPES).sort((a, b) => kitchen.canCook(p, b[0]) - kitchen.canCook(p, a[0])).map(card).join('')}</div>`;
   }
   d_stal() {
     const { p } = this.g;

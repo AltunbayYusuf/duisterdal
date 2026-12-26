@@ -4,6 +4,7 @@ import { QUESTS, NPCS, ACHIEVEMENTS } from '../data/quests.js';
 import { MOBS, BOSSES, GIANTS } from '../data/mobs.js';
 import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
 import { HARD } from '../data/hard.js';
+import { FISH } from '../data/fish.js';
 import { cleared, countHard } from './hard.js';
 import { GIANT_SPOTS } from '../world/layout.js';
 import { fmt, pick, polar, randInt } from '../core/util.js';
@@ -18,6 +19,10 @@ export function goalLabel(goal) {
     case 'rune': return 'Vind runenstenen';
     case 'level': return `Bereik level ${goal.n}`;
     case 'hard': return `${goal.n > 1 ? `Speel ${goal.n} verschillende kerkers` : 'Speel een kerker'} uit op ${HARD[goal.level].name}`;
+    case 'fish': return 'Vang vissen';
+    case 'species': return 'Vang verschillende vissoorten';
+    case 'oldfish': return 'Vang een legendarische vis';
+    case 'cook': return 'Maak gerechten boven een kampvuur';
     case 'routes': return goal.n > 1 ? 'Vlieg verschillende routes uit' : 'Vlieg een route uit';
     case 'abyss': return `Bereik verdieping ${goal.n} van de Afgrond`;
     default: return goal.label;
@@ -27,7 +32,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length }[goal.type];
+  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -72,6 +77,8 @@ export function questGoal(g, id) {
     if (goal.type === 'upgrade') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }
     if (goal.type === 'routes') { const w = g.world.winds.filter((o) => !p.routes[o.id]).sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return w ? { x: w.x, z: w.z, label: w.name } : null; }
     if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1), d = z && ZONES[z].dungeon; return d ? { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name } : null; }
+    if (['fish', 'species', 'oldfish'].includes(goal.type)) { const n = g.npcs.find((e) => e.id === 'teun'); return n && { x: n.x, z: n.z, label: n.def.poi }; }
+    if (goal.type === 'cook') { const c = g.world.interact.filter((o) => o.kind === 'kook').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return { x: c.x, z: c.z, label: 'Kookvuur' }; }
     if (goal.type === 'abyss') return { x: 27, z: -52, label: 'De Afgrond' };
     if (goal.type === 'kill' && goal.mobs) {
       const zone = STORY.find((z) => goal.mobs.some((m) => ZONES[z].mobs[m]));
@@ -110,6 +117,7 @@ export function finish(g, id) {
   if (r.skill) { p.skillPoints += r.skill; p.bonusSkill += r.skill; }
   if (r.horse && !p.horse) { p.horse = '#8a5a34'; g.ui.banner('Je hebt een paard!', 'Druk op H om op te stappen'); }
   if (r.glider && !p.glider) { p.glider = '#c8402e'; g.ui.banner('Je hebt zweefvleugels!', 'Spring ergens vanaf en houd spatie vast', '#bff0ff'); }
+  if (r.rod && p.rod < r.rod) { p.rod = r.rod; g.ui.banner('Je hebt een hengel!', 'Ga aan het water staan, kijk ernaar en druk op E', '#8fdcff'); }
   let item = null;
   if (r.item) { item = R.makeItem(Math.max(q.level, Math.min(p.level, q.level + 3)), r.item.rarity, { type: r.item.type, cls: p.cls }); g.give(item); }
   g.gainXp(r.xp);
@@ -145,7 +153,7 @@ export function checkReady(g) {
 }
 
 export function onKill(g, m) { bump(g, (goal) => goal.type === 'kill' && (goal.mobs ? goal.mobs.includes(m.kind) : m.elite && (!goal.zone || goal.zone === m.zone))); }
-/** type: 'chest' of 'upgrade'; andere doelen worden afgelezen van de speler. */
+/** type: 'chest', 'upgrade', 'fish' of 'cook'; andere doelen worden afgelezen van de speler. */
 export const onEvent = (g, type) => bump(g, (goal) => goal.type === type);
 
 // ---------- Prikbord ----------

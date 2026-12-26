@@ -1,8 +1,8 @@
 // Losse dingen die bewegen of waar je iets mee kunt: kisten, portalen, runenstenen, molenwieken...
 import * as THREE from 'three';
 import { T } from '../gfx/textures.js';
-import { mesh, shade } from '../gfx/build.js';
-import { glowing, shared } from '../gfx/material.js';
+import { mesh, shade, sharedGeo } from '../gfx/build.js';
+import { glowing, shared, solid } from '../gfx/material.js';
 import { makeModel } from '../gfx/models.js';
 
 const CHEST = { hout: ['#a8703a', '#5a5f68'], goud: ['#8a3a2a', '#ffcf3e'], baas: ['#4a2f7a', '#ffcf3e'], donker: ['#3a3452', '#c56bff'] };
@@ -118,6 +118,10 @@ export function pinwheel() {
   g.userData.tick = (dt, t) => { w.rotation.z -= dt * (2.4 + Math.sin(t * 0.8)); };
   return g;
 }
+
+/** Geurkruid: een struikje met lichtgevende bloemen. */
+const HERB = [[0.05, 0.5, 0.05, 0, 0.25, 0, '#4f8a3a', T.BARK], ...[0, 1, 2, 3, 4].flatMap((i) => { const a = i * 1.257, s = Math.sin(a), c = Math.cos(a), h = 0.4 + (i % 3) * 0.12; return [[0.05, h, 0.05, s * 0.16, h / 2, c * 0.16, '#5fa048', T.BARK, { r: [c * 0.35, 0, -s * 0.35] }], [0.3, 0.05, 0.16, s * 0.24, 0.12, c * 0.24, '#6fb84a', T.LEAVES, { r: [0, a + 1.57, 0.4] }], [0.15, 0.15, 0.15, s * 0.3, h + 0.02, c * 0.3, i % 2 ? '#ffd7f0' : '#ff9ad8', T.PLAIN, { glow: 0.9, r: [0.4, a, 0.3] }]]; }), [0.18, 0.18, 0.18, 0, 0.56, 0, '#fff0a8', T.PLAIN, { glow: 1.6, r: [0.5, 0.6, 0.3] }]];
+export const herbModel = () => { const m = new THREE.Mesh(sharedGeo(HERB), solid); m.castShadow = false; m.visible = false; return m; };
 
 /** Ring van blokjes om doorheen te vliegen. */
 export function flyRing(r = 2.8) {

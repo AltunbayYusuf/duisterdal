@@ -7,7 +7,7 @@ import { CLASSES } from '../data/classes.js';
 import { onEvent } from './quests.js';
 
 /** Betaal goud en eventueel essentie; false als het niet kan. */
-function pay(g, gold, essence = 0) {
+export function pay(g, gold, essence = 0) {
   const { p } = g;
   if (p.gold < gold || p.essence < essence) { g.sound('nope'); g.ui.msg(p.gold < gold ? 'Je hebt niet genoeg goud.' : 'Je hebt niet genoeg essentie.', '#ff8a6a'); return false; }
   p.gold -= gold;

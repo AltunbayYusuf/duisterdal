@@ -8,7 +8,7 @@ const { sin, cos, PI, abs, max } = Math;
 
 export class Site {
   constructor(seed = 1) {
-    this.parts = []; this.props = []; this.lights = []; this.chests = []; this.moving = []; this.smoke = []; this.crosses = [];
+    this.parts = []; this.props = []; this.lights = []; this.chests = []; this.moving = []; this.smoke = []; this.crosses = []; this.cooks = [];
     this.rng = mulberry(seed);
   }
   box(...p) { this.parts.push(p); return this; }
@@ -23,6 +23,14 @@ export class Site {
     this.box(1 * big, 0.16, 0.18, x, 0.14, z, '#5a3a22', T.BARK, { r: [0, 0.6, 0], c: 0 }).box(1 * big, 0.16, 0.18, x, 0.2, z, '#5a3a22', T.BARK, { r: [0, -0.7, 0], c: 0 });
     this.box(0.46 * big, 0.4 * big, 0.46 * big, x, 0.36, z, '#ff8a1f', T.LAVA, { glow: 1.4, r: [0, 0.4, 0], c: 0 }).box(0.24 * big, 0.5 * big, 0.24 * big, x, 0.6 * big, z, '#ffd24a', T.PLAIN, { glow: 2, r: [0, 0.8, 0], c: 0 });
     return this.light(x, 1.1, z, '#ff9a3e', 24 * big, 16, true);
+  }
+  /** Drie palen met een ketel erboven; hier kun je koken. */
+  pot(x, z, big = 1) {
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4; this.box(0.1, 2.3 * big, 0.1, x + sin(a) * 0.62 * big, 1.06 * big, z + cos(a) * 0.62 * big, '#6b4526', T.BARK, { r: [-0.52 * cos(a), 0, 0.52 * sin(a)], c: 0 }); }
+    this.box(0.04, 0.8 * big, 0.04, x, 1.66 * big, z, '#4a4a54', T.METAL, { c: 0 }).box(0.78 * big, 0.5 * big, 0.78 * big, x, 1.08 * big, z, '#3a3a46', T.METAL, { c: 0 }).box(0.92 * big, 0.1, 0.92 * big, x, 1.34 * big, z, '#4a4a58', T.METAL, { c: 0 }).box(0.7 * big, 0.06, 0.7 * big, x, 1.38 * big, z, '#c98f4a', T.MUD, { c: 0 });
+    this.cooks.push({ x, z });
+    this.smoke.push([x, 1.8 * big, z]);
+    return this;
   }
   /** Rij hekken van a naar b. */
   fence(x0, z0, x1, z1) {
@@ -199,7 +207,7 @@ export const SITES = {
   dock(s) {
     for (let i = 0; i < 9; i++) s.box(2.2, 0.16, 1.02, 0, 0.42, i * 1.05, i % 2 ? '#a8783e' : '#9a6c36', T.PLANK, { c: 1 });
     for (let i = 0; i < 4; i++) for (const k of [-1, 1]) s.box(0.24, 3.4, 0.24, k * 1.1, -0.7, i * 2.8, '#5a3a22', T.BARK);
-    return s.box(1.2, 0.4, 2.6, 2.6, -0.2, 6, '#7a5228', T.PLANK, { c: 0 }).box(0.9, 0.1, 2.2, 2.6, 0.02, 6, '#4a3018', T.PLANK, { c: 0 }).put('krat', -0.5, 1, { y: 0.5 }).lamp(1.8, -0.8);
+    return s.box(1.2, 0.4, 2.6, 2.6, -0.2, 6, '#7a5228', T.PLANK, { c: 0 }).box(0.9, 0.1, 2.2, 2.6, 0.02, 6, '#4a3018', T.PLANK, { c: 0 }).put('krat', -0.5, 1, { y: 0.5 }).lamp(1.8, -0.8).fire(-3.6, -2.6).pot(-3.6, -2.6);
   },
   gianttree(s, zone, dead) {
     const bark = dead ? '#4a3f5e' : '#5a4230', leafC = '#3f7a35';
@@ -319,7 +327,7 @@ function frame(s, c, t) {
 export function outpost(s, zone) {
   const c = CLOTHS[zone], m = STONE[zone];
   tent(s, -6.4, -5.4, c, 1, 1.2); tent(s, 6.6, -5, blend(c, '#ffffff', 0.15), 3, 1.2); tent(s, -7, 4.6, shade(c, 0.9), 1);
-  s.fire(0, 0, 1.2).put('boomstam', 0, 2.6, { s: 0.8 }).put('boomstam', -2.6, -0.4, { q: 1, s: 0.8 }).put('krat', 4.4, -7).put('krat', 5.4, -7.4).put('ton', 3.4, -7.2);
+  s.fire(0, 0, 1.2).pot(0, 0, 1.1).put('boomstam', 0, 2.6, { s: 0.8 }).put('boomstam', -2.6, -0.4, { q: 1, s: 0.8 }).put('krat', 4.4, -7).put('krat', 5.4, -7.4).put('ton', 3.4, -7.2);
   // Kraam van de handelaar
   s.box(3, 1, 0.8, 4.6, 0.5, 3.4, '#8a5a30', T.PLANK).box(0.14, 2.6, 0.14, 3.2, 1.3, 5, '#5a3a22', T.BARK).box(0.14, 2.6, 0.14, 6, 1.3, 5, '#5a3a22', T.BARK).box(0.14, 2.6, 0.14, 3.2, 1.3, 3.2, '#5a3a22', T.BARK).box(0.14, 2.6, 0.14, 6, 1.3, 3.2, '#5a3a22', T.BARK);
   for (let i = 0; i < 5; i++) s.box(0.68, 0.1, 2.6, 3.24 + i * 0.68, 2.66, 4.1, i % 2 ? '#f4ecd8' : c, T.CLOTH, { c: 0 });

@@ -11,7 +11,8 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen.
 - **Gear**: acht soorten wapens, 32 unieke voorwerpen, zes sets, smeden en betoveren.
 - **Zweefvleugels**: spring van een berg of stijg op in warme lucht. Er zijn acht vliegroutes met ringen, elk met brons, zilver en goud.
-- **34 opdrachten**, premies op het prikbord, 32 prestaties, huisdieren en een paard.
+- **Vissen en koken**: dertig vissoorten in meren, zee en lava, drie hengels, een visboek en twaalf recepten met vis, vlees en geurkruid.
+- **39 opdrachten**, premies op het prikbord, 36 prestaties, huisdieren en een paard.
 - **Heldhaftig en Mythisch**: speel elke kerker opnieuw met vijanden van jouw level, wisselende vloeken en buit die je nergens anders vindt.
 - **De Afgrond**: verdieping na verdieping, steeds zwaarder.
 
@@ -26,7 +27,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 | Spatie | Springen. In de lucht vasthouden: zweven |
 | Shift | Wegduiken (even onraakbaar), of een zet tijdens het zweven |
 | 1, 2, 3, 4 | Vaardigheden |
-| E | Praten, openen, binnengaan |
+| E | Praten, openen, binnengaan, vissen |
 | F en G | Levensdrank en manadrank |
 | R | Gevonden gear meteen aantrekken |
 | H | Paard |

@@ -72,7 +72,7 @@ export const WINDS = [
 export const VILLAGE = {
   radius: 36,
   npcs: { alva: [0, -13, 0], bram: [15.4, -8.5, -1.2], mira: [-14.6, -7.6, 1.2], olle: [-13.6, 9.8, 1.9], joris: [16.6, 11.4, -1.9], zeno: [-9.6, -20.5, 0.5], lyra: [11, -21, -0.5] },
-  board: [5.6, -11, -0.3], stash: [-9.4, 14.2, 2.4], stone: [-6.5, 3.5], fountain: [0, 0], spawn: [0, 9],
+  board: [5.6, -11, -0.3], cook: [-11.4, 5.2], stash: [-9.4, 14.2, 2.4], stone: [-6.5, 3.5], fountain: [0, 0], spawn: [0, 9],
   houses: [ // x, z, breedte, diepte, soort, kwartslag
     [0, -19, 9, 7, 'hall', 0], [21, -11, 8, 7, 'smith', 3], [-20, -9, 7, 8, 'shop', 1], [-19, 13, 9, 9, 'inn', 1], [23, 13, 9, 7, 'stable', 3], [-13, -26, 6, 6, 'tower', 0], [15, -26, 6, 6, 'witch', 0],
     [10, 23, 6, 6, 'home', 2], [-8, 27, 6, 6, 'home', 2], [28, 1.5 - 10, 5, 6, 'home', 3], [-28, 2, 6, 6, 'home', 1], [20, 24, 6, 6, 'home', 2], [-22, 25, 6, 6, 'home', 2],

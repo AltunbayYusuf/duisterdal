@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { mesh, dispose, shade } from './build.js';
 import { itemLook, weaponParts, offhandParts } from './gear.js';
+import { rodParts } from './fishes.js';
+import { RODS } from '../data/fish.js';
 import { T } from './textures.js';
 import { CLASSES } from '../data/classes.js';
 import { clamp, lerp } from '../core/util.js';
@@ -122,6 +124,41 @@ export class View {
     this.root.add(g);
   }
 
+  /** Hengel in je hand en de lijn naar de dobber. */
+  updateRod(dt, g) {
+    const f = g.fish, { camera, viewCamera, scene } = this.stage;
+    if (!f) { if (this.rod?.visible) this.rod.visible = this.line.visible = false; return; }
+    if (this.rodOf !== g.p.rod) {
+      this.rodOf = g.p.rod;
+      if (this.rod) { this.right.remove(this.rod); dispose(this.rod); }
+      this.right.add((this.rod = mesh(rodParts(RODS[g.p.rod].color), false)));
+      this.rod.scale.setScalar(0.8);
+    }
+    const N = 12;
+    if (!this.line) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      this.line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#eef6ff', transparent: true, opacity: 0.75, depthWrite: false }));
+      this.line.frustumCulled = false;
+      scene.add(this.line);
+    }
+    this.rod.visible = this.line.visible = true;
+    const cast = f.phase === 'worp' ? f.t / 0.55 : 1, fight = f.phase === 'strijd', want = cast < 1 ? lerp(1.5, 0.05, ease(cast * 1.6)) : f.phase === 'beet' ? 0.2 + Math.sin(g.t * 40) * 0.03 : 0.38 + (fight ? f.tension * 0.42 + Math.sin(g.t * 31) * 0.02 * f.tension : Math.sin(g.t * 1.4) * 0.015);
+    this.rodX = lerp(this.rodX ?? 1.4, want, Math.min(1, dt * 14));
+    this.right.position.set(0.3, -0.36, -0.52);
+    this.rod.rotation.set(this.rodX, 0.1 - (fight ? f.off * 0.25 : 0), 0);
+    this.weapon.visible = this.off.visible = false;
+    if (fight) this.left.position.set(0.1, -0.44, -0.6); else this.left.position.y -= 0.3;
+    // Waar de top van de hengel in beeld staat, daar begint de lijn in de wereld.
+    this.rod.updateWorldMatrix(true, false);
+    const v = (this.tip ||= new THREE.Vector3()).set(0, 0.15, -1.98).applyMatrix4(this.rod.matrixWorld).project(viewCamera), P = this.line.geometry.attributes.position, b = f.float.position;
+    v.z = 0.5;
+    v.unproject(camera).sub(camera.position).normalize().multiplyScalar(2).add(camera.position);
+    const sag = f.phase === 'wacht' ? 0.5 : fight ? 0.12 * (1 - Math.min(1, f.tension * 1.4)) : 0.2;
+    for (let i = 0; i < N; i++) { const k = i / (N - 1); P.setXYZ(i, lerp(v.x, b.x, k), lerp(v.y, b.y + 0.1, k) - Math.sin(k * Math.PI) * sag, lerp(v.z, b.z, k)); }
+    P.needsUpdate = true;
+  }
+
   /** Stand van het wapen tijdens een aanval. */
   pose(a) {
     const rest = REST[this.style] || REST.slash;
@@ -201,6 +238,7 @@ export class View {
       this.wing.rotation.set(-0.02 + Math.sin(t * 2.1) * 0.012, 0, (this.tilt = lerp(this.tilt || 0, -(me.lean || 0) * 0.16 + this.sway[0] * 0.5, Math.min(1, dt * 5))));
     }
     this.armL.rotation.set(0, clamp(-L[0] * 0.5, -0.4, 0.4), 0);
+    this.updateRod(dt, g);
 
     if (this.horse) { this.horse.visible = this.low > 0.02; this.horse.position.set(-bx * 1.5, -1.5 + this.low * 0.78 + Math.sin(w * 1) * 0.03 * mv, -0.95); this.horse.rotation.set(Math.sin(w) * 0.05 * mv - cam.pitch * 0.35, 0, 0); }
     this.updateTrail(dt, a, me);
