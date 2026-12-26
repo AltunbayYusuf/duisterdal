@@ -1,0 +1,115 @@
+// Eén materiaal voor bijna alles: kleur per hoekpunt × pixeltexture, met wind, gloed en mist.
+import * as THREE from 'three';
+import { tileTexture, TEX_SCALE, T } from './textures.js';
+
+/** Gedeelde waarden die elke frame bijgewerkt worden. */
+export const shared = {
+  uTime: { value: 0 },
+  uTiles: { value: tileTexture() },
+  uWind: { value: 1 },
+  uLit: { value: 1 }, // ramen branden 's avonds feller
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uSunGlow: { value: new THREE.Color(0, 0, 0) },
+  uMist: { value: new THREE.Vector3(0, 0, 1) }, // hoeveelheid, onderkant, bovenkant
+  uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, // hier tekenen de blokken van dichtbij
+};
+
+/** Kleur van de mist in een kijkrichting: warmer rond de zon. Ook de lucht en het water gebruiken dit. */
+export const HAZE = `
+uniform vec3 uSunDir;
+uniform vec3 uSunGlow;
+vec3 haze(vec3 base, vec3 dir) {
+  float d = max(dot(normalize(dir), uSunDir), 0.0);
+  return base + uSunGlow * (pow(d, 4.0) * 0.3 + pow(d, 24.0) * 0.45);
+}`;
+
+const VERT_PARS = `
+attribute vec3 aMat; // x = texture, y = gloed, z = wind
+varying vec3 vTile;
+varying float vGlow;
+varying vec3 vWorld;
+uniform float uTime;
+uniform float uWind;
+`;
+const VERT = `
+#include <begin_vertex>
+vTile = vec3(uv, aMat.x);
+vGlow = aMat.y;
+if (aMat.z > 0.0) {
+  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+  float gust = sin(uTime * 1.3 + wp.x * 0.35 + wp.z * 0.28) + 0.5 * sin(uTime * 3.1 + wp.x * 1.1 - wp.z * 0.7);
+  transformed.x += gust * 0.09 * aMat.z * uWind;
+  transformed.z += cos(uTime * 1.1 + wp.z * 0.4) * 0.05 * aMat.z * uWind;
+}
+`;
+const FRAG_PARS = `
+varying vec3 vTile;
+varying float vGlow;
+varying vec3 vWorld;
+uniform sampler2DArray uTiles;
+uniform float uTime;
+uniform vec3 uMist;
+uniform vec4 uHole;
+uniform float uLit;
+${HAZE}
+`;
+const FOG = `
+#ifdef USE_FOG
+  float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+  fogFactor = max(fogFactor, uMist.x * (1.0 - exp(-vFogDepth * 0.035)) * (1.0 - smoothstep(uMist.y, uMist.z, vWorld.y)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, haze(fogColor, vWorld - cameraPosition), fogFactor);
+#endif
+`;
+
+function setup(mat, kind) {
+  mat.onBeforeCompile = (s) => {
+    for (const k of Object.keys(shared)) s.uniforms[k] = shared[k];
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
+      .replace('#include <begin_vertex>', VERT)
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        ${kind === 'ver' ? 'if (vWorld.x > uHole.x && vWorld.z > uHole.y && vWorld.x < uHole.z && vWorld.z < uHole.w) discard;' : ''}
+        vec3 tc = vTile;
+        if (abs(tc.z - ${T.LAVA.toFixed(1)}) < 0.5) tc.xy += vec2(sin(uTime * 0.21 + tc.y) * 0.12 + uTime * 0.025, uTime * 0.04);
+        vec4 tile = texture(uTiles, tc);
+        tile.rgb *= ${TEX_SCALE.toFixed(1)};
+        ${kind === 'loof' ? 'if (tile.a < 0.42) discard;' : ''}
+        diffuseColor.rgb *= tile.rgb;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * (vGlow${kind === 'loof' ? '' : ' + (1.0 - tile.a) * 1.7'}) * (abs(vTile.z - ${T.WINDOW.toFixed(1)}) < 0.5 ? uLit : 1.0);`)
+      .replace('#include <fog_fragment>', FOG);
+  };
+  mat.customProgramCacheKey = () => kind;
+  return mat;
+}
+const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
+
+export const solid = setup(lambert(), 'blok');
+export const foliage = setup(lambert(), 'loof');
+export const far = setup(lambert(), 'ver');
+
+const tints = new Map();
+/** Zelfde materiaal met een gloed eroverheen: bevroren, vergiftigd, elite... */
+export function tinted(color, strength = 0.35) {
+  const key = `${color}|${strength}`;
+  if (!tints.has(key)) tints.set(key, setup(lambert({ emissive: new THREE.Color(color).multiplyScalar(strength) }), 'blok'));
+  return tints.get(key);
+}
+/** Heel even oplichten als iets geraakt wordt; niet zo fel dat het verblindt. */
+export const flash = tinted('#fff0dc', 0.55);
+const ghosts = new Map();
+/** Half doorzichtig, voor geesten, schimmen en slijm. */
+export function ghostly(opacity) {
+  if (!ghosts.has(opacity)) ghosts.set(opacity, setup(lambert({ transparent: true, opacity, depthWrite: false }), 'blok'));
+  return ghosts.get(opacity);
+}
+const glows = new Map();
+/** Lichtgevende kleur zonder schaduw; waarden boven 1 geven een gloed rondom. */
+export function glowing(color, power = 1.6, opacity = 1) {
+  const key = `${color}|${power}|${opacity}`;
+  if (!glows.has(key)) glows.set(key, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), transparent: opacity < 1, opacity, depthWrite: opacity >= 1 }));
+  return glows.get(key);
+}

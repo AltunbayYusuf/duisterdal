@@ -1,0 +1,64 @@
+// De sfeer van een plek: kleur van de lucht, mist, wolken, weer en wat er rondzweeft.
+import { ZONES } from '../data/zones.js';
+import { blend, shade } from '../gfx/build.js';
+import { rand } from '../core/util.js';
+
+// [helder tot, mist vanaf, bewolking, grondmist, in de lucht]
+const PLACE = {
+  weide: [55, 330, 0.38, 0, { pluis: 0.8 }],
+  bos: [22, 170, 0.55, 0.3, { blad: 1 }],
+  moeras: [10, 110, 0.6, 0.62, { spoor: 1 }],
+  woestijn: [70, 330, 0.2, 0, { zand: 0.35 }],
+  sneeuw: [40, 260, 0.45, 0.1, { sneeuw: 1 }],
+  vulkaan: [24, 190, 0.6, 0.25, { as: 1 }],
+  schaduw: [18, 140, 0.55, 0.5, { schaduw: 1 }],
+};
+const CLOUD = { vulkaan: '#6a4a46', schaduw: '#5a4a86', moeras: '#b8c0a0', bos: '#c8d8d0' };
+
+/** Weer per gebied: kans dat het omslaat en wat er dan komt. */
+const WEATHER = {
+  weide: { regen: 0.22, onweer: 0.06 }, bos: { regen: 0.28, onweer: 0.08 }, moeras: { regen: 0.38, onweer: 0.12 },
+  woestijn: { zandstorm: 0.25 }, sneeuw: { sneeuwstorm: 0.32 }, vulkaan: { asregen: 0.3 }, schaduw: { onweer: 0.25 },
+};
+export const WEATHER_NAME = { regen: 'Het begint te regenen', onweer: 'Er komt onweer aan', zandstorm: 'Een zandstorm steekt op', sneeuwstorm: 'Een sneeuwstorm steekt op', asregen: 'Het regent as' };
+
+/** Hoeveel licht er vanzelf is in een kerker; donkere muren hebben meer nodig. */
+const INDOOR = { cave: 1.7, nest: 2.9, temple: 1.8, tomb: 1.4, ice: 1.05, fire: 2.7, shadow: 2.8 };
+
+/** Laat het weer af en toe veranderen. */
+export function updateWeather(g, dt) {
+  const w = (g.weather ||= { kind: 'helder', left: 160 });
+  if (g.dungeon) return;
+  w.left -= dt;
+  if (w.left <= 0 || (w.kind !== 'helder' && !(w.kind in WEATHER[g.zone]))) {
+    const was = w.kind;
+    let r = Math.random();
+    w.kind = 'helder';
+    if (was === 'helder') for (const [k, p] of Object.entries(WEATHER[g.zone])) if ((r -= p) < 0) { w.kind = k; break; }
+    w.left = w.kind === 'helder' ? rand(120, 260) : rand(60, 130);
+    if (w.kind !== 'helder') g.ui.msg(WEATHER_NAME[w.kind], '#bcd4ea');
+  }
+  if (w.kind === 'onweer' && (w.bolt = (w.bolt ?? 6) - dt) <= 0) {
+    w.bolt = rand(5, 16);
+    g.stage.sky.flash = 1;
+    g.after(rand(0.4, 1.8), () => g.sound('thunder'));
+  }
+}
+
+export function moodFor(g, snap = false) {
+  if (g.dungeon) {
+    const { def, theme } = g.dungeon, boss = g.inBossRoom;
+    return { sky: blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1), air: theme.air, lamp: def.theme === 'ice' ? 1.25 : 1.7, snap: true };
+  }
+  const z = ZONES[g.zone], [near, far, cover, mist, air] = PLACE[g.zone], w = g.weather?.kind, out = { ...air };
+  const wet = w === 'regen' || w === 'onweer' ? 1 : 0, storm = w === 'sneeuwstorm' || w === 'zandstorm' || w === 'asregen' ? 1 : 0;
+  if (wet) { out.regen = w === 'onweer' ? 1 : 0.75; delete out.pluis; }
+  if (w === 'sneeuwstorm') { out.storm = 1; out.sneeuw = 0; }
+  if (w === 'zandstorm') out.zand = 1;
+  if (w === 'asregen') out.as = 1;
+  if (g.night > 0.4) { delete out.pluis; if (!wet && (g.zone === 'weide' || g.zone === 'bos')) out.vuurvlieg = 1; }
+  return {
+    sky: z.sky, fog: z.fog, cloud: CLOUD[g.zone], near: near * (storm ? 0.25 : 1), far: far * (storm ? 0.42 : 1), cover: cover + storm * 0.25, mist: [mist, -1, 5],
+    light: g.zone === 'sneeuw' ? 0.85 : g.zone === 'woestijn' ? 0.92 : 1, rain: wet, air: out, wind: wet || storm ? 2 : 1, snap,
+  };
+}

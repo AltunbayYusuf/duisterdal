@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { steady } from '../src/look.js';
+import { steady } from '../src/core/look.js';
 
 const F = 1000 / 60, deg = 180 / Math.PI;
 const run = (moves, sens = 1) => { const t = steady(); return moves.map((m) => t(m, F, sens) * deg); };

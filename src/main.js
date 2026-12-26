@@ -1,270 +1,227 @@
 import * as THREE from 'three';
 import '@fontsource/jersey-15/latin-400.css';
 import './style.css';
-import { Game } from './game.js';
-import { UI } from './ui.js';
-import { ZONES } from './data.js';
-import { newPlayer } from './rules.js';
-import { zoneAt } from './world.js';
-import { unlock, toggleMute } from './audio.js';
-import { clamp } from './util.js';
-import { steady, MAX_PITCH } from './look.js';
-import { handModel, dispose } from './models.js';
+import { Stage, QUALITY } from './gfx/stage.js';
+import { View } from './gfx/view.js';
+import { Overworld } from './world/overworld.js';
+import { WATER } from './world/terrain.js';
+import { Game } from './game/game.js';
+import { EYE } from './game/player.js';
+import { moodFor } from './game/mood.js';
+import { Sound } from './core/audio.js';
+import { Input } from './core/input.js';
+import { loadOptions, saveOptions, saveSlot } from './core/save.js';
+import { Hud } from './ui/hud.js';
+import { Panels } from './ui/panels.js';
+import { Title } from './ui/title.js';
+import { buildMap, explore } from './ui/map.js';
+import { clamp, lerp } from './core/util.js';
 
-const SAVE = 'duisterdal-save-1';
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
+const options = loadOptions();
+let stage, world, map, game, hud, panels, view, input, audio, slot = 0;
 
-// ---------- Opslaan ----------
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE));
-    if (s?.level) return { ...newPlayer(), ...s };
-  } catch { /* geen of kapotte save: nieuw spel */ }
-  return null;
-}
-let resetting = false;
+// ---------- Bewaren ----------
 const save = () => {
-  if (!started || resetting) return;
-  try { localStorage.setItem(SAVE, JSON.stringify(game.p)); } catch { /* opslag geblokkeerd */ }
+  if (!game) return;
+  const { me, p, dungeon } = game;
+  p.at = dungeon || me.dead || game.trans ? null : { x: Math.round(me.x * 10) / 10, z: Math.round(me.z * 10) / 10, yaw: me.yaw };
+  saveSlot(slot, p);
 };
 
-// ---------- Beeld ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $('game') });
-renderer.autoClear = false;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.BasicShadowMap;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color();
-scene.fog = new THREE.Fog('#a9d6ee', 26, 66);
-const camera = new THREE.PerspectiveCamera(72, 1, 0.06, 320);
-const sky = new THREE.HemisphereLight('#dcecff', '#6a5a48', 1.7);
-const sun = new THREE.DirectionalLight('#fff0cf', 2.4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 90 });
-sun.shadow.bias = -0.002;
-sun.shadow.normalBias = 0.05;
-const lamp = new THREE.PointLight('#ffb866', 0, 24, 1.1);
-scene.add(sky, sun, sun.target, lamp);
-
-// Je arm en wapen
-const handScene = new THREE.Scene(), handCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
-const handSun = new THREE.DirectionalLight('#fff0cf', 1.8);
-handSun.position.set(1, 3, 2);
-handScene.add(new THREE.HemisphereLight('#dcecff', '#6a5a48', 1.8), handSun);
-let hand;
-function setHands(look) {
-  if (hand) { handScene.remove(hand); dispose(hand); }
-  hand = handModel(look);
-  hand.scale.setScalar(0.8);
-  handScene.add(hand);
-}
-
-function resize() {
-  // Lage resolutie, daarna scherp uitvergroot: dat geeft de pixelstijl.
-  const px = Math.max(1, Math.round(innerHeight / 400));
-  renderer.setSize(Math.ceil(innerWidth / px), Math.ceil(innerHeight / px), false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  handCam.aspect = camera.aspect;
-  handCam.updateProjectionMatrix();
-}
-addEventListener('resize', resize);
-resize();
-
-// ---------- Spel ----------
-const ui = new UI();
-const saved = load();
-let started = false;
-// Kijkrichting; staat hier omdat het spel hem bij het starten al zet.
-const cam = { yaw: 0, pitch: 0, bob: 0 };
-const game = new Game(scene, saved || newPlayer(), {
-  toast: (...a) => ui.toast(...a),
-  banner: (...a) => { if (started) ui.banner(...a); },
-  open: (name) => ui.open(name),
-  changed: () => save(),
-  hands: setHands,
-  look: (face) => { cam.yaw = face - Math.PI; cam.pitch = 0; },
-});
-ui.bind(game, {
-  mute: toggleMute,
-  panel: (name) => { if (name) document.exitPointerLock?.(); else if (started) lock(); },
-  fullscreen: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
-  report: () => `Muis vast: ${couldLock ? 'ja' : 'nee'}. Sprongen tegengehouden: ${turnX.jumps + turnY.jumps} (grootste ${Math.max(turnX.biggest, turnY.biggest)}). Traagste beeldje: ${Math.round(slowest)} ms.`,
-  sens: (v) => {
-    if (v) { sens = v; try { localStorage.setItem('duisterdal-sens', v); } catch { /* opslag geblokkeerd */ } }
-    return sens;
-  },
-  reset: () => { resetting = true; try { localStorage.removeItem(SAVE); } catch { /* opslag geblokkeerd */ } location.reload(); },
-});
-
-// ---------- Besturing ----------
-// Lopen gaat op de plaats van de toets (WASD = ZQSD op azerty), de rest op de letter.
-const held = new Set();
-const queue = { dodge: false, attack: false };
-let attacking = false, sens = 1, edge = 0;
-try { sens = Number(localStorage.getItem('duisterdal-sens')) || 1; } catch { /* opslag geblokkeerd */ }
-
-const canvas = $('game');
-const locked = () => document.pointerLockElement === canvas;
-// Kan mislukken vlak na Esc; dan pakt de volgende klik op het beeld de muis weer vast.
-// Zonder muisversnelling van Windows is de beweging gelijkmatiger; niet elke browser kan dat.
-const lock = async () => {
-  try { await canvas.requestPointerLock({ unadjustedMovement: true }); } catch (e) {
-    if (e.name === 'NotSupportedError') try { await canvas.requestPointerLock(); } catch { /* niet beschikbaar */ }
+// ---------- Beeldkwaliteit ----------
+// Op 'auto' meten we hoe vlot het gaat en zakken we een stap als het te traag is.
+const STEPS = ['laag', 'middel', 'hoog'];
+let speed = { sum: 0, n: 0, skip: 40 };
+const quality = () => (options.quality === 'auto' ? options.auto || 'hoog' : options.quality);
+function applyQuality() { stage.setQuality(query.get('q') || quality(), world); speed = { sum: 0, n: 0, skip: 40 }; }
+function measure(ms) {
+  if (options.quality !== 'auto' || query.has('q') || document.hidden) return;
+  if (speed.skip-- > 0 || ms > 250) return; // opstarten en haperingen tellen niet mee
+  speed.sum += ms;
+  if (++speed.n < 70) return;
+  const avg = speed.sum / speed.n, i = STEPS.indexOf(quality());
+  speed = { sum: 0, n: 0, skip: 0 };
+  if (avg > (game ? 27 : 23) && i > 0) {
+    options.auto = STEPS[i - 1];
+    saveOptions(options);
+    applyQuality();
+    hud?.msg(`Graphics op ${QUALITY[options.auto].name.toLowerCase()} gezet, zo loopt het vlotter.`, '#bcd4ea');
   }
-};
-const moved = { x: 0, y: 0 }; // muisbeweging sinds het vorige beeldje
-const turnX = steady(), turnY = steady();
-let couldLock = false, slowest = 0;
-document.addEventListener('pointerlockchange', () => {
-  moved.x = moved.y = 0;
-  if (locked()) { couldLock = true; return; }
-  attacking = false;
-  if (started && !ui.panel) ui.open('help'); // Esc geeft de muis vrij en pauzeert
-});
-
-addEventListener('keydown', (e) => {
-  if (!started) { if (e.key === 'Enter') start(); return; }
-  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target.id !== 'sens') e.preventDefault();
-  if (e.repeat || e.ctrlKey || e.metaKey) return;
-  held.add(e.code);
-  const k = e.key.toLowerCase();
-  if (k === 'escape') return ui.open(ui.panel ? null : 'help');
-  if (k === 'i' || k === 'tab') return ui.toggle('inventory');
-  if (k === 'm') return ui.toggle('map');
-  if (ui.panel) { if (k === 'e') ui.open(null); return; }
-  if (e.code === 'Space') queue.dodge = true;
-  if (k === 'f') game.usePotion();
-  if (k === 'e') game.interact();
-});
-addEventListener('keyup', (e) => held.delete(e.code));
-addEventListener('blur', () => { held.clear(); attacking = false; });
-canvas.addEventListener('mousedown', (e) => {
-  if (!started) return;
-  if (ui.panel) return ui.open(null);
-  if (!locked()) {
-    lock();
-    if (couldLock) return; // deze klik dient alleen om verder te spelen
-  }
-  if (e.button === 0) attacking = queue.attack = true;
-});
-addEventListener('mouseup', (e) => { if (e.button === 0) attacking = false; });
-addEventListener('mousemove', (e) => {
-  if (!started || ui.panel || (couldLock && !locked())) return;
-  // Zonder vastgezette muis draait het beeld ook door zolang de muis aan de zijkant staat.
-  const side = (e.clientX / innerWidth) * 2 - 1;
-  edge = locked() || e.target !== canvas || Math.abs(side) < 0.7 ? 0 : Math.sign(side) * (Math.abs(side) - 0.7) / 0.3;
-  moved.x += e.movementX;
-  moved.y += e.movementY;
-});
-document.addEventListener('mouseleave', () => { edge = 0; });
-addEventListener('contextmenu', (e) => e.preventDefault());
-$('btn-bag').onclick = () => ui.toggle('inventory');
-$('btn-map').onclick = () => ui.toggle('map');
-$('btn-help').onclick = () => ui.toggle('help');
-
-function readInput(dt, ms) {
-  cam.yaw -= turnX(moved.x, ms, sens);
-  cam.pitch = clamp(cam.pitch - turnY(moved.y, ms, sens), -MAX_PITCH, MAX_PITCH);
-  moved.x = moved.y = 0;
-  const on = (...c) => c.some((k) => held.has(k));
-  const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), r = on('KeyD') - on('KeyA');
-  cam.yaw -= (on('ArrowRight') - on('ArrowLeft') + (locked() ? 0 : edge)) * 2.6 * sens * dt;
-  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
-  const input = { x: r * c - f * s, z: -r * s - f * c, attack: attacking || queue.attack, aim: cam.yaw + Math.PI, dodge: queue.dodge };
-  queue.dodge = queue.attack = false;
-  return input;
 }
 
 // ---------- Tekenen ----------
-const EYE = 1.7;
-const fog = new THREE.Color();
-let fall = 0;
-function draw(dt) {
-  const { me, area, d } = game;
-  const inside = area.kind === 'dungeon';
-  fog.set(inside ? '#0a080e' : ZONES[zoneAt(me.x, me.z)].fog);
-  const k = game.lastArea === area ? Math.min(1, dt * 2) : 1;
-  game.lastArea = area;
-  scene.fog.color.lerp(fog, k);
-  scene.fog.near = inside ? 8 : 26;
-  scene.fog.far = inside ? 42 : 66;
-  scene.background.copy(scene.fog.color);
-  sky.intensity = inside ? 1.2 : 1.7;
-  sun.intensity = inside ? 0 : 2.4;
-  lamp.intensity = inside ? 22 : 0;
-  lamp.position.set(me.x, me.y + 2.6, me.z);
-  sun.position.set(me.x + 16, me.y + 34, me.z + 14);
-  sun.target.position.set(me.x, me.y, me.z);
+const cam = { fall: 0, bob: 0, fov: 72, trauma: 0 };
+function drawGame(dt, paused) {
+  const { me, d } = game, c = stage.camera, u = stage.post.final.uniforms;
+  cam.fall = me.dead ? Math.min(1, cam.fall + dt * 2.4) : 0;
+  me.bump = Math.max(0, (me.bump || 0) - dt * 1.1);
+  cam.bob = lerp(cam.bob, me.moving && me.grounded && !me.dead ? 1 : 0, Math.min(1, dt * 8));
+  cam.up = lerp(cam.up || 0, me.horse ? 0.85 : 0, Math.min(1, dt * 7));
+  const step = me.walk * (me.horse ? 0.9 : 2.1), shake = game.shakeV * game.shakeV * 0.5 * options.shake, t = game.t * 34, sh = (k) => (Math.sin(t * k + k * 9) + Math.sin(t * k * 1.7)) * shake * 0.5;
+  const y = me.camY + EYE + cam.up - cam.fall * 1.25 - (me.bump || 0) - (me.dashT > 0 ? 0.28 : 0) + Math.abs(Math.sin(step)) * (me.horse ? 0.11 : 0.055) * cam.bob + (me.swim ? Math.sin(game.t * 2) * 0.05 : 0);
+  c.position.set(me.x + sh(1), y + sh(1.3), me.z + sh(0.8));
+  c.rotation.set(input.pitch * (1 - cam.fall) + sh(0.5) * 0.12, input.yaw, cam.fall * 1.15 + sh(0.7) * 0.1);
+  const fov = (options.fov + (me.dashT > 0 || me.rush ? 11 : 0) + (me.horse && me.moving ? 7 : 0)) * (1 - me.zoom * 0.34);
+  cam.fov = lerp(cam.fov, fov, Math.min(1, dt * 13));
+  if (Math.abs(c.fov - cam.fov) > 0.02) { c.fov = cam.fov; c.updateProjectionMatrix(); }
+  c.updateMatrixWorld();
 
-  // De camera zit in je hoofd: hij deint mee met je stappen en valt om als je sterft.
-  const walking = me.moving && !me.dodge && !ui.panel ? 1 : 0;
-  cam.bob += dt * 10 * walking;
-  fall = me.dead ? Math.min(1, fall + dt * 2.5) : 0;
-  const sh = () => (Math.random() - 0.5) * game.shake * 0.35;
-  const bobY = Math.abs(Math.sin(cam.bob)) * 0.07;
-  camera.position.set(me.x + sh(), me.y + EYE - (me.dodge ? 0.5 : 0) - fall * 1.3 + bobY + sh(), me.z + sh());
-  camera.rotation.set(cam.pitch, cam.yaw, fall * 1.2, 'YXZ');
-  const fov = me.dodge ? 82 : 72;
-  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
-  camera.updateMatrixWorld();
-  renderer.clear();
-  renderer.render(scene, camera);
+  view.equip(game.p);
+  view.update(paused ? 0 : dt, game, input);
+  stage.viewScene.visible = !me.dead;
 
-  if (!started) return;
-  if (hand && !me.dead) {
-    // Aparte laag, zodat je wapen nooit in een muur verdwijnt.
-    const swing = me.swing > 0 ? Math.sin((1 - me.swing) * Math.PI) : 0;
-    const bow = d.weapon.ranged;
-    hand.position.set(0.44 - (bow ? 0.1 : swing * 0.5) + Math.sin(cam.bob) * 0.02, -0.4 + bobY * 0.3 + (bow ? 0 : swing * 0.1), -0.85 - (bow ? -swing * 0.16 : swing * 0.2));
-    hand.rotation.set(bow ? 0 : -swing * 0.75, bow ? 0 : 0.1 + swing * 0.5, bow ? 0 : swing * 0.7);
-    renderer.clearDepth();
-    renderer.render(handScene, handCam);
-  }
-  ui.hud();
-  ui.overlay(camera);
+  // Sfeer en effecten over het hele beeld
+  const low = me.dead ? 1 : clamp((0.32 - me.hp / d.maxHp) / 0.32, 0, 1);
+  u.hurt.value = (game.hurt || 0) * 0.8 + low * (0.3 + Math.sin(game.t * 5) * 0.12);
+  u.fade.value = Math.max(game.fade || 0, me.dead ? clamp(cam.fall - 0.5, 0, 0.45) : 0);
+  u.sat.value = me.dead ? 0.25 : me.hidden > game.t ? 0.45 : 1.08;
+  u.under.value = y < WATER - 0.02 && !game.dungeon ? 1 : 0;
+  u.time.value = game.t % 1000;
+  const st = me.st, edge = me.hidden > game.t ? ['#2a1c4a', 1] : st.freeze?.until > game.t || st.slow?.until > game.t ? ['#8fdcff', 0.5] : st.burn?.until > game.t ? ['#ff6a1f', 0.45] : st.poison?.until > game.t ? ['#6ab02a', 0.45] : game.buff.power ? ['#ff7a3a', 0.16] : null;
+  if (edge) u.edge.value.set(edge[0]);
+  u.edgeK.value = lerp(u.edgeK.value, edge ? edge[1] : 0, Math.min(1, dt * 6));
+  stage.update(paused ? 0 : dt, game.p.clock, moodFor(game, game.snap));
+  game.snap = false;
+  stage.render();
+  hud.frame(dt, c, paused);
 }
 
-let last = 0, warm = 0;
+/** Achter het startscherm draait de camera rond het dorp. */
+let tour = 0;
+const lookAt = new THREE.Vector3();
+function drawTitle(dt) {
+  tour += dt * 0.035;
+  const c = stage.camera, r = 58 + Math.sin(tour * 0.7) * 8;
+  c.position.set(Math.sin(tour) * r, 17 + Math.sin(tour * 1.3) * 3, Math.cos(tour) * r);
+  c.lookAt(lookAt.set(0, 5, 0));
+  c.updateMatrixWorld();
+  const mood = moodFor({ zone: 'weide', night: 0 }, true);
+  stage.viewScene.visible = false;
+  world.update(dt, stage.time, c.position, 0);
+  stage.update(dt, 0.29 + (tour % 6.28) * 0.012, mood);
+  stage.render();
+  audio.update(dt, { song: 'titel', zone: 'weide', night: 0 });
+}
+
+function sounds(dt, paused) {
+  const { me, zone, dungeon } = game, fight = game.mobs.some((m) => m.awake && !m.dead && Math.hypot(m.x - me.x, m.z - me.z) < 24);
+  const sea = clamp((Math.hypot(me.x, me.z) - 270) / 60, 0, 1);
+  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].indexOf(zone) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : world.terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
+}
+
+let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const ms = now - last || 0, dt = Math.min(0.05, ms / 1000);
   last = now;
-  // Kan de muis vastgezet worden maar is hij even los, dan staat het spel stil tot je klikt.
-  const loose = started && !ui.panel && couldLock && !locked();
+  measure(ms);
+  if (!game) return drawTitle(dt);
+  // Is de muis even los, dan staat het spel stil tot je klikt.
+  const loose = !panels.name && input.loose, paused = !!panels.name || loose;
   $('resume').hidden = !loose;
-  if (!started) cam.yaw += dt * 0.08;
-  else if (ui.panel || loose) { moved.x = moved.y = 0; warm = 0; } else {
+  if (paused) { input.moved.x = input.moved.y = 0; panels.update(dt); warm = 0; } else {
     if (++warm > 60) slowest = Math.max(slowest, ms);
-    game.update(dt, readInput(dt, ms));
+    game.update(dt, input.read(dt, ms, 1 - game.me.zoom * 0.35));
   }
-  draw(dt);
+  drawGame(dt, paused);
+  sounds(dt, paused);
 }
+let warm = 0, slowest = 0;
 
-function start() {
-  if (started) return;
-  unlock();
-  started = true;
-  cam.yaw = 0;
-  lock();
-  setTimeout(() => { if (!locked() && !ui.panel) ui.toast('Draaien: beweeg de muis naar de zijkant, of gebruik de pijltjes'); }, 1200);
+// ---------- Beginnen ----------
+const TOGGLES = { i: 'tas', tab: 'tas', k: 'held', j: 'logboek', m: 'kaart' };
+const ACTIONS = { f: () => game.drink('hp'), g: () => game.drink('mana'), e: () => game.interact(), r: () => game.quickEquip(), h: () => game.toggleHorse(), t: () => game.portalHome() };
+
+function start(n, player) {
+  slot = n;
+  options.slot = n;
+  saveOptions(options);
+  audio.unlock();
+  audio.play('open');
   $('title').hidden = true;
   $('hud').hidden = false;
   document.activeElement?.blur();
-  ui.banner('Duisterdal', 'Ga het dorp uit en versla je eerste mobs');
-}
-$('start').onclick = start;
-if (saved) {
-  $('start').textContent = `Verder spelen (level ${saved.level})`;
-}
-setInterval(save, 10000);
-addEventListener('pagehide', save);
 
-if (new URLSearchParams(location.search).has('debug')) window.duisterdal = { game, ui, cam, draw, start, renderer };
-// Eén keer alles tekenen, zodat het spel later niet hapert als je je omdraait.
-const culled = [];
-scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
-draw(0);
-for (const o of culled) o.frustumCulled = true;
-requestAnimationFrame(frame);
+  input = new Input($('game'), {
+    playing: () => !!game && !panels.name,
+    key(k) {
+      if (!game) return;
+      if (k === 'escape') return panels.open(panels.name ? null : 'menu');
+      if (TOGGLES[k] && !game.me.dead) return panels.toggle(TOGGLES[k]);
+      if (panels.name) { if (k === 'e') panels.close(); return; }
+      ACTIONS[k]?.();
+    },
+    lost() { if (!panels.name) panels.open('menu'); }, // Esc geeft de muis vrij en pauzeert
+    click() { audio.unlock(); if (!panels.name) return false; panels.close(); return true; },
+  });
+  input.sens = options.sens;
+
+  // Het spel praat met het scherm via dit doorgeefluik.
+  const ui = new Proxy({}, { get: (_, k) => (k === 'open' ? (name, data) => panels.open(name, data) : k === 'changed' ? () => { panels?.refresh(); save(); } : (...a) => { hud?.[k](...a); }) });
+  game = new Game({ stage, player, ui, audio, world, look: (yaw, pitch) => { input.yaw = yaw; input.pitch = pitch; } });
+  if (player.at && Math.hypot(player.at.x, player.at.z) < 350) game.put(player.at.x, player.at.z, player.at.yaw);
+  hud = new Hud(game, { map, options });
+  panels = new Panels(game, {
+    map, options,
+    opened: () => { input.clear(); input.unlock(); audio.play('open'); },
+    closed: () => { audio.play('close'); input.clear(); input.lock(); },
+    quit: () => { save(); game = null; location.reload(); },
+    fullscreen: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
+    report: () => `Muis vast: ${input.couldLock ? 'ja' : 'nee'}. Sprongen tegengehouden: ${input.turnX.jumps + input.turnY.jumps} (grootste ${Math.max(input.turnX.biggest, input.turnY.biggest)}). Traagste beeldje: ${Math.round(slowest)} ms. Graphics: ${QUALITY[stage.quality].name.toLowerCase()}.`,
+    option(k, v) {
+      options[k] = v;
+      saveOptions(options);
+      if (k === 'sens') input.sens = v;
+      if (k === 'volume') { audio.setVolume(v); audio.play('coin'); }
+      if (k === 'music') audio.setMusic(v);
+      if (k === 'quality') { options.auto = null; saveOptions(options); applyQuality(); }
+    },
+  });
+  view = new View(stage);
+  world.focus(game.me.x, game.me.z);
+  world.work(500);
+  game.snap = true;
+  explore(player, game.me.x, game.me.z);
+  speed = { sum: 0, n: 0, skip: 90 };
+  input.lock();
+  setTimeout(() => { if (!input.locked && !panels.name) hud.msg('Draaien: beweeg de muis naar de zijkant, of gebruik de pijltjes.', '#ffe08a'); }, 1400);
+  if (!player.quests.done.length && !Object.keys(player.quests.active).length) {
+    hud.banner('Duisterdal', 'Praat met burgemeester Alva, bij het grote huis recht voor je', '#ffe08a');
+    game.tip('start', 'Loop met ZQSD, spring met spatie en duik weg met Shift. Slaan doe je met de linkermuisknop. Met E praat je met mensen.');
+  } else hud.banner(`Welkom terug, ${player.name}`, player.points + player.skillPoints ? 'Je hebt nog punten te verdelen. Druk op K.' : '', '#ffe08a');
+  setInterval(() => { if (game) { if (!game.dungeon) explore(game.p, game.me.x, game.me.z); } }, 700);
+  setInterval(save, 10000);
+  save();
+}
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { audio?.hush(document.hidden); if (document.hidden) save(); });
+addEventListener('pointerdown', () => audio?.unlock(), { once: true });
+
+function boot() {
+  audio = new Sound(options);
+  stage = new Stage($('game'));
+  world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
+  stage.addWater(world.terrain);
+  world.buildFar();
+  map = buildMap(world.terrain);
+  const resize = () => { stage.resize(innerWidth, innerHeight); hud?.resize(); if (panels?.name === 'kaart') panels.render(); };
+  stage.w = innerWidth; stage.h = innerHeight;
+  applyQuality();
+  resize();
+  addEventListener('resize', resize);
+  world.focus(0, 0);
+  world.work(700);
+  $('title').classList.add('ready');
+  const title = new Title($('title'), start);
+  requestAnimationFrame(frame);
+  if (query.has('debug')) window.duisterdal = { get game() { return game; }, get hud() { return hud; }, get panels() { return panels; }, get input() { return input; }, get view() { return view; }, stage, world, options, title, audio, start, draw: drawGame, THREE };
+}
+// Eerst het startscherm laten verschijnen, dan pas het zware werk.
+const go = () => requestAnimationFrame(() => setTimeout(() => {
+  try { boot(); } catch (e) {
+    console.error(e);
+    $('title').innerHTML = `<h1>Duisterdal</h1><p>Het spel kon niet starten. Je browser heeft WebGL nodig. Probeer het in een andere browser of zet hardwareversnelling aan.</p><small>${String(e.message).replace(/</g, '&lt;')}</small>`;
+  }
+}, 30));
+document.fonts.load('24px "Jersey 15"').then(go, go);

@@ -1,0 +1,57 @@
+// Bouwstenen voor de schermen: vakjes met voorwerpen en de uitleg die erbij verschijnt.
+import * as R from '../game/rules.js';
+import { AFFIXES, OFFHANDS, RARITIES, SETS, TYPE_NAMES, UNIQUES, WEAPONS } from '../data/items.js';
+import { CLASSES } from '../data/classes.js';
+import { itemColor } from '../game/loot.js';
+import { itemIcon, thingIcon } from '../gfx/icons.js';
+import { escapeHtml as esc, fmt } from '../core/util.js';
+
+export const num = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+export const dps = (d) => (d.dmg / d.weapon.speed) * d.hasteMult * (1 + d.crit * (d.critMult - 1));
+
+/** Vakje met een voorwerp. o: { do, id2, worn, cls, sel } */
+export function slot(item, o = {}) {
+  if (!item) return `<div class="slot empty">${o.empty || ''}</div>`;
+  return `<button class="slot r-${item.rarity}${o.sel ? ' sel' : ''}${item.lock ? ' lock' : ''}" style="--c:${itemColor(item)}" data-item="${item.id}"${o.do ? ` data-do="${o.do}" data-arg="${o.arg ?? item.id}"` : ''}><img src="${itemIcon(item)}" alt="${esc(item.name)}">${item.plus ? `<i>+${item.plus}</i>` : ''}${o.up ? '<em></em>' : ''}<small>${item.ilvl}</small></button>`;
+}
+
+const row = (k, v) => {
+  const a = AFFIXES[k], n = `+${num(v)}${a.pct ? '%' : ''}`;
+  return `<li>${n} ${a.name}</li>`;
+};
+const base = (item) => {
+  const s = R.itemStats(item), out = [];
+  if (s.dmg) { const w = WEAPONS[item.kind]; out.push(`<b>${Math.round(s.dmg)}</b> schade per klap`, `${num(1 / w.speed)} klappen per seconde`); }
+  if (s.armor) out.push(`<b>${Math.round(s.armor)}</b> pantser`);
+  if (s.hp) out.push(`<b>${Math.round(s.hp)}</b> leven`);
+  if (s.mana) out.push(`<b>${Math.round(s.mana)}</b> mana`);
+  if (s.spell) out.push(`<b>+${num(s.spell)}%</b> schade van vaardigheden`);
+  if (s.haste) out.push(`<b>+${num(s.haste)}%</b> aanvalssnelheid`);
+  if (s.critdmg) out.push(`<b>+${num(s.critdmg)}%</b> kritieke schade`);
+  return out.map((x) => `<li>${x}</li>`).join('');
+};
+
+/** Verschil als je dit voorwerp zou dragen in plaats van wat je nu draagt. */
+export function compare(p, item) {
+  const at = R.slotFor(p, item), a = R.derive(p), b = R.derive({ ...p, gear: { ...p.gear, [at]: item } });
+  return [['schade per seconde', dps], ['kracht van vaardigheden', (d) => d.power], ['leven', (d) => d.maxHp], ['mana', (d) => d.maxMana], ['pantser', (d) => d.armor], ['kritieke kans', (d) => d.crit * 100, '%'], ['afkoeltijd', (d) => -(1 - d.cdMult) * 100, '%'], ['loopsnelheid', (d) => (d.moveSpeed / 6.6) * 100, '%']]
+    .map(([n, f, u = '']) => { const v = f(b) - f(a); return Math.abs(v) < (u ? 0.05 : 0.5) ? '' : `<li class="${(n === 'afkoeltijd' ? -v : v) > 0 ? 'up' : 'down'}">${v > 0 ? '+' : '-'}${u ? num(Math.abs(v)) : fmt(Math.abs(v))}${u} ${n}</li>`; }).join('');
+}
+
+/** Volledige uitleg van een voorwerp. o: { worn, price, essence, hint } */
+export function describe(p, item, o = {}) {
+  const r = RARITIES[item.rarity], u = UNIQUES[item.unique], s = SETS[item.set], w = WEAPONS[item.kind], own = !w || CLASSES[p.cls].affinity.includes(item.kind), n = s ? R.setCounts(p)[item.set] || 0 : 0;
+  return `<h4 style="color:${itemColor(item)}">${esc(item.name)}${item.plus ? ` +${item.plus}` : ''}</h4>
+    <small>${r.name}${s ? ', setdeel' : ''} · ${(w || OFFHANDS[item.kind])?.name || TYPE_NAMES[item.slot]} · level ${item.ilvl}</small>
+    <ul>${base(item)}</ul><ul class="affix">${Object.entries(item.affixes).map(([k, v]) => row(k, v)).join('')}${item.ench ? row(item.ench.key, item.ench.val).replace('<li>', '<li class="ench">Betovering: ') : ''}</ul>
+    ${u ? `<p class="unique">${u.text}</p>` : ''}
+    ${s ? `<p class="set"><b>${s.name} (${n}/5)</b>${Object.entries(s.text).map(([k, t]) => `<span class="${n >= k ? 'on' : ''}">${k} delen: ${t}</span>`).join('')}</p>` : ''}
+    ${w && !own ? `<p class="down">Een ${CLASSES[p.cls].name.toLowerCase()} is hier minder goed mee.</p>` : ''}
+    ${o.worn ? '<p class="dim">Dit draag je nu.</p>' : `<ul class="cmp">${compare(p, item) || '<li class="dim">Even goed als wat je nu draagt</li>'}</ul>`}
+    ${o.price ? `<p class="price">${coin(o.price)}</p>` : ''}${item.lock ? '<p class="dim">Op slot: wordt niet verkocht of afgebroken.</p>' : ''}${o.hint ? `<p class="dim">${o.hint}</p>` : ''}`;
+}
+export const coin = (n) => `<span class="coin"><img src="${thingIcon('goud')}" alt="">${fmt(n)}</span>`;
+export const ess = (n) => `<span class="coin ess"><img src="${thingIcon('essentie')}" alt="">${fmt(n)}</span>`;
+export const cost = (gold, essence, p) => `<span class="${p && (p.gold < gold || p.essence < (essence || 0)) ? 'poor' : ''}">${coin(gold)}${essence ? ess(essence) : ''}</span>`;
+export const button = (label, act, arg = '', o = {}) => `<button class="btn ${o.cls || ''}" data-do="${act}" data-arg="${arg}"${o.off ? ' disabled' : ''}${o.tip ? ` data-tip="${esc(o.tip)}"` : ''}>${label}</button>`;
+export const meter = (a, b) => `<div class="meter" style="--v:${Math.min(1, a / b)}"><span>${fmt(a)} / ${fmt(b)}</span></div>`;

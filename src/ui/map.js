@@ -1,0 +1,199 @@
+// Kaarten: het hele eiland als plaatje, de kleine kaart rechtsboven en het kompas.
+import { SIZE, HALF, WATER } from '../world/terrain.js';
+import { T } from '../gfx/textures.js';
+import { ZONES, ZONE_IDS, STORY, OUTPOSTS } from '../data/zones.js';
+import { POIS, GIANT_SPOTS, ABYSS } from '../world/layout.js';
+import { GIANTS } from '../data/mobs.js';
+import { TS } from '../world/dungeon.js';
+import { npcMark, questGoal, tracked } from '../game/quests.js';
+import { TAU, clamp, hash } from '../core/util.js';
+
+const COLOR = { [T.GRASS]: [104, 172, 74], [T.DIRT]: [150, 112, 72], [T.SAND]: [226, 206, 142], [T.SNOW]: [238, 244, 250], [T.STONE]: [132, 132, 138], [T.COBBLE]: [166, 158, 148], [T.MUD]: [98, 86, 56], [T.SANDSTONE]: [204, 166, 96], [T.ICE]: [168, 220, 246], [T.LAVA]: [255, 106, 20], [T.MAGMA]: [150, 58, 34], [T.ASH]: [92, 82, 88], [T.CRYSTAL]: [200, 80, 240] };
+const TINT = { weide: [1, 1, 1], bos: [0.55, 0.72, 0.55], moeras: [0.78, 0.86, 0.62], woestijn: [1, 1, 1], sneeuw: [1, 1, 1], vulkaan: [1, 0.86, 0.82], schaduw: [0.82, 0.68, 1.2] };
+
+/** Tekent het eiland, één beeldpunt per meter. */
+export function buildMap(t) {
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  const x = c.getContext('2d'), img = x.createImageData(SIZE, SIZE), d = img.data;
+  for (let k = 0; k < SIZE * SIZE; k++) {
+    const y = t.h[k], o = k * 4;
+    d[o + 3] = 255;
+    if (y < WATER && t.surf[k] !== T.ICE) {
+      const w = clamp((WATER - y) / 4.5, 0, 1), n = hash(k % SIZE >> 2, (k / SIZE) >> 2, 5) * 6;
+      d[o] = 62 - 34 * w + n; d[o + 1] = 142 - 72 * w + n; d[o + 2] = 190 - 60 * w + n;
+      continue;
+    }
+    const base = COLOR[t.surf[k]] || COLOR[T.GRASS], tint = TINT[ZONE_IDS[t.zone[k]]], s = 0.94 + clamp((y - (t.h[k - SIZE - 1] ?? y)) * 0.17, -0.34, 0.34) + Math.min(0.16, y * 0.006) + hash(k % SIZE, (k / SIZE) | 0, 9) * 0.05;
+    for (let i = 0; i < 3; i++) d[o + i] = base[i] * tint[i] * s;
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
+// ---------- Wat je al ontdekt hebt ----------
+const FOG = 24, FN = SIZE / FOG;
+/** Onthoudt waar je geweest bent; geeft true als er iets nieuws bij is. */
+export function explore(p, x, z) {
+  if (p.fog?.length !== FN * FN) p.fog = '0'.repeat(FN * FN);
+  const ci = (x + HALF) / FOG, cj = (z + HALF) / FOG;
+  let out = null;
+  for (let j = Math.floor(cj - 2.6); j <= cj + 2.6; j++) for (let i = Math.floor(ci - 2.6); i <= ci + 2.6; i++) {
+    if (i < 0 || j < 0 || i >= FN || j >= FN || Math.hypot(i + 0.5 - ci, j + 0.5 - cj) > 2.7) continue;
+    if (p.fog[j * FN + i] === '0') (out ||= [...p.fog])[j * FN + i] = '1';
+  }
+  if (out) p.fog = out.join('');
+  return !!out;
+}
+export const known = (p, x, z) => p.fog?.[Math.floor((z + HALF) / FOG) * FN + Math.floor((x + HALF) / FOG)] === '1';
+
+// ---------- Tekens ----------
+/** Kleine pixeltekens, los van een lettertype. */
+export function icon(x, kind, px, py, s, color, line = '#14101c') {
+  x.save();
+  x.translate(px, py);
+  x.lineWidth = Math.max(1.5, s * 0.22);
+  x.strokeStyle = line;
+  x.fillStyle = color;
+  x.lineJoin = 'round';
+  x.beginPath();
+  if (kind === 'ruit') { x.moveTo(0, -s); x.lineTo(s * 0.8, 0); x.lineTo(0, s); x.lineTo(-s * 0.8, 0); x.closePath(); } else if (kind === 'steen') { x.rect(-s * 0.45, -s, s * 0.9, s * 1.7); x.rect(-s * 0.8, s * 0.5, s * 1.6, s * 0.4); } else if (kind === 'kist') { x.rect(-s * 0.8, -s * 0.55, s * 1.6, s * 1.15); } else if (kind === 'schedel') { x.rect(-s * 0.8, -s * 0.9, s * 1.6, s * 1.2); x.rect(-s * 0.5, s * 0.3, s, s * 0.5); } else if (kind === 'tent') { x.moveTo(0, -s); x.lineTo(s, s * 0.8); x.lineTo(-s, s * 0.8); x.closePath(); } else if (kind === 'ster') { for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU - TAU / 4, r = i % 2 ? s * 0.45 : s; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); } else if (kind === 'vlag') { x.rect(-s * 0.6, -s, s * 0.25, s * 2); x.moveTo(-s * 0.35, -s); x.lineTo(s * 0.9, -s * 0.5); x.lineTo(-s * 0.35, 0); x.closePath(); } else x.arc(0, 0, s * 0.75, 0, TAU);
+  x.stroke();
+  x.fill();
+  if (kind === 'schedel') { x.fillStyle = line; x.fillRect(-s * 0.5, -s * 0.45, s * 0.35, s * 0.4); x.fillRect(s * 0.15, -s * 0.45, s * 0.35, s * 0.4); }
+  if (kind === 'kist') { x.fillStyle = line; x.fillRect(-s * 0.8, -s * 0.12, s * 1.6, s * 0.2); x.fillRect(-s * 0.15, -s * 0.2, s * 0.3, s * 0.4); }
+  x.restore();
+}
+export function label(x, text, px, py, size, color = '#fff', align = 'center') {
+  x.font = `${size}px "Jersey 15"`;
+  x.textAlign = align;
+  x.lineWidth = Math.max(3, size * 0.22);
+  x.lineJoin = 'round';
+  x.strokeStyle = '#120e1acc';
+  x.strokeText(text, px, py);
+  x.fillStyle = color;
+  x.fillText(text, px, py);
+}
+
+/** Alle vaste plekken met teken, kleur, tekst en of je ze al kent. */
+export function places(g) {
+  const { p, world } = g, out = [];
+  for (const o of world.interact) {
+    if (o.kind === 'way') { const on = o.id === 'dorp' || p.visited.includes(o.id); out.push({ x: o.x, z: o.z, icon: 'steen', color: on ? '#5fc0ff' : '#8a90a0', size: 8, name: o.name, info: on ? 'Reissteen: hier kun je naartoe reizen' : 'Reissteen, nog niet gevonden', always: true, big: true }); }
+    if (o.kind === 'chest') { const open = g.chestOpen(o); out.push({ x: o.x, z: o.z, icon: 'kist', color: open ? '#6a5a48' : '#ffcf3e', size: 6, name: 'Schatkist', info: open ? 'Al geopend, wordt later weer gevuld' : 'Nog dicht!' }); }
+    if (o.kind === 'rune') out.push({ x: o.x, z: o.z, icon: 'ruit', color: p.runes.includes(o.id) ? '#4a6a70' : '#7affe8', size: 7, name: 'Runensteen', info: p.runes.includes(o.id) ? 'Gevonden' : 'Geeft een vaardigheidspunt' });
+    if (o.kind === 'shrine') out.push({ x: o.x, z: o.z, icon: 'ster', color: g.usable(o) ? '#ffffff' : '#6a6a78', size: 7, name: 'Altaar', info: g.usable(o) ? 'Geeft een tijdelijke zegen' : 'Uitgeput, laadt weer op' });
+  }
+  for (const z of STORY) { const d = ZONES[z].dungeon, done = p.bosses.includes(z); out.push({ x: d.x, z: d.z, icon: 'schedel', color: done ? '#7ae07a' : '#ff5a4a', size: 9, name: d.name, info: `Kerker, level ${d.levels[0]} tot ${d.bossLevel}${done ? '. Eindbaas verslagen' : ''}`, always: true, big: true }); }
+  out.push({ x: ABYSS.x, z: ABYSS.z, icon: 'schedel', color: '#c56bff', size: 8, name: 'De Afgrond', info: p.abyss ? `Diepste verdieping: ${p.abyss}` : 'Een kerker zonder bodem', always: true });
+  for (const [id, s] of Object.entries(GIANT_SPOTS)) { const gone = (g.giantWait[id] || 0) > g.t; out.push({ x: s.x, z: s.z, icon: 'schedel', color: gone ? '#6a5a70' : '#ff8adf', size: 9, name: GIANTS[id].name, info: gone ? 'Verslagen, komt later terug' : `Reus van level ${GIANTS[id].level}` }); }
+  for (const c of world.camps) out.push({ x: c.x + 3, z: c.z - 3, icon: 'tent', color: '#e0704a', size: 7, name: c.name, info: `Vijandig kamp, level ${c.level}` });
+  for (const q of POIS) if (!q.mobs) out.push({ x: q.x, z: q.z, icon: 'punt', color: '#e8e0d0', size: 4, name: q.name, info: '' });
+  return out;
+}
+
+/** Doelen van opdrachten en je eigen vlag. */
+export function goals(g) {
+  const out = [], { p } = g;
+  tracked(p).forEach((id, i) => { const q = questGoal(g, id); if (q) out.push({ ...q, color: i ? '#e0b040' : '#ffe95a', main: !i }); });
+  if (p.flag) out.push({ ...p.flag, label: 'Jouw vlag', color: '#5fe0ff', icon: 'vlag' });
+  return out;
+}
+
+// ---------- Kleine kaart ----------
+export class MiniMap {
+  constructor(canvas, map) { this.c = canvas; this.x = canvas.getContext('2d'); this.map = map; this.spots = []; this.spotT = 0; }
+
+  draw(g, yaw, dt) {
+    const { x, c } = this, W = c.width, R = W / 2, { me } = g;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, W, W);
+    x.save();
+    x.beginPath();
+    x.arc(R, R, R - 2, 0, TAU);
+    x.clip();
+    x.fillStyle = g.dungeon ? '#0d0a14' : '#1c4a72';
+    x.fillRect(0, 0, W, W);
+    const s = (g.dungeon ? 3.4 : 1.5) * (W / 180), cos = Math.cos(yaw), sin = Math.sin(yaw);
+    // Vooruit is boven: wereld draaien met de blikrichting.
+    const at = (wx, wz) => { const dx = wx - me.x, dz = wz - me.z; return [R + (dx * cos - dz * sin) * s, R + (dx * sin + dz * cos) * s]; };
+    x.save();
+    x.translate(R, R);
+    x.rotate(yaw);
+    x.scale(s, s);
+    x.translate(-me.x, -me.z);
+    x.imageSmoothingEnabled = false;
+    if (g.dungeon) this.dungeon(g.dungeon, g); else x.drawImage(this.map, -HALF, -HALF);
+    x.restore();
+    const edge = (wx, wz, pad = 9) => { let [a, b] = at(wx, wz); const d = Math.hypot(a - R, b - R), m = R - pad; if (d > m) { a = R + ((a - R) / d) * m; b = R + ((b - R) / d) * m; } return [a, b, d > m]; };
+    if (!g.dungeon) {
+      if ((this.spotT -= dt) <= 0) { this.spotT = 1; this.spots = places(g).filter((o) => Math.hypot(o.x - me.x, o.z - me.z) < 85 && (o.always || known(g.p, o.x, o.z)) && o.icon !== 'punt'); }
+      for (const o of this.spots) { const [a, b] = at(o.x, o.z); icon(x, o.icon, a, b, o.size * 0.75 * (W / 180), o.color); }
+      for (const n of g.npcs) if (Math.hypot(n.x - me.x, n.z - me.z) < 70) { const [a, b] = at(n.x, n.z), m = npcMark(g.p, n.id); x.fillStyle = '#7ae07a'; x.fillRect(a - 2.5, b - 2.5, 5, 5); if (m && m !== '...') label(x, m[0], a, b - 3, 20 * (W / 180), '#ffe95a'); }
+    } else for (const o of g.dungeon.interact) { const [a, b] = at(o.x, o.z); if (this.seen?.has(g.dungeon.roomAt(o.x, o.z)?.id)) icon(x, o.kind === 'chest' ? 'kist' : o.kind === 'shrine' ? 'ster' : o.kind === 'gate' ? 'steen' : 'ruit', a, b, 6 * (W / 180), o.kind === 'chest' ? (o.used ? '#6a5a48' : '#ffcf3e') : '#8fe0ff'); }
+    for (const m of g.mobs) {
+      if (m.dead || m.buried) continue;
+      const D = Math.hypot(m.x - me.x, m.z - me.z);
+      if (D > 60 || (g.dungeon && !m.awake && D > 14)) continue;
+      const [a, b] = at(m.x, m.z), r = m.boss ? 5.5 : m.elite ? 3.8 : 2.7;
+      x.fillStyle = '#120e1a';
+      x.fillRect(a - r - 1, b - r - 1, r * 2 + 2, r * 2 + 2);
+      x.fillStyle = m.key ? '#ffe95a' : m.elite ? '#ffb02e' : m.awake ? '#ff4a3a' : '#c05a50';
+      x.fillRect(a - r, b - r, r * 2, r * 2);
+    }
+    if (!g.dungeon) for (const q of goals(g)) { const [a, b] = edge(q.x, q.z); icon(x, q.icon || 'ruit', a, b, 7.5 * (W / 180), q.color); }
+    const n = edge(me.x, me.z - 1000, 11);
+    x.restore();
+    if (!g.dungeon) label(x, 'N', n[0], n[1] + 6, 18 * (W / 180), '#ffffff');
+    // Jij
+    x.fillStyle = '#fff';
+    x.strokeStyle = '#120e1a';
+    x.lineWidth = 2;
+    x.beginPath();
+    x.moveTo(R, R - 8); x.lineTo(R + 6, R + 6); x.lineTo(R, R + 3); x.lineTo(R - 6, R + 6);
+    x.closePath();
+    x.stroke();
+    x.fill();
+  }
+
+  /** Alleen kamers waar je geweest bent, plus de gangen ernaartoe. */
+  dungeon(D, g) {
+    const { x } = this;
+    if (this.of !== D) { this.of = D; this.seen = new Set(); }
+    const here = D.roomAt(g.me.x, g.me.z);
+    if (here) this.seen.add(here.id);
+    for (const r of D.map.rooms) {
+      const know = this.seen.has(r.id), from = r.from;
+      if (from && (know || this.seen.has(from.id))) { x.fillStyle = '#4a4260'; const a = D.X(r.x), b = D.Z(r.y), c = D.X(from.x), d = D.Z(from.y); x.fillRect(Math.min(a, c) - TS * 1.5, Math.min(b, d) - TS * 1.5, Math.abs(a - c) + TS * 3, Math.abs(b - d) + TS * 3); }
+    }
+    for (const r of D.map.rooms) {
+      const know = this.seen.has(r.id), near = D.map.rooms.some((q) => (q.from === r || r.from === q) && this.seen.has(q.id));
+      if (!know && !near) continue;
+      x.fillStyle = r.type === 'boss' ? (know ? '#8a3a3a' : '#5a2a34') : r.type === 'treasure' ? (know ? '#7a6a3a' : '#4a4460') : know ? '#7a7096' : '#3a3450';
+      x.fillRect(D.X(r.x) - (r.hw + 0.5) * TS, D.Z(r.y) - (r.hh + 0.5) * TS, (r.hw * 2 + 1) * TS, (r.hh * 2 + 1) * TS);
+    }
+  }
+}
+
+// ---------- Kompas ----------
+const WIND = [['N', 0], ['NO', 45], ['O', 90], ['ZO', 135], ['Z', 180], ['ZW', 225], ['W', 270], ['NW', 315]];
+export function drawCompass(c, g, yaw) {
+  const x = c.getContext('2d'), W = c.width, H = c.height, k = H / 40, head = (-yaw * 180) / Math.PI, pxPer = W / 150;
+  x.clearRect(0, 0, W, H);
+  const pos = (deg) => { const d = ((((deg - head) % 360) + 540) % 360) - 180; return [W / 2 + d * pxPer, Math.abs(d)]; };
+  const fade = (d) => clamp((74 - d) / 22, 0, 1);
+  for (let a = 0; a < 360; a += 15) { const [px, d] = pos(a); if (d > 74) continue; x.globalAlpha = fade(d) * 0.7; x.fillStyle = '#fff'; x.fillRect(px - k, H * 0.66, 2 * k, a % 45 ? 5 * k : 9 * k); }
+  for (const [t, a] of WIND) { const [px, d] = pos(a); if (d > 74) continue; x.globalAlpha = fade(d); label(x, t, px, H * 0.55, (t.length > 1 ? 16 : 23) * k, t === 'N' ? '#ff8a6a' : '#fff'); }
+  if (!g.dungeon) {
+    let used = []; // zo staan er nooit twee afstanden over elkaar
+    const mark = (o, ic, color, dist) => {
+      const D = Math.hypot(o.x - g.me.x, o.z - g.me.z), [px, d] = pos((Math.atan2(o.x - g.me.x, -(o.z - g.me.z)) * 180) / Math.PI), q = clamp(px, 14 * k, W - 14 * k);
+      x.globalAlpha = 1;
+      if (dist) { icon(x, ic, q, H * 0.66, 8 * k, color); if (d < 74 && !used.some((u) => Math.abs(u - q) < 44 * k)) { used.push(q); label(x, `${Math.round(D)} m`, q, H * 0.99, 14 * k, color); } } else if (d < 70) { x.globalAlpha = fade(d) * 0.9; icon(x, ic, px, H * 0.78, 5.5 * k, color); }
+    };
+    for (const s of STORY) { const o = OUTPOSTS[s]; if (o && g.p.visited.includes(s) && Math.hypot(o.x - g.me.x, o.z - g.me.z) < 260) mark(o, 'steen', '#5fc0ff'); }
+    if (Math.hypot(g.me.x, g.me.z) > 45) mark({ x: 0, z: 0 }, 'steen', '#ffffff');
+    for (const q of goals(g)) mark(q, q.icon || 'ruit', q.color, true);
+  }
+  x.globalAlpha = 1;
+}

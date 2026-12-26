@@ -1,0 +1,85 @@
+// De indeling van het eiland: wegen, dorp, kampen en bezienswaardigheden. Alleen plekken, geen 3D.
+import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
+import { polar } from '../core/util.js';
+
+const P = (o) => [o.x, o.z];
+const at = (deg, r) => P(polar(deg, r));
+
+/** Wegen als lijnen van punten; terrain.js maakt er vloeiende paden van. */
+export const ROADS = [
+  { pts: [[0, 6], [0, 24], [0, 38], [-4, 58], [6, 84], [3, 112], [0, 138], [-9, 168], [8, 204], [-5, 236], [0, 262]] },
+  { pts: [[-2, 48], [-14, 62], at(248, 74)], w: 1.6 },
+  { pts: [[-6, 0], [-24, 0], [-38, 0], [-60, 4], [-88, 34], at(210, 138), [-150, 70], [-176, 112], [-206, 112], at(210, 262)] },
+  { pts: [[-60, 4], [-84, -26], at(150, 138), [-146, -96], [-184, -88], [-208, -126], at(150, 262)] },
+  { pts: [[6, 0], [24, 0], [38, 0], [50, 0], [64, 0], [90, 30], at(330, 138), [150, 66], [172, 108], [208, 112], at(330, 262)] },
+  { pts: [[64, 0], [92, -26], at(30, 138), [144, -98], [184, -92], [206, -128], at(30, 262)] },
+  { pts: [[0, -6], [0, -24], [0, -38], [6, -62], [-7, -92], [2, -118], at(90, 138), [10, -170], [-9, -206], [6, -236], at(90, 262)] },
+  // Zijpaden, pas na de hoofdwegen waar ze op uitkomen
+  { pts: [[180, -92], [190, -74], [186, -60], [184, -54]], w: 1.4 }, // naar de iglo
+  { pts: [[160, -96], [152, -112], [160, -124], [160, -133]], w: 1.4 }, // naar de ijskristallen
+];
+
+export const RIVER = [[176, -196], [150, -160], [112, -118], [84, -84], [62, -48], [51, -18], [50, 14], [56, 46], [44, 82], [36, 112], [44, 142], [30, 176], [40, 214], [24, 268], [30, 340]];
+export const BRIDGE = { x: 50.5, z: 0, half: 8.5, y: 1 };
+
+/** Meren en poelen: midden, straal en diepte. */
+export const LAKES = [
+  { x: -56, z: -44, r: 17, d: 3 }, { x: 74, z: 62, r: 9, d: 2 },
+  { x: 214, z: 62, r: 11, d: 2.4 }, // oase
+  { x: 180, z: -202, r: 15, d: 1.2, ice: true }, { x: 236, z: -72, r: 12, d: 1.2, ice: true },
+  { x: -34, z: -196, r: 9, d: 1.4, lava: true }, { x: 42, z: -222, r: 11, d: 1.4, lava: true }, { x: 66, z: -164, r: 7, d: 1.4, lava: true }, { x: -62, z: -238, r: 8, d: 1.4, lava: true },
+  { x: -196, z: 44, r: 11, d: 2.2 },
+];
+export const VOLCANO = { ...polar(76, 292), r: 62, h: 46 };
+
+/**
+ * Bezienswaardigheden. r = vlak gemaakte straal. chest/rune = staat er een kist of runensteen,
+ * mobs = bewakers uit het gebied.
+ */
+const poi = (type, deg, r, o = {}) => ({ type, ...polar(deg, r), r: 6, ...o });
+export const POIS = [
+  // Groene Weide
+  poi('farm', 232, 62, { r: 13, name: 'De Gouden Akker' }), poi('windmill', 220, 78, { r: 6, name: 'Molen van Bas' }),
+  poi('camp', 300, 82, { r: 8, chest: 1, mobs: 4, name: 'Goblinkamp' }), poi('camp', 128, 88, { r: 8, chest: 1, mobs: 4, name: 'Goblinkamp' }), poi('camp', 48, 84, { r: 8, chest: 1, mobs: 4, name: 'Goblinkamp' }),
+  poi('ruin', 185, 88, { r: 7, chest: 1, rune: 1, mobs: 2, name: 'Oude Wachttoren' }), poi('shrine', 345, 92, { r: 6, name: 'Steencirkel' }), poi('graveyard', 112, 62, { r: 8, chest: 1, name: 'Kerkhof' }), poi('dock', 141, 58, { r: 4, name: 'Vissersteiger' }),
+  // Duisterwoud
+  poi('gianttree', 222, 196, { r: 9, chest: 1, rune: 1, name: 'De Oude Eik' }), poi('camp', 196, 186, { r: 8, chest: 1, mobs: 4, name: 'Berenkuil' }), poi('ruin', 226, 246, { r: 7, chest: 1, mobs: 3, name: 'Overwoekerde Ruïne' }),
+  poi('shrine', 191, 236, { r: 6, rune: 1, name: 'Heksenkring' }), poi('hut', 236, 158, { r: 6, chest: 1, name: 'Verlaten Hut' }), poi('graveyard', 203, 300, { r: 8, chest: 1, mobs: 3, name: 'Vergeten Graven' }),
+  // Rottemoeras
+  poi('witchhut', 254, 196, { r: 7, chest: 1, rune: 1, mobs: 3, name: 'Heksenhut' }), poi('shipwreck', 262, 312, { r: 8, chest: 2, mobs: 3, name: 'Wrak van de Zeemeeuw' }), poi('ruin', 288, 206, { r: 7, chest: 1, rune: 1, mobs: 3, name: 'Gezonken Poort' }),
+  poi('shrine', 283, 262, { r: 6, name: 'Drijvend Altaar' }), poi('camp', 256, 148, { r: 7, chest: 1, mobs: 4, name: 'Rottend Kamp' }),
+  // Zinderzand
+  poi('pyramid', 318, 212, { r: 19, chest: 1, rune: 1, mobs: 3, name: 'Piramide van Nefkar' }), poi('oasis', 343.8, 223, { r: 15, chest: 1, name: 'Oase', flat: false }), poi('skeleton', 306, 172, { r: 10, chest: 1, mobs: 3, name: 'Botten van de Reus' }),
+  poi('ruin', 341, 296, { r: 7, chest: 1, rune: 1, mobs: 3, name: 'Begraven Tempel' }), poi('camp', 322, 300, { r: 8, chest: 1, mobs: 4, name: 'Bandietenkamp' }), poi('shrine', 312, 262, { r: 6, name: 'Zonnesteen' }),
+  // Vorsttoppen
+  poi('igloo', 14, 190, { r: 7, chest: 1, name: 'Iglo' }), poi('icecrystals', 42, 214, { r: 8, chest: 1, rune: 1, mobs: 3, name: 'IJskristallen' }), poi('camp', 18, 262, { r: 8, chest: 1, mobs: 4, name: 'Vorstkamp' }),
+  poi('lighthouse', 4, 316, { r: 8, chest: 1, rune: 1, name: 'Vuurtoren' }), poi('ruin', 50, 280, { r: 7, chest: 1, mobs: 3, name: 'Bevroren Kapel' }), poi('shrine', 34, 176, { r: 6, name: 'Noorderlichtsteen' }),
+  // Asvlakte
+  poi('ruin', 108, 204, { r: 7, chest: 1, rune: 1, mobs: 3, name: 'Verbrande Burcht' }), poi('camp', 76, 196, { r: 8, chest: 1, mobs: 4, name: 'Duivelskamp' }), poi('skeleton', 104, 292, { r: 10, chest: 1, rune: 1, mobs: 3, name: 'Drakenbotten' }),
+  poi('shrine', 116, 246, { r: 6, name: 'Vuuraltaar' }), poi('graveyard', 66, 232, { r: 8, chest: 1, mobs: 3, name: 'Asgraven' }),
+  // Schaduwvelden
+  poi('voidcrystals', 162, 204, { r: 8, chest: 1, rune: 1, mobs: 3, name: 'Leegtekristallen' }), poi('graveyard', 138, 210, { r: 8, chest: 1, mobs: 4, name: 'Slagveld' }), poi('ruin', 164, 284, { r: 7, chest: 1, mobs: 4, name: 'Gevallen Troonzaal' }),
+  poi('camp', 134, 268, { r: 8, chest: 1, mobs: 4, name: 'Schaduwkamp' }), poi('shrine', 149, 306, { r: 6, name: 'Laatste Licht' }), poi('gianttree', 172, 246, { r: 8, chest: 1, name: 'De Dode Eik', dead: true }),
+];
+
+/** Vaste plekken in het dorp. rot = kijkrichting in radialen. */
+export const VILLAGE = {
+  radius: 36,
+  npcs: { alva: [0, -13, 0], bram: [15.4, -8.5, -1.2], mira: [-14.6, -7.6, 1.2], olle: [-13.6, 9.8, 1.9], joris: [16.6, 11.4, -1.9], zeno: [-9.6, -20.5, 0.5], lyra: [11, -21, -0.5] },
+  board: [5.6, -11, -0.3], stash: [-9.4, 14.2, 2.4], stone: [-6.5, 3.5], fountain: [0, 0], spawn: [0, 9],
+  houses: [ // x, z, breedte, diepte, soort, kwartslag
+    [0, -19, 9, 7, 'hall', 0], [21, -11, 8, 7, 'smith', 3], [-20, -9, 7, 8, 'shop', 1], [-19, 13, 9, 9, 'inn', 1], [23, 13, 9, 7, 'stable', 3], [-13, -26, 6, 6, 'tower', 0], [15, -26, 6, 6, 'witch', 0],
+    [10, 23, 6, 6, 'home', 2], [-8, 27, 6, 6, 'home', 2], [28, 1.5 - 10, 5, 6, 'home', 3], [-28, 2, 6, 6, 'home', 1], [20, 24, 6, 6, 'home', 2], [-22, 25, 6, 6, 'home', 2],
+  ],
+};
+export const ABYSS = { x: 27, z: -52 };
+/** Reuzen zwerven rond deze plekken. */
+export const GIANT_SPOTS = { knor: polar(330, 70), barg: polar(197, 208), krokomuil: polar(276, 212), sarluk: polar(334, 214), yetikoning: polar(22, 226), magmareus: polar(98, 238), alziend: polar(156, 232) };
+
+/** Alles wat vlak gemaakt wordt: [x, z, straal, overgang]. */
+export const FLAT = [
+  [0, 0, 41, 14, 0], [ABYSS.x, ABYSS.z, 9, 8],
+  ...STORY.map((z) => [ZONES[z].dungeon.x, ZONES[z].dungeon.z, 9, 12]),
+  ...Object.values(OUTPOSTS).map((o) => [o.x, o.z, 14, 12]),
+  ...POIS.filter((p) => p.flat !== false).map((p) => [p.x, p.z, p.r, 9]),
+];

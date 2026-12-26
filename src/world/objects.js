@@ -1,0 +1,106 @@
+// Losse dingen die bewegen of waar je iets mee kunt: kisten, portalen, runenstenen, molenwieken...
+import * as THREE from 'three';
+import { T } from '../gfx/textures.js';
+import { mesh, shade } from '../gfx/build.js';
+import { glowing, shared } from '../gfx/material.js';
+import { makeModel } from '../gfx/models.js';
+
+const CHEST = { hout: ['#a8703a', '#5a5f68'], goud: ['#8a3a2a', '#ffcf3e'], baas: ['#4a2f7a', '#ffcf3e'], donker: ['#3a3452', '#c56bff'] };
+
+/** Schatkist; open(true) klapt het deksel open. */
+export function chestModel(kind = 'hout') {
+  const [c, t] = CHEST[kind], g = new THREE.Group(), lid = new THREE.Group(), s = kind === 'baas' ? 1.4 : 1, glow = kind === 'hout' ? 0 : 0.2;
+  g.add(mesh([[1.1, 0.56, 0.72, 0, 0.28, 0, c, T.PLANK], [1.16, 0.09, 0.78, 0, 0.05, 0, t, T.METAL, { glow }], [0.12, 0.58, 0.78, -0.4, 0.29, 0, t, T.METAL, { glow }], [0.12, 0.58, 0.78, 0.4, 0.29, 0, t, T.METAL, { glow }], [0.96, 0.06, 0.58, 0, 0.55, 0, '#ffd23e', T.METAL, { glow: 0.5 }]]));
+  lid.position.set(0, 0.56, -0.36);
+  lid.add(mesh([[1.1, 0.24, 0.72, 0, 0.12, 0.36, shade(c, 1.1), T.PLANK], [0.9, 0.12, 0.5, 0, 0.29, 0.36, shade(c, 1.1), T.PLANK], [0.12, 0.28, 0.78, -0.4, 0.13, 0.36, t, T.METAL, { glow }], [0.12, 0.28, 0.78, 0.4, 0.13, 0.36, t, T.METAL, { glow }], [0.2, 0.24, 0.1, 0, 0.02, 0.74, '#ffd23e', T.METAL, { glow: 0.3 }]]));
+  g.add(lid);
+  g.scale.setScalar(s);
+  g.userData.lid = lid;
+  g.userData.open = (on) => { g.userData.want = on ? -1.9 : 0; };
+  g.userData.want = 0;
+  g.userData.tick = (dt) => { lid.rotation.x += (g.userData.want - lid.rotation.x) * Math.min(1, dt * 7); };
+  return g;
+}
+
+export function runeStone() {
+  const g = new THREE.Group();
+  g.add(mesh([[1.1, 2.1, 0.5, 0, 1, 0, '#7a7a88', T.RUNE], [0.8, 0.4, 0.44, 0, 2.2, 0, '#6a6a78', T.STONE], [1.5, 0.3, 0.9, 0, 0.1, 0, '#6a6a78', T.STONE]]));
+  const orb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), glowing('#7affe8', 2.2));
+  orb.position.y = 2.9;
+  g.add(orb);
+  g.userData.orb = orb;
+  g.userData.tick = (dt, t) => { orb.rotation.set(t, t * 1.3, 0); orb.position.y = 2.9 + Math.sin(t * 2) * 0.12; };
+  return g;
+}
+
+export function wayStone() {
+  const g = new THREE.Group();
+  g.add(mesh([[2.6, 0.3, 2.6, 0, 0.1, 0, '#8f8b98', T.TILE], [1, 2.8, 1, 0, 1.5, 0, '#6a6a88', T.RUNE], [1.2, 0.3, 1.2, 0, 2.9, 0, '#8f8b98', T.STONE]]));
+  const c = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), glowing('#5fb8ff', 2.4));
+  c.position.y = 3.7;
+  g.add(c);
+  g.userData.tick = (dt, t) => { c.rotation.set(0.6, t * 1.4, 0.6); c.position.y = 3.7 + Math.sin(t * 1.7) * 0.14; };
+  return g;
+}
+
+/** Draaiend, gepixeld portaal. */
+export function portal(color, w = 2.5, h = 3.4) {
+  const u = { uTime: shared.uTime, uColor: { value: new THREE.Color(color) }, uOpen: { value: 1 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vUv; uniform float uTime, uOpen; uniform vec3 uColor;
+      void main() {
+        vec2 p = (floor(vUv * vec2(20.0, 27.0)) + 0.5) / vec2(20.0, 27.0) - 0.5;
+        float r = length(p * vec2(1.0, 0.92)) * 2.0, a = atan(p.y, p.x);
+        float s = sin(a * 3.0 + r * 9.0 - uTime * 3.2) * 0.5 + 0.5, q = sin(a * 5.0 - r * 14.0 + uTime * 2.1) * 0.5 + 0.5;
+        vec3 c = mix(uColor * 0.18, uColor * 1.9, floor((s * 0.65 + q * 0.35) * 5.0) / 5.0) + vec3(1.0) * smoothstep(0.34, 0.0, r) * 1.2;
+        float edge = smoothstep(1.06, 0.86, r + 0.06 * sin(a * 7.0 + uTime * 4.0));
+        gl_FragColor = vec4(mix(vec3(0.02), c, uOpen), edge * 0.94);
+      }`,
+  }));
+  m.renderOrder = 3;
+  m.userData.open = u.uOpen;
+  m.userData.own = true;
+  return m;
+}
+
+export function blades() {
+  const g = new THREE.Group(), p = [[0.5, 0.5, 0.4, 0, 0, 0, '#5a3a22', T.BARK]];
+  for (let i = 0; i < 4; i++) {
+    const s = Math.round(Math.sin((i * Math.PI) / 2)), c = Math.round(Math.cos((i * Math.PI) / 2)), v = s === 0;
+    p.push([v ? 0.16 : 5, v ? 5 : 0.16, 0.12, s * 2.5, c * 2.5, 0, '#5a3a22', T.BARK], [v ? 1.2 : 3.8, v ? 3.8 : 1.2, 0.05, s * 2.9 + (v ? 0.6 * c : 0), c * 2.9 + (v ? 0 : -0.6 * s), -0.04, '#efe6d0', T.CLOTH]);
+  }
+  g.add(mesh(p));
+  g.userData.tick = (dt) => { g.rotation.z -= dt * 0.7; };
+  return g;
+}
+
+export function shrineOrb() {
+  const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), glowing('#8fe8ff', 2.2)), b = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), glowing('#8fe8ff', 1.2, 0.3));
+  g.add(a, b);
+  g.userData.tick = (dt, t) => { a.rotation.set(t * 0.9, t * 1.3, 0); b.rotation.set(-t * 0.6, t * 0.7, 0.4); g.position.y = g.userData.y + Math.sin(t * 1.6) * 0.14; };
+  g.userData.active = (on) => { a.visible = on; b.visible = on; };
+  return g;
+}
+
+export function lightBeam() {
+  const g = new THREE.Group();
+  for (const k of [0, Math.PI]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 46).translate(0, 0, 23), glowing('#ffe9a0', 0.9, 0.13)); m.rotation.y = k; g.add(m); }
+  g.userData.tick = (dt, t, night) => { g.rotation.y = t * 0.5; g.visible = night > 0.3; };
+  return g;
+}
+
+/** Zes zegels boven de laatste poort; ze gloeien als je de baas hebt verslagen. */
+export function seals(colors) {
+  const g = new THREE.Group();
+  g.userData.set = (done) => {
+    g.clear();
+    colors.forEach((c, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.44, 0.16), done[i] ? glowing(c, 2) : glowing('#3a3448', 0.5)); m.position.set((i - 2.5) * 0.62, Math.abs(i - 2.5) * -0.14 + 0.2, 0); m.rotation.z = Math.PI / 4; g.add(m); });
+  };
+  return g;
+}
+
+export function horseModel(color = '#8a5a34') {
+  return makeModel({ kind: 'beast', look: 'horse', skin: color, cloth: '#3a2418', saddle: true, scale: 1.12 });
+}

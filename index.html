@@ -3,38 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Duisterdal: een 3D-avontuur in je browser met classes, dungeons, gear en eindbazen.">
 <title>Duisterdal</title>
 </head>
 <body>
 <canvas id="game"></canvas>
 <canvas id="overlay"></canvas>
-<div id="vignette"></div>
+
 <div id="hud" hidden>
-  <div id="goal"></div>
-  <div id="boss" hidden><span id="bossname"></span><div class="bar"><i id="bosshp"></i></div></div>
+  <canvas id="compass"></canvas>
+  <div id="boss" hidden><b id="bossname"></b><div class="bar"><u></u><i></i><s></s></div></div>
+  <div id="log"></div>
+  <div id="buffs"></div>
   <div id="right">
-    <canvas id="minimap" width="176" height="176"></canvas>
-    <nav><button id="btn-bag">Tas (I)</button><button id="btn-map">Kaart (M)</button><button id="btn-help">Menu (Esc)</button></nav>
+    <div id="mini"><canvas width="264" height="264"></canvas><span id="clock"></span></div>
+    <div id="place"></div>
+    <div id="quests"></div>
   </div>
-  <div id="status">
-    <div id="points" hidden></div>
-    <div class="line"><span id="lvl">1</span><span class="gold"><b id="goldtext">0</b> goud</span><span><kbd>F</kbd> 🧪 <b id="pots">0</b></span></div>
-    <div class="bar"><i id="hp"></i><span id="hptext"></span></div>
-    <div class="bar xp"><i id="xp"></i><span id="xptext"></span></div>
+  <div id="vitals">
+    <div id="purse"><span class="gold" id="goldtext">0</span><span class="ess" id="esstext">0</span><button id="points" data-open="held" hidden></button></div>
+    <div id="lvl">1</div>
+    <div class="bar" id="hp"><u></u><i></i><span></span></div>
+    <div class="bar" id="mana"><i></i><span></span></div>
+    <div id="pips"><i></i><i></i><div class="bar" id="guard" hidden><i></i></div></div>
   </div>
+  <div id="skills"></div>
+  <div id="xp"><i></i><span></span></div>
   <div id="prompt" hidden></div>
+  <div id="cast" hidden><div class="bar"><i></i><span></span></div></div>
+  <div id="popups"></div>
+  <div id="streak" hidden></div>
   <div id="toasts"></div>
+  <div id="tip" hidden></div>
 </div>
 <div id="banner"></div>
+<div id="award" hidden></div>
+<div id="dead" hidden></div>
 <div id="resume" hidden>Klik om verder te spelen</div>
 <div id="panel" hidden></div>
-<div id="tip" hidden></div>
-<div id="title">
-  <h1>Duisterdal</h1>
-  <p>Vecht, verzamel gear en versla de vier eindbazen.</p>
-  <button id="start">Begin je avontuur</button>
-  <small>ZQSD om te lopen, muis om te kijken en te slaan, spatie om weg te duiken</small>
-</div>
+<div id="title"><h1>Duisterdal</h1><p id="loading">Het eiland wordt gebouwd...</p></div>
+<div id="hover" hidden></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

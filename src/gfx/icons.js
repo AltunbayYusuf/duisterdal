@@ -1,0 +1,136 @@
+// Pictogrammen: voorwerpen, vaardigheden en je personage, gerenderd uit dezelfde blokjes als het spel.
+import * as THREE from 'three';
+import { mesh, dispose, sharedGeo } from './build.js';
+import { itemLook, itemParts } from './gear.js';
+import { makeModel } from './models.js';
+import { solid } from './material.js';
+import { T } from './textures.js';
+import { CLASSES } from '../data/classes.js';
+
+const SIZE = 56;
+let r, scene, cam;
+const cache = new Map();
+
+function setup() {
+  if (r) return;
+  r = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  r.setPixelRatio(1);
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.15;
+  scene = new THREE.Scene();
+  const sun = new THREE.DirectionalLight('#fff4e0', 3.4), rim = new THREE.DirectionalLight('#8fb8ff', 1.4);
+  sun.position.set(-1.5, 2.4, 3);
+  rim.position.set(3, 1, -2);
+  scene.add(new THREE.HemisphereLight('#e8f0ff', '#5a4a3a', 1.9), sun, rim);
+  cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
+}
+
+/** Past het model precies in beeld en maakt er een plaatje van. */
+function snap(obj, size, w = size) {
+  const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), s = box.getBoundingSphere(new THREE.Sphere()).radius;
+  scene.add(obj);
+  r.setSize(w, size, false);
+  cam.aspect = w / size;
+  cam.updateProjectionMatrix();
+  cam.position.set(c.x, c.y, c.z + (s / Math.sin((12 * Math.PI) / 180)) * 0.9);
+  cam.lookAt(c);
+  r.render(scene, cam);
+  scene.remove(obj);
+  return r.domElement;
+}
+const TILT = { zwaard: [0.1, 0.5, -0.78, 0.1], bijl: [0.05, 0.4, -0.6, 0.3], hamer: [0.05, 0.5, -0.6, 0.3], speer: [0.1, 0.5, -0.78, 0.5], dolk: [0.1, 0.4, -0.78, 0.2], boog: [0, 0.35, -0.5, 0], kruisboog: [0.5, 0.5, -0.5, 0.2], staf: [0, 0.4, -0.7, 0.3], schild: [0, -0.4, 0, 0], boek: [0, -0.45, -0.1, 0], koker: [0, 0.4, -0.25, 0.1] };
+
+/** Plaatje (data-URL) van een voorwerp; gelijke voorwerpen delen hetzelfde plaatje. */
+export function itemIcon(item) {
+  const l = itemLook(item), key = `${item.kind || item.slot}|${l.color}|${l.trim}|${l.orb}|${l.fancy}|${l.tier > 1}|${l.glow}`;
+  if (cache.has(key)) return cache.get(key);
+  setup();
+  const g = new THREE.Group(), m = mesh(itemParts(item), false), t = TILT[item.kind] || [0.2, -0.45, 0, 0];
+  m.rotation.set(t[0], t[1], 0);
+  g.add(m);
+  g.rotation.z = t[2];
+  const url = snap(g, SIZE).toDataURL();
+  dispose(g);
+  cache.set(key, url);
+  return url;
+}
+
+const sword = (x, a, c = '#c8d4e4', s = 1) => [[0.1 * s, 1 * s, 0.05, x, 0.15, 0, c, T.METAL, { r: [0, 0, a] }], [0.34 * s, 0.09, 0.09, x + Math.sin(a) * 0.4, 0.15 - Math.cos(a) * 0.4, 0, '#e8bd4a', T.METAL, { r: [0, 0, a] }], [0.08, 0.26, 0.08, x + Math.sin(a) * 0.55, 0.15 - Math.cos(a) * 0.55, 0, '#5a3a22', T.CLOTH, { r: [0, 0, a] }]];
+const arrow = (x, y, a, l = 1) => { const s = Math.sin(a), c = Math.cos(a); return [[0.05, l, 0.05, x, y, 0, '#d8c8a0', T.PLAIN, { r: [0, 0, a] }], [0.16, 0.16, 0.08, x - s * l * 0.52, y + c * l * 0.52, 0, '#dfe8f2', T.METAL, { r: [0, 0, a + 0.785] }], [0.17, 0.2, 0.04, x + s * l * 0.42, y - c * l * 0.42, 0, '#e8503a', T.FEATHER, { r: [0, 0, a] }]]; };
+const glow = (c, k = 1.4) => [c, T.PLAIN, { glow: k }];
+const ring = (r, n, c, k = 1) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283; return [0.16, 0.16, 0.12, Math.cos(a) * r, Math.sin(a) * r, 0, c, T.PLAIN, { r: [0, 0, a], glow: k }]; });
+const SKILL = {
+  wervel: ['#7a2f1c', [...ring(0.62, 16, '#ffb05a').slice(2, 14), ...sword(0, -0.7)]],
+  storm: ['#7a3a1c', [[0.6, 0.7, 0.12, 0.2, 0.05, 0, '#c8402e', T.METAL], [0.2, 0.2, 0.16, 0.2, 0.05, 0.04, '#ffcf3e', T.METAL], ...[0.3, 0, -0.3].map((y) => [0.5, 0.08, 0.06, -0.5, y, 0, ...glow('#ffd9a0')])]],
+  kreet: ['#6a1c1c', [[0.3, 0.34, 0.3, -0.36, 0, 0, '#e8bd4a', T.METAL], [0.3, 0.6, 0.4, -0.06, 0, 0, '#e8bd4a', T.METAL], ...[0.34, 0.54, 0.74].map((x, i) => [0.07, 0.4 + i * 0.26, 0.07, x, 0, 0, ...glow('#ff6a4a')])]],
+  schok: ['#5a3a1c', [[0.7, 0.36, 0.36, 0, 0.42, 0, '#aab4c0', T.METAL], [0.1, 0.5, 0.1, 0, 0, 0, '#6b4526', T.BARK], [1.5, 0.16, 0.3, 0, -0.42, 0, '#8a7258', T.STONE], [0.12, 0.4, 0.34, -0.42, -0.24, 0, ...glow('#ffb05a')], [0.12, 0.4, 0.34, 0.42, -0.24, 0, ...glow('#ffb05a')]]],
+  waaier: ['#2a5a26', [-0.9, -0.45, 0, 0.45, 0.9].flatMap((a) => arrow(-Math.sin(a) * 0.45, Math.cos(a) * 0.45 - 0.3, a, 0.9))],
+  bom: ['#5a4a1c', [...arrow(0, 0, -0.785, 1.2), [0.46, 0.46, 0.46, 0.26, 0.26, 0.1, '#2a2a32', T.METAL], [0.14, 0.14, 0.14, 0.5, 0.52, 0.16, ...glow('#ffb02e', 2)]]],
+  roedel: ['#3a4a5a', [[0.7, 0.6, 0.5, 0, 0.05, 0, '#aeb8c8', T.FUR], [0.36, 0.28, 0.4, 0, -0.14, 0.4, '#d8e0ea', T.FUR], [0.12, 0.1, 0.08, 0, -0.04, 0.62, '#1a1a22'], [0.2, 0.36, 0.14, -0.26, 0.5, -0.05, '#8a94a8', T.FUR], [0.2, 0.36, 0.14, 0.26, 0.5, -0.05, '#8a94a8', T.FUR], [0.12, 0.1, 0.05, -0.2, 0.14, 0.26, ...glow('#7affd8', 2)], [0.12, 0.1, 0.05, 0.2, 0.14, 0.26, ...glow('#7affd8', 2)]]],
+  regen: ['#2a5a3a', [[-0.45, 0.2], [0, 0.4], [0.45, 0.1], [-0.2, -0.3], [0.25, -0.35]].flatMap(([x, y]) => arrow(x, y, Math.PI - 0.25, 0.62))],
+  vuurbal: ['#6a1c10', [[0.6, 0.6, 0.6, 0.1, -0.05, 0, '#ff7a1f', T.PLAIN, { glow: 1.2, r: [0.4, 0.6, 0.3] }], [0.36, 0.36, 0.5, 0.12, -0.05, 0.16, '#ffe08a', T.PLAIN, { glow: 1.8, r: [0.4, 0.6, 0.3] }], [0.34, 0.34, 0.3, -0.36, 0.34, -0.1, ...glow('#ff5a1f')], [0.22, 0.22, 0.2, -0.62, 0.56, -0.1, ...glow('#d8301a')], [0.18, 0.18, 0.18, 0.02, 0.56, -0.1, ...glow('#ff9a2e')]]],
+  ijsnova: ['#1c4a6a', [0, 1, 2, 3, 4, 5].flatMap((i) => { const a = (i / 6) * 6.283; return [[0.13, 0.9, 0.13, Math.sin(a) * 0.34, Math.cos(a) * 0.34, 0, '#a8e8ff', T.ICE, { r: [0, 0, -a], glow: 0.7 }], [0.3, 0.09, 0.09, Math.sin(a) * 0.52, Math.cos(a) * 0.52, 0, '#e8faff', T.ICE, { r: [0, 0, -a], glow: 0.9 }]]; })],
+  bliksem: ['#2a2a6a', [[0.2, 0.56, 0.14, 0.14, 0.42, 0, '#fff0a0', T.PLAIN, { r: [0, 0, -0.5], glow: 1.8 }], [0.5, 0.14, 0.14, 0, 0.08, 0, ...glow('#ffe95a', 1.8)], [0.2, 0.7, 0.14, -0.1, -0.32, 0, '#ffe95a', T.PLAIN, { r: [0, 0, -0.45], glow: 1.8 }]]],
+  meteoor: ['#5a1c1c', [[0.6, 0.6, 0.6, -0.16, -0.2, 0, '#5a3a32', T.MAGMA, { r: [0.4, 0.5, 0.2], glow: 0.5 }], ...[[0.2, 0.12, 0.34], [0.42, 0.38, 0.26], [0.62, 0.62, 0.18], [0.02, 0.34, 0.22], [0.46, 0.08, 0.2]].map(([x, y, s], i) => [s, s, s, x, y, -0.1, ...glow(['#ff9a2e', '#ff6a1f', '#ffcf5a'][i % 3])])]],
+  messen: ['#3a1c5a', [0, 1, 2, 3, 4, 5].flatMap((i) => { const a = (i / 6) * 6.283, x = Math.sin(a) * 0.42, y = Math.cos(a) * 0.42; return [[0.12, 0.4, 0.05, x * 1.2, y * 1.2, 0, '#c8d4e4', T.METAL, { r: [0, 0, -a] }], [0.09, 0.2, 0.09, x * 0.5, y * 0.5, 0, '#5a2f7a', T.CLOTH, { r: [0, 0, -a] }]]; })],
+  stap: ['#2a1c4a', [[0.3, 0.6, 0.3, 0.2, 0.1, 0, '#6a4a9a', T.CLOTH], [0.34, 0.2, 0.6, 0.2, -0.28, 0.12, '#6a4a9a', T.CLOTH], [0.36, 0.1, 0.36, 0.2, 0.4, 0, '#c56bff', T.METAL], ...[0, 1, 2].map((i) => [0.22 - i * 0.04, 0.5 - i * 0.12, 0.2, -0.18 - i * 0.26, 0.02, -0.1, '#c56bff', T.PLAIN, { glow: 0.9 - i * 0.28 }])]],
+  rook: ['#2a2a3a', [[-0.3, -0.1, 0.5], [0.25, -0.15, 0.6], [0, 0.25, 0.56], [-0.42, 0.3, 0.3], [0.46, 0.32, 0.28]].map(([x, y, s], i) => [s, s, s, x, y, i * -0.05, ['#8a86a0', '#6a6680', '#a8a4bc'][i % 3], T.FUR, { r: [0.2, i, 0.1] }])],
+  dans: ['#4a1c4a', [...sword(0, 0.785, '#e8b8ff'), ...sword(0, -0.785, '#e8b8ff'), ...ring(0.7, 8, '#c56bff')]],
+};
+export const skillColor = (id) => SKILL[id][0];
+export function skillIcon(id) {
+  if (cache.has(id)) return cache.get(id);
+  setup();
+  const g = new THREE.Group(), m = mesh(SKILL[id][1], false);
+  m.rotation.set(0.12, -0.2, 0);
+  g.add(m);
+  const url = snap(g, SIZE).toDataURL();
+  dispose(g);
+  cache.set(id, url);
+  return url;
+}
+
+const THINGS = {
+  hp: [[0.6, 0.62, 0.6, 0, -0.14, 0, '#ff3a4a', T.CRYSTAL, { glow: 0.7 }], [0.28, 0.24, 0.28, 0, 0.28, 0, '#d8e8f0', T.ICE], [0.34, 0.14, 0.34, 0, 0.46, 0, '#8a5a30', T.BARK]],
+  mana: [[0.6, 0.62, 0.6, 0, -0.14, 0, '#4f7aff', T.CRYSTAL, { glow: 0.7 }], [0.28, 0.24, 0.28, 0, 0.28, 0, '#d8e8f0', T.ICE], [0.34, 0.14, 0.34, 0, 0.46, 0, '#8a5a30', T.BARK]],
+  goud: [[0.84, 0.5, 0.16, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.3 }], [0.5, 0.84, 0.16, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.3 }], [0.68, 0.68, 0.15, 0, 0, 0, '#f0b42e', T.METAL, { glow: 0.3 }], [0.24, 0.42, 0.22, 0, 0, 0, '#fff0a0', T.METAL, { glow: 0.4 }]],
+  essentie: [[0.5, 0.8, 0.5, 0, 0, 0, '#7affe0', T.CRYSTAL, { r: [0.3, 0.6, 0.35], glow: 0.9 }]],
+  sleutel: [[0.5, 0.5, 0.14, 0, 0.4, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.2, 0.2, 0.16, 0, 0.4, 0.01, '#6a4a1c'], [0.14, 0.9, 0.14, 0, -0.2, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.3, 0.12, 0.14, 0.16, -0.56, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.22, 0.12, 0.14, 0.14, -0.34, 0, '#ffcf3e', T.METAL, { glow: 0.4 }]],
+};
+export function thingIcon(id) {
+  if (cache.has(id)) return cache.get(id);
+  setup();
+  const g = new THREE.Group(), m = new THREE.Mesh(sharedGeo(THINGS[id]), solid);
+  m.rotation.set(0.15, id === 'goud' ? 0.6 : 0.5, id === 'sleutel' ? -0.6 : 0);
+  g.add(m);
+  const url = snap(g, SIZE).toDataURL();
+  cache.set(id, url);
+  return url;
+}
+
+/** Het uiterlijk van de speler met wat die draagt. */
+export function heroModel(p) {
+  const L = (s) => p.gear[s] && itemLook(p.gear[s]), a = L('armor'), h = L('helm'), w = p.gear.weapon, o = p.gear.offhand, pants = L('pants'), boots = L('boots'), cape = L('cape'), c = CLASSES[p.cls].color;
+  return { kind: 'humanoid', skin: '#e8b98f', cloth: a?.color || c, plate: a && a.tier > 1 ? a.trim : undefined, hair: h ? undefined : '#6a3f20', helm: h?.color, legs: pants?.color || '#5a4a3a', boots: boots?.color || '#3b2a1d', cape: cape?.color, weapon: w?.kind, weaponLook: w && itemLook(w), shield: o?.kind === 'schild' ? itemLook(o).color : undefined, eyes: undefined };
+}
+let portrait;
+/** Draaiend beeld van je personage (of een vijand) op een 2D-canvas. */
+export function drawModel(canvas, model, key, angle, o = {}) {
+  setup();
+  if (portrait?.key !== key) { if (portrait) dispose(portrait.rig.group); portrait = { key, rig: makeModel(model) }; }
+  const { rig } = portrait;
+  rig.animate({ t: performance.now() / 1000, walk: 0, move: 0, atk: 0, hover: 0, ...o });
+  rig.group.rotation.y = angle;
+  scene.add(rig.group);
+  r.setSize(canvas.width, canvas.height, false);
+  const H = Math.max(rig.height, rig.radius * 2.6) * 1.18, flat = canvas.width / canvas.height, D = (Math.max(H, (rig.radius * 3.2) / flat) / 2 / Math.tan((12 * Math.PI) / 180));
+  cam.aspect = flat;
+  cam.updateProjectionMatrix();
+  cam.position.set(0, rig.height * 0.62, D);
+  cam.lookAt(0, rig.height * 0.5, 0);
+  r.render(scene, cam);
+  scene.remove(rig.group);
+  const x = canvas.getContext('2d');
+  x.clearRect(0, 0, canvas.width, canvas.height);
+  x.drawImage(r.domElement, 0, 0);
+}

@@ -1,0 +1,300 @@
+// Alles wat je tijdens het spelen in beeld ziet: balken, vaardigheden, kompas, schadegetallen en meldingen.
+import * as THREE from 'three';
+import { RARITIES } from '../data/items.js';
+import { CLASSES } from '../data/classes.js';
+import { ZONES } from '../data/zones.js';
+import { ELITE } from '../data/mobs.js';
+import * as R from '../game/rules.js';
+import { aim, DASHES } from '../game/player.js';
+import { itemColor } from '../game/loot.js';
+import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
+import { itemIcon, skillIcon, skillColor, thingIcon } from '../gfx/icons.js';
+import { MiniMap, drawCompass, label } from './map.js';
+import { TAU, clamp, escapeHtml, fmt } from '../core/util.js';
+
+const $ = (id) => document.getElementById(id);
+/** Schrijft alleen naar het scherm als er echt iets veranderd is. */
+function put(el, k, v) {
+  const c = (el._ ||= {});
+  if (c[k] === v) return;
+  c[k] = v;
+  if (k === 'text') el.textContent = v; else if (k === 'html') el.innerHTML = v; else if (k === 'hidden') el.hidden = v; else if (k === 'class') el.className = v; else el.style.setProperty(k, v);
+}
+const add = (parent, cls, html, ms, max = 6) => {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = html;
+  parent.append(el);
+  while (parent.children.length > max) parent.firstChild.remove();
+  setTimeout(() => el.classList.add('out'), ms - 350);
+  setTimeout(() => el.remove(), ms);
+  return el;
+};
+const BUFFS = { power: ['Kracht', '#ff8a5a'], haste: ['Haast', '#ffe95a'], guard: ['Bescherming', '#8fc0ff'], xp: ['Wijsheid', '#8fe04e'], speed: ['Windvoeten', '#bff0ff'], regen: ['Herstel', '#7aff8a'], poison: ['Vergiftigd', '#9be05a'], burn: ['In brand', '#ff8a2e'], slow: ['Vertraagd', '#8fdcff'], root: ['Vastgezet', '#c9a0ff'] };
+
+export class Hud {
+  constructor(g, { map, options }) {
+    this.g = g;
+    this.o = options;
+    this.mini = new MiniMap(document.querySelector('#mini canvas'), map);
+    this.canvas = $('overlay');
+    this.x = this.canvas.getContext('2d');
+    this.v = new THREE.Vector3();
+    this.hits = [];
+    this.ghost = 1;
+    this.frameN = 0;
+    this.resize();
+    this.skillbar();
+  }
+
+  resize() {
+    const k = (this.k = Math.min(devicePixelRatio || 1, 1.5));
+    this.canvas.width = Math.round(innerWidth * k);
+    this.canvas.height = Math.round(innerHeight * k);
+    const c = $('compass'), w = Math.min(560, innerWidth * 0.42);
+    c.style.width = `${w}px`;
+    c.width = Math.round(w * k);
+    c.height = Math.round(46 * k);
+  }
+
+  /** De rij met vaardigheden en drankjes. */
+  skillbar() {
+    const { p } = this.g, key = `${p.cls}`;
+    if (this.barKey === key) return;
+    this.barKey = key;
+    const slot = (k, img, bg, id) => `<div class="skill" data-id="${id}" style="--bg:${bg}"><img src="${img}" alt=""><i></i><b></b><kbd>${k}</kbd></div>`;
+    $('skills').innerHTML = CLASSES[p.cls].skills.map((s, i) => slot(i + 1, skillIcon(s.id), skillColor(s.id), i)).join('') + '<em></em>' + slot('F', thingIcon('hp'), '#4a1c26', 'hp') + slot('G', thingIcon('mana'), '#1c2a5a', 'mana');
+    this.slots = [...$('skills').querySelectorAll('.skill')].map((el) => ({ el, cd: el.querySelector('i'), t: el.querySelector('b') }));
+  }
+
+  // ---------- Meldingen vanuit het spel ----------
+  msg(text, color = '#ffffff') { add($('log'), 'line', `<span style="color:${color}">${escapeHtml(text)}</span>`, 5200, 4); }
+  banner(title, sub = '', color = '#ffffff') {
+    const b = $('banner');
+    b.innerHTML = `<b style="color:${color}">${escapeHtml(title)}</b><span>${escapeHtml(sub)}</span>`;
+    b.classList.remove('show');
+    void b.offsetWidth;
+    b.classList.add('show');
+    clearTimeout(this.bannerT);
+    this.bannerT = setTimeout(() => b.classList.remove('show'), 3600);
+  }
+  popup(text, color) { add($('popups'), 'popup', `<span style="color:${color}">${escapeHtml(text)}</span>`, 1300, 4); }
+  progress(text) { add($('log'), 'line goal', `<span>${escapeHtml(text)}</span>`, 2600, 4); }
+  streak(n) { const el = $('streak'); put(el, 'html', `<b>${n}</b> op rij!<small>+${Math.min(50, (n - 1) * 5)}% XP</small>`); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  loot(item, better) { add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}${better ? ' <em>beter dan je huidige</em>' : ''}</small></span>`, better ? 7000 : 4600); }
+  got(text, color) { add($('toasts'), 'toast small', `<span style="color:${color}">${escapeHtml(text)}</span>`, 3000); }
+  gold(n) {
+    // Losse munten tellen op in één melding.
+    const now = performance.now();
+    if (this.goldEl?.isConnected && now - this.goldAt < 1500) this.goldSum += n;
+    else { this.goldSum = n; this.goldEl = add($('toasts'), 'toast small', '', 3400); }
+    this.goldAt = now;
+    this.goldEl.innerHTML = `<img src="${thingIcon('goud')}" alt=""><span class="gold">+${fmt(this.goldSum)} goud</span>`;
+  }
+  achievement(a, sub) {
+    const el = $('award');
+    el.innerHTML = `<small>Prestatie behaald</small><b>${escapeHtml(a.name)}</b><span>${escapeHtml(a.text)}. ${escapeHtml(sub)}</span>`;
+    el.hidden = false;
+    clearTimeout(this.awardT);
+    this.awardT = setTimeout(() => { el.hidden = true; }, 5200);
+  }
+  tip(text) {
+    const el = $('tip');
+    el.innerHTML = `<b>Tip</b>${escapeHtml(text)}`;
+    el.hidden = false;
+    clearTimeout(this.tipT);
+    this.tipT = setTimeout(() => { el.hidden = true; }, 11000);
+  }
+  hurt(a) { this.hits.push({ a, t: 0 }); if (this.hits.length > 6) this.hits.shift(); }
+  dead(name, lost, hard) {
+    const el = $('dead');
+    el.innerHTML = `<b>Je bent gevallen</b><span>${name ? `Verslagen door ${escapeHtml(name)}.` : 'Het eiland was je te slim af.'}${lost ? ` Je verliest ${fmt(lost)} goud.` : ''}</span><small>${hard ? 'Die was veel sterker dan jij. Kom terug met meer levels en betere gear.' : 'Je staat zo weer op.'}</small>`;
+    el.hidden = false;
+  }
+  alive() { $('dead').hidden = true; }
+
+  // ---------- Elk beeldje ----------
+  frame(dt, camera, paused) {
+    const { g } = this, { me, d, p } = g;
+    this.frameN++;
+    this.skillbar();
+
+    // Leven, mana, XP
+    this.ghost = Math.max(me.hp / d.maxHp, this.ghost - dt * 0.45);
+    put($('hp'), '--v', (me.hp / d.maxHp).toFixed(3));
+    put($('hp'), '--g', this.ghost.toFixed(3));
+    put($('hp').querySelector('span'), 'text', `${Math.ceil(Math.max(0, me.hp))} / ${d.maxHp}`);
+    put($('hp'), 'class', `bar${me.hp < d.maxHp * 0.3 ? ' low' : ''}`);
+    put($('mana'), '--v', (me.mana / d.maxMana).toFixed(3));
+    put($('mana').querySelector('span'), 'text', `${Math.floor(me.mana)} / ${d.maxMana}`);
+    const need = R.xpNeeded(p.level), top = p.level >= R.MAX_LEVEL;
+    put($('xp'), '--v', (top ? 1 : p.xp / need).toFixed(4));
+    put($('xp').querySelector('span'), 'text', top ? 'Hoogste level' : `${fmt(p.xp)} / ${fmt(need)} XP`);
+    put($('lvl'), 'text', String(p.level));
+    put($('goldtext'), 'text', fmt(p.gold));
+    put($('esstext'), 'text', fmt(p.essence));
+    const pts = p.points + p.skillPoints;
+    put($('points'), 'hidden', !pts);
+    if (pts) put($('points'), 'text', `${pts} ${pts === 1 ? 'punt' : 'punten'} te verdelen (K)`);
+    const [a, b] = $('pips').children;
+    for (const [i, el] of [a, b].entries()) put(el, '--v', i < me.dashes ? '1' : i === me.dashes ? (me.dashCd / 1.7).toFixed(2) : '0');
+    if (DASHES === 2) put($('guard'), 'hidden', !(me.block || me.guard < 0.99));
+    put($('guard'), '--v', me.guard.toFixed(2));
+    put($('guard'), 'class', `bar${me.guardBroken ? ' broken' : ''}`);
+
+    this.bar();
+    if (this.frameN % 6 === 0) this.slow();
+    this.boss(dt);
+    put($('cast'), 'hidden', !g.casting);
+    if (g.casting) { put($('cast').firstChild, '--v', (g.casting.t / g.casting.time).toFixed(2)); put($('cast').querySelector('span'), 'text', g.casting.name); }
+    const o = !paused && !me.dead && g.target;
+    put($('prompt'), 'hidden', !o);
+    if (o) put($('prompt'), 'html', `<kbd>E</kbd>${escapeHtml(o.label)}`);
+    if (!g.streak) $('streak').hidden = true;
+
+    if (this.frameN % 2 === 0) this.mini.draw(g, me.yaw, dt * 2);
+    else drawCompass($('compass'), g, me.yaw);
+    this.overlay(dt, camera, paused);
+  }
+
+  bar() {
+    const { g } = this, { me, p } = g, skills = CLASSES[p.cls].skills;
+    skills.forEach((s, i) => {
+      const { el, cd, t } = this.slots[i], left = g.cds[i], off = p.level < s.at;
+      put(el, 'class', `skill${off ? ' off' : left > 0 ? ' cd' : me.mana < s.mana ? ' dry' : ' on'}`);
+      put(cd, '--v', off ? '0' : clamp(left / (g.cdMax[i] || 1), 0, 1).toFixed(3));
+      put(t, 'text', off ? `lvl ${s.at}` : left > 0 ? (left < 1 ? left.toFixed(1).replace('.', ',') : String(Math.ceil(left))) : '');
+    });
+    for (const [i, k, left, n] of [[4, 'hp', me.potCd, p.potions.hp], [5, 'mana', me.manaCd || 0, p.potions.mana]]) {
+      const { el, cd, t } = this.slots[i];
+      put(el, 'class', `skill pot${n ? '' : ' off'}${left > 0 ? ' cd' : ''}`);
+      put(cd, '--v', clamp(left / 7, 0, 1).toFixed(3));
+      put(t, 'text', String(n));
+      put(el, '--k', k);
+    }
+  }
+
+  /** Dingen die niet elk beeldje hoeven. */
+  slow() {
+    const { g } = this, { me, p } = g, h = Math.floor(p.clock * 24), m = Math.floor(((p.clock * 24) % 1) * 6) * 10;
+    put($('clock'), 'html', `<i class="${g.night > 0.5 ? 'moon' : 'sun'}"></i>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    const z = ZONES[g.zone];
+    put($('place'), 'html', g.dungeon ? escapeHtml(g.dungeon.name) : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
+    // Zegens, eten en kwalen
+    const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
+    if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, 900]);
+    for (const [k, s] of Object.entries(me.st)) if (s.until > g.t && BUFFS[k]) list.push([BUFFS[k][0], BUFFS[k][1], s.until - g.t, 5, true]);
+    put($('buffs'), 'html', list.map(([n, c, left, time, bad]) => `<div class="buff${bad ? ' bad' : ''}" style="--c:${c};--v:${clamp(left / time, 0, 1).toFixed(2)}">${escapeHtml(n)} <small>${left > 90 ? `${Math.ceil(left / 60)} min` : Math.ceil(left)}</small></div>`).join(''));
+    // Opdrachten
+    put($('quests'), 'html', tracked(p).map((id) => {
+      const q = questDef(p, id), ready = isReady(p, id), goal = questGoal(g, id), D = goal && !g.dungeon ? Math.round(Math.hypot(goal.x - me.x, goal.z - me.z)) : 0;
+      return `<div class="${q.main ? 'main' : ''}"><b>${escapeHtml(q.name)}</b>${ready ? `<span class="ok">Klaar! Ga naar ${escapeHtml(goal?.label || 'het prikbord')}${D ? ` (${D} m)` : ''}</span>` : q.goals.map((x, i) => { const [h2, n] = goalState(p, id, i); return `<span class="${h2 >= n ? 'ok' : ''}">${escapeHtml(goalLabel(x))}${n > 1 ? ` ${h2}/${n}` : ''}</span>`; }).join('') + (D > 40 ? `<small>${escapeHtml(goal.label)}, ${D} m</small>` : '')}</div>`;
+    }).join('') || (p.quests.done.includes('m1') || g.dungeon ? '' : '<div class="main"><b>Welkom in Duisterdal</b><span>Praat met burgemeester Alva</span></div>'));
+    // Snel aantrekken
+    const q = g.quick && g.quick.until > g.t && p.bag.find((i) => i.id === g.quick.id);
+    if (q && !this.quickEl?.isConnected) { this.quickEl = add($('toasts'), 'toast quick', `<kbd>R</kbd><span>Trek ${escapeHtml(q.name)} aan</span>`, 9000); this.quickId = q.id; }
+    if (this.quickEl?.isConnected && (!q || q.id !== this.quickId)) this.quickEl.remove();
+  }
+
+  boss(dt) {
+    const b = this.g.boss, el = $('boss'), on = b && !b.dead;
+    put(el, 'hidden', !on);
+    if (!on) { this.bossGhost = 1; return; }
+    const v = clamp(b.hp / b.maxHp, 0, 1), bar = el.querySelector('.bar');
+    this.bossGhost = Math.max(v, (this.bossGhost ?? 1) - dt * 0.12);
+    put($('bossname'), 'html', `${escapeHtml(b.name)} <small>level ${b.level}</small>`);
+    put(bar, '--v', v.toFixed(4));
+    put(bar, '--g', this.bossGhost.toFixed(4));
+    put(bar, 'class', `bar${b.immune > this.g.t ? ' immune' : ''}`);
+  }
+
+  /** Punt in de wereld naar plek op het scherm; null als het achter je ligt. */
+  project(camera, x, y, z) {
+    const v = this.v.set(x, y, z).project(camera);
+    return v.z > 1 || v.z < -1 ? null : [(v.x * 0.5 + 0.5) * this.canvas.width, (0.5 - v.y * 0.5) * this.canvas.height];
+  }
+
+  // Namen, levensbalken, schadegetallen en het richtkruis.
+  overlay(dt, camera, paused) {
+    const { g, x, canvas, k } = this, { me, p } = g, W = canvas.width, H = canvas.height, cam = camera.position;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, W, H);
+    if (paused) return;
+    const aimed = me.dead || me.horse ? null : (this.aimed = this.frameN % 3 && this.aimed && !this.aimed.dead ? this.aimed : aim(g, g.d.weapon.ranged ? 45 : 24, 0.15).mob);
+    const rows = [];
+    for (const m of g.mobs) {
+      if (m.dead || m.buried || m === g.boss) continue;
+      const D = Math.hypot(m.x - me.x, m.z - me.z), hot = g.t - (m.hitT ?? -99) < 5;
+      if (D > (m === aimed ? 45 : hot ? 36 : m.awake ? 20 : m.elite ? 24 : 0)) continue;
+      if (!((m.lookT ?? -1) > g.t)) { m.lookT = g.t + 0.2; m.look = g.area.space.sees(cam.x, cam.y, cam.z, m.x, m.y + Math.min(m.h * 0.8, 2.4), m.z); }
+      if (!m.look) continue;
+      const at = this.project(camera, m.x, m.y + m.h + 0.32, m.z);
+      if (at) rows.push([D, m, at, hot]);
+    }
+    rows.sort((a, b) => b[0] - a[0]);
+    for (const [D, m, [px, py], hot] of rows) {
+      const s = k * clamp(9 / D, 0.62, 1.05), diff = m.level - p.level, w = (m.elite ? 92 : 68) * s, v = clamp(m.hp / m.maxHp, 0, 1);
+      x.globalAlpha = clamp((44 - D) / 8, 0, 1);
+      m.showHp = Math.max(v, (m.showHp ?? v) - dt * 0.8);
+      if (m.elite || m === aimed || hot || D < 11) label(x, m.name, px, py - 8 * s, (m.elite ? 20 : 18) * s, m.key ? '#ffe95a' : m.elite ? (m.elite[0].color || ELITE.boos.color) : '#fff');
+      x.fillStyle = '#0d0a14d0';
+      x.fillRect(px - w / 2 - 2 * s, py - 2 * s, w + 4 * s, 10 * s);
+      x.fillStyle = '#ffe9a0';
+      x.fillRect(px - w / 2, py, w * m.showHp, 6 * s);
+      x.fillStyle = m.st.freeze?.until > g.t ? '#8fdcff' : m.st.poison?.until > g.t ? '#8fd04a' : '#e0402e';
+      x.fillRect(px - w / 2, py, w * v, 6 * s);
+      label(x, String(m.level), px - w / 2 - 6 * s, py + 7 * s, 17 * s, diff > 4 ? '#ff4a3a' : diff > 1 ? '#ffb02e' : diff < -5 ? '#9a9aa6' : '#fff', 'right');
+      if (m.st.stun?.until > g.t) label(x, 'verdoofd', px, py + 22 * s, 15 * s, '#ffe95a');
+    }
+    // Bewoners en buit
+    if (!g.dungeon) for (const n of g.npcs) {
+      const D = Math.hypot(n.x - me.x, n.z - me.z);
+      if (D > 60) continue;
+      const mark = npcMark(p, n.id), at = (mark || D < 9) && this.project(camera, n.x, n.y + n.h + 0.3, n.z);
+      if (!at) continue;
+      const s = k * clamp(10 / D, 0.5, 1.1);
+      if (D < 9) { label(x, n.def.name, at[0], at[1], 20 * s, '#bff0b0'); label(x, n.def.role, at[0], at[1] + 15 * s, 15 * s, '#cfc8ba'); }
+      if (mark) label(x, mark === '...' ? '...' : mark[0], at[0], at[1] - (D < 9 ? 20 : 0) * s - Math.abs(Math.sin(g.t * 3)) * 6 * s, (mark === '!!' ? 54 : 44) * s, mark === '...' ? '#b8b0a0' : mark === '!!' ? '#ffe95a' : mark === '?' ? '#7aff8a' : '#ffd23e');
+    }
+    for (const e of g.drops) {
+      if (e.type !== 'item' || e.t < 0.4) continue;
+      const D = Math.hypot(e.x - me.x, e.z - me.z), at = D < 13 && this.project(camera, e.x, e.y + 0.55, e.z);
+      if (at) label(x, e.item.name, at[0], at[1], 17 * k * clamp(6 / D, 0.7, 1.1), itemColor(e.item));
+    }
+    // Schadegetallen
+    if (this.o.numbers) for (const f of g.floats) {
+      const at = this.project(camera, f.x, f.y + f.t * 0.9, f.z);
+      if (!at) continue;
+      const D = Math.hypot(f.x - cam.x, f.z - cam.z), pop = f.size > 1.2 ? 1 + Math.max(0, 0.12 - f.t) * 6 : 1, s = k * 25 * f.size * pop * clamp(7 / D, 0.62, 1.25);
+      x.globalAlpha = clamp((1.1 - f.t) * 2.6, 0, 1);
+      label(x, f.text, at[0] + f.dx * f.t * 46 * k, at[1], s, f.color);
+      if (f.sub) label(x, f.sub, at[0] + f.dx * f.t * 46 * k, at[1] - s * 0.8, s * 0.62, '#ffe9a0');
+    }
+    x.globalAlpha = 1;
+    this.crosshair(dt, aimed, W / 2, H / 2, k);
+  }
+
+  crosshair(dt, aimed, cx, cy, k) {
+    const { g, x } = this, { me } = g;
+    if (me.dead) return;
+    const ranged = g.d.weapon.ranged, gap = (ranged ? 7 - me.zoom * 4 : 4) * k, len = (ranged ? 7 : 4) * k, c = aimed ? '#ff6a5a' : '#ffffff';
+    const line = (x0, y0, x1, y1, color, w) => { x.strokeStyle = color; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); };
+    x.globalAlpha = 0.85;
+    for (const [w, col] of [[4 * k, '#120e1a90'], [2 * k, c]]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) line(cx + a * gap, cy + b * gap, cx + a * (gap + len), cy + b * (gap + len), col, w);
+    // Kruisje als je iets raakt
+    const h = g.hitMark, age = h ? g.t - h.t : 9;
+    if (age < 0.18) { const q = (6 + age * 26) * k, e = q + (h.crit ? 9 : 6) * k; x.globalAlpha = 1 - age / 0.2; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) line(cx + a * q, cy + b * q, cx + a * e, cy + b * e, h.kill ? '#ff4a3a' : h.crit ? '#ffd23e' : '#ffffff', (h.crit || h.kill ? 3.4 : 2.4) * k); }
+    // Waar de klap vandaan kwam
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const q = this.hits[i];
+      if ((q.t += dt) > 0.9) { this.hits.splice(i, 1); continue; }
+      x.globalAlpha = 1 - q.t / 0.9;
+      x.strokeStyle = '#ff3a2a';
+      x.lineWidth = 8 * k;
+      x.beginPath();
+      x.arc(cx, cy, 92 * k, -q.a - TAU / 4 - 0.34, -q.a - TAU / 4 + 0.34);
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+  }
+}

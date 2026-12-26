@@ -1,5 +1,5 @@
 // Bouwt de plattegrond van een kerker: een pad van kamers naar de eindbaas, met zijkamers met kisten.
-import { mulberry, pick, randInt } from './util.js';
+import { mulberry, pick, randInt } from '../core/util.js';
 
 const CELL = 18; // tegels per kamervak
 

@@ -1,29 +1,50 @@
 # Duisterdal
 
-Een first-person 3D action-RPG in pixelstijl voor de browser: een open eiland, vier kerkers met eindbazen, levels, stats en gear.
+Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland met zeven gebieden, zeven kerkers met eindbazen, vier classes, buit in zes zeldzaamheden en een put zonder bodem.
 
-## Spelen
+**Spelen:** https://altunbayyusuf.github.io/duisterdal/
 
-`npm install` en daarna `npm run dev`, of `npm run build` en open `dist/index.html` door erop te dubbelklikken.
+## Wat zit erin
+
+- **Vier classes**: krijger, jager, magiër en schurk. Elk met vier vaardigheden, passieve talenten en eigen wapens.
+- **Zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
+- **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen.
+- **Gear**: acht soorten wapens, 25 unieke voorwerpen, zes sets, smeden en betoveren.
+- **28 opdrachten**, premies op het prikbord, 25 prestaties, huisdieren en een paard.
+- **De Afgrond**: verdieping na verdieping, steeds zwaarder.
+
+## Besturing
 
 | Toets | Actie |
 | --- | --- |
-| ZQSD / WASD | Lopen |
-| Pijltjes links en rechts | Draaien (kan ook met de muis) |
-| Muis, linkermuisknop | Rondkijken, aanvallen |
-| Spatie | Wegduiken (even onraakbaar) |
+| ZQSD of WASD | Lopen |
+| Muis | Rondkijken |
+| Linkermuisknop | Aanvallen (vasthouden voor een combo) |
+| Rechtermuisknop | Blokken, of richten met een boog of staf |
+| Spatie | Springen |
+| Shift | Wegduiken (even onraakbaar) |
+| 1, 2, 3, 4 | Vaardigheden |
 | E | Praten, openen, binnengaan |
-| F | Drankje |
-| I, M, Esc | Tas, kaart, menu |
+| F en G | Levensdrank en manadrank |
+| R | Gevonden gear meteen aantrekken |
+| H | Paard |
+| T | Stadsportaal |
+| I, K, J, M | Tas, held, logboek, kaart |
+| Esc | Menu |
 
-Je voortgang wordt in de browser bewaard.
+Je voortgang wordt in de browser bewaard, op drie plekken.
+
+## Zelf bouwen
+
+`npm install` en daarna `npm run dev`, of `npm run build` en open `dist/index.html` door erop te dubbelklikken. Elke push naar `main` zet het spel vanzelf online.
 
 ## Code
 
-- `src/data.js`: alle mobs, bazen, zones, wapens en zeldzaamheden. Hier voeg je inhoud toe.
-- `src/rules.js`: formules voor schade, XP, gear en prijzen.
-- `src/world.js`, `src/dungeonmap.js`, `src/dungeon.js`: het eiland en de kerkers.
-- `src/game.js`: gevechten, vijanden en buit.
-- `src/ui.js`, `src/main.js`: schermen, besturing en beeld.
+- `src/data/`: alle inhoud, dus classes, gebieden, vijanden, voorwerpen en opdrachten. Hier voeg je dingen toe.
+- `src/game/`: de spelregels. Gevechten, vijanden, bazen, buit, opdrachten en het dorp. Draait ook zonder beeld.
+- `src/world/`: het landschap, gebouwen, bezienswaardigheden en kerkers.
+- `src/gfx/`: textures, modellen, licht, lucht, water en effecten. Alles wordt door code getekend, er zijn geen plaatjes.
+- `src/ui/`: het startscherm, de HUD en alle vensters.
+- `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke zone op het juiste level te doen is en of elke kerkerkamer bereikbaar is.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is en of elke class eerlijk is.

@@ -1,0 +1,133 @@
+// Het podium: renderer, scène, lucht, licht, water en nabewerking bij elkaar.
+import * as THREE from 'three';
+import { Sky } from './sky.js';
+import { Post } from './post.js';
+import { Particles, Air, Lights } from './particles.js';
+import { Fx } from './fx.js';
+import { makeWater } from './water.js';
+import { shared } from './material.js';
+
+export const QUALITY = {
+  laag: { name: 'Laag', scale: 0.75, shadow: 0, radius: 3, samples: 0, bloom: false, rays: false, lights: 3, dust: 0.45, grass: 40 },
+  middel: { name: 'Middel', scale: 1, shadow: 1024, radius: 4, samples: 0, bloom: true, rays: false, lights: 5, dust: 0.8, grass: 58 },
+  hoog: { name: 'Hoog', scale: 1.5, shadow: 2048, radius: 5, samples: 4, bloom: true, rays: true, lights: 7, dust: 1, grass: 76 },
+};
+
+export class Stage {
+  /** Zonder canvas (in tests) wordt er niets getekend, maar werkt al het andere gewoon. */
+  constructor(canvas) {
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(72, 1, 0.08, 1000);
+    this.camera.rotation.order = 'YXZ';
+    this.scene.add(this.camera);
+    // Handen en wapen: een eigen scène, zodat ze nooit door een muur steken.
+    this.viewScene = new THREE.Scene();
+    this.viewCamera = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
+    this.viewHemi = new THREE.HemisphereLight('#fff', '#666', 1.5);
+    this.viewSun = new THREE.DirectionalLight('#fff', 2);
+    this.viewLamp = new THREE.PointLight('#ffc080', 0, 8, 1.4);
+    this.viewLamp.position.set(-0.6, 0.5, 0.2);
+    this.viewScene.add(this.viewHemi, this.viewSun, this.viewSun.target, this.viewLamp);
+    this.particles = new Particles(this.scene);
+    this.lights = new Lights(this.scene, 6);
+    this.fx = new Fx(this.scene, this.particles, this.lights);
+    this.air = new Air(this.scene);
+    this.sky = new Sky(this.scene);
+    this.lamp = this.lights.add({ x: 0, y: 0, z: 0, color: '#ffd8a0', power: 0, range: 17, first: true });
+    this.time = 0;
+    if (canvas) {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.autoClear = false;
+      this.renderer.info.autoReset = false;
+      this.post = new Post(this.renderer);
+    }
+    this.quality = 'middel';
+  }
+
+  addWater(terrain) {
+    this.water = makeWater(terrain, this.sky);
+    this.scene.add(this.water);
+  }
+
+  setQuality(q, world) {
+    this.quality = q;
+    const o = QUALITY[q];
+    this.lights.setCount(o.lights);
+    this.sky.setShadow(o.shadow);
+    this.particles.amount = this.air.amount = o.dust;
+    if (this.renderer) { this.renderer.shadowMap.enabled = o.shadow > 0; this.renderer.shadowMap.needsUpdate = true; }
+    if (world) { world.setRadius(o.radius); world.grassRange = o.grass; }
+    this.scene.traverse((m) => { if (m.material && !m.isPoints) for (const k of Array.isArray(m.material) ? m.material : [m.material]) k.needsUpdate = true; });
+    this.resize();
+  }
+
+  resize(w = this.w, h = this.h) {
+    this.w = w; this.h = h;
+    if (!this.renderer || !w) return;
+    const o = QUALITY[this.quality], dpr = o.scale < 1 ? o.scale : Math.min(globalThis.devicePixelRatio || 1, o.scale);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.post.resize(Math.max(2, Math.round(w * dpr)), Math.max(2, Math.round(h * dpr)), o);
+    this.camera.aspect = this.viewCamera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.viewCamera.updateProjectionMatrix();
+  }
+
+  /** Alles wat uit zichzelf beweegt. mood komt uit game/mood.js. */
+  update(dt, clock, mood) {
+    this.time += dt;
+    shared.uTime.value = this.time % 3600;
+    shared.uWind.value = mood.wind ?? 1;
+    const cam = this.camera.position;
+    this.sky.update(dt, clock, mood, cam);
+    const dark = mood.indoor ? 1 : 1 - this.sky.day;
+    shared.uLit.value = 0.18 + dark * 0.95;
+    this.lamp.x = cam.x; this.lamp.y = cam.y + 0.1; this.lamp.z = cam.z;
+    this.lamp.power = 9 * dark * (mood.lamp ?? 1);
+    this.lights.update(dt, cam);
+    this.particles.update(dt);
+    this.air.update(dt, mood.air || {}, cam, mood.indoor ? 0.6 : 0.25 + this.sky.day * 0.75);
+    this.fx.update(dt);
+    if (this.water) { this.water.visible = !mood.indoor; this.water.userData.update(cam); }
+    // Zelfde licht op de handen als op de wereld
+    const inv = this.camera.quaternion.clone().invert();
+    this.viewHemi.color.copy(this.sky.hemi.color);
+    this.viewHemi.groundColor.copy(this.sky.hemi.groundColor);
+    this.viewHemi.intensity = this.sky.hemi.intensity * (mood.indoor ? 1.5 : 1.1);
+    this.viewSun.color.copy(this.sky.sun.color);
+    this.viewSun.intensity = this.sky.sun.intensity * 0.8;
+    this.viewSun.position.copy(this.sky.sun.position).sub(this.sky.sun.target.position).normalize().applyQuaternion(inv);
+    this.viewLamp.intensity = 0.5 + dark * 1.4;
+    this.viewScene.environmentIntensity = 0;
+  }
+
+  render() {
+    const r = this.renderer;
+    if (!r) return;
+    r.info.reset();
+    r.setRenderTarget(this.post.main);
+    r.setClearColor(0x000000, 1);
+    if (this.scene.background) r.setClearColor(this.scene.background, 1);
+    const bg = this.scene.background;
+    this.scene.background = null;
+    r.clear();
+    r.render(this.scene, this.camera);
+    this.scene.background = bg;
+    if (this.viewScene.visible) {
+      r.clearDepth();
+      r.render(this.viewScene, this.viewCamera);
+    }
+    // Zonnestralen alleen als de zon in beeld (of net erbuiten) staat
+    let uv = null;
+    const d = this.sky.dir, s = this.sky.sun;
+    if (!bg && d.y > -0.02 && s.intensity > 0.2) {
+      const p = this.sunPos ||= new THREE.Vector3();
+      p.copy(this.camera.position).addScaledVector(d, 500).project(this.camera);
+      if (p.z < 1 && Math.abs(p.x) < 1.6 && Math.abs(p.y) < 1.6) uv = (this.sunUv ||= new THREE.Vector2()).set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5);
+      if (uv) (this.rayColor ||= new THREE.Color()).copy(s.color).multiplyScalar(0.055 * s.intensity * Math.max(0, 1 - Math.max(Math.abs(p.x), Math.abs(p.y)) / 1.6) * (1 + (1 - Math.min(1, d.y * 2.4)) * 1.2));
+    }
+    this.post.finish(uv, this.rayColor);
+  }
+}
