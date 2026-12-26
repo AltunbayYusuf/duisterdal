@@ -108,7 +108,7 @@ function drawTitle(dt) {
 function sounds(dt, paused) {
   const { me, zone, dungeon } = game, fight = game.mobs.some((m) => m.awake && !m.dead && Math.hypot(m.x - me.x, m.z - me.z) < 24);
   const sea = clamp((Math.hypot(me.x, me.z) - 270) / 60, 0, 1);
-  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].indexOf(zone) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, fly: me.glide ? clamp((me.gs - 3) / 16, 0.1, 1) : me.plunge ? 1 : 0, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : world.terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
+  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].indexOf(zone) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, fly: me.glide ? clamp((me.gs - 3) / 16, 0.1, 1) : me.plunge ? 1 : 0, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : game.indoors ? 'hout' : world.terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
 }
 
 let last = 0;

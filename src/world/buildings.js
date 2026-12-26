@@ -46,13 +46,8 @@ export class Site {
 // ---------- Huizen ----------
 const WALLS = ['#e8dcc0', '#d8c8a8', '#ece4d4', '#d0b890'], ROOFS = ['#a8442e', '#3f6fa8', '#6b7a3a', '#8a4a6a', '#b5702e'];
 
-/** Vakwerkhuis met trapdak. Voorkant is +z. */
-function house(s, { w, d, h = 3, floors = 1, wall, roof, tex = T.PLAIN, beam = '#5a3a22', chimney = true, door = 0, sign }) {
-  const f = 0.4, H = h * floors, top = f + H;
-  s.box(w + 0.4, f + 0.6, d + 0.4, 0, f / 2 - 0.3, 0, '#8f8b84', T.COBBLE).box(w, H, d, 0, f + H / 2, 0, wall, tex);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(0.28, H, 0.28, x * (w / 2), f + H / 2, z * (d / 2), beam, T.BARK, { c: 0 });
-  for (let i = 0; i <= floors; i++) s.box(w + 0.24, 0.22, d + 0.24, 0, f + i * h + (i ? -0.1 : 0.1), 0, beam, T.BARK, { c: 0 });
-  // Dak in treden
+/** Dak in treden; geeft het aantal treden terug. */
+function roofOf(s, w, d, top, roof, wall, tex, beam) {
   const n = Math.ceil(w / 2 / 0.55), st = (w / 2 + 0.5) / n;
   for (let i = 0; i < n; i++) {
     const rw = w + 1 - i * st * 2;
@@ -60,6 +55,16 @@ function house(s, { w, d, h = 3, floors = 1, wall, roof, tex = T.PLAIN, beam = '
     if (rw - 1.3 > 0.4) s.box(rw - 1.3, 0.42, d + 0.94, 0, top + 0.18 + i * 0.4, 0, wall, tex, { c: 0 });
   }
   s.box(0.5, 0.2, d + 1.1, 0, top + 0.1 + n * 0.4, 0, beam, T.BARK, { c: 0 });
+  return n;
+}
+
+/** Vakwerkhuis met trapdak. Voorkant is +z. */
+function house(s, { w, d, h = 3, floors = 1, wall, roof, tex = T.PLAIN, beam = '#5a3a22', chimney = true, door = 0, sign }) {
+  const f = 0.4, H = h * floors, top = f + H;
+  s.box(w + 0.4, f + 0.6, d + 0.4, 0, f / 2 - 0.3, 0, '#8f8b84', T.COBBLE).box(w, H, d, 0, f + H / 2, 0, wall, tex);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(0.28, H, 0.28, x * (w / 2), f + H / 2, z * (d / 2), beam, T.BARK, { c: 0 });
+  for (let i = 0; i <= floors; i++) s.box(w + 0.24, 0.22, d + 0.24, 0, f + i * h + (i ? -0.1 : 0.1), 0, beam, T.BARK, { c: 0 });
+  const n = roofOf(s, w, d, top, roof, wall, tex, beam);
   // Deur en ramen
   const z = d / 2;
   s.box(1.24, 2.16, 0.12, door, f + 1.04, z + 0.05, beam, T.PLANK, { c: 0 }).box(1, 1.96, 0.16, door, f + 0.98, z + 0.06, shade(roof, 0.75), T.PLANK, { c: 0 }).box(0.09, 0.09, 0.1, door + 0.34, f + 1, z + 0.17, '#ffcf5a', T.METAL, { c: 0 });
@@ -85,6 +90,49 @@ function window_(s, x, y, z, side, beam) {
   s.box(flip ? 0.24 : 1.1, 0.1, flip ? 1.1 : 0.24, x + out[0] * 2, y - 0.5, z + out[1] * 2, beam, T.PLANK, { c: 0 });
 }
 const flowerbox = (s, x, z, w) => { s.box(w, 0.3, 0.4, x, 0.6, z, '#7a5228', T.PLANK, { c: 0 }); for (let i = 0; i < w / 0.3; i++) s.box(0.16, 0.16, 0.16, x - w / 2 + 0.15 + i * 0.3, 0.86, z, pick(['#ff5a6a', '#ffd23e', '#ff9ad0', '#ffffff'], s.rng), T.PLAIN, { c: 0 }); };
+
+/** Muur met openingen. along = 'x' of 'z', at = plaats op de andere as, holes = [midden, breedte, onderkant, bovenkant]. */
+function wallWith(s, along, at, len, y0, h, c, holes, frame) {
+  const box = (a, b, lo, hi, thick, color, tex, o) => { if (b - a > 0.02 && hi - lo > 0.02) s.box(along === 'x' ? b - a : thick, hi - lo, along === 'x' ? thick : b - a, along === 'x' ? (a + b) / 2 : at, y0 + (lo + hi) / 2, along === 'x' ? at : (a + b) / 2, color, tex, o); };
+  let x = -len / 2;
+  for (const [m, b, lo, hi] of holes) {
+    const l = m - b / 2, r = m + b / 2;
+    box(x, l, 0, h, 0.3, c, T.PLAIN, { c: 1 });
+    box(l, r, 0, lo, 0.3, c, T.PLAIN, { c: 1 });
+    box(l, r, hi, h, 0.3, c, T.PLAIN, { c: 1 });
+    // Kozijn, en in een raam een kruis
+    for (const [p, q] of [[l - 0.06, l + 0.06], [r - 0.06, r + 0.06]]) box(p, q, lo, hi, 0.38, frame, T.PLANK, { c: 0 });
+    box(l - 0.12, r + 0.12, hi - 0.04, hi + 0.12, 0.42, frame, T.PLANK, { c: 0 });
+    if (lo) { box(l - 0.14, r + 0.14, lo - 0.1, lo + 0.04, 0.5, frame, T.PLANK, { c: 0 }); box(m - 0.03, m + 0.03, lo, hi, 0.08, frame, T.PLANK, { c: 0 }); box(l, r, (lo + hi) / 2 - 0.03, (lo + hi) / 2 + 0.03, 0.08, frame, T.PLANK, { c: 0 }); }
+    x = r;
+  }
+  box(x, len / 2, 0, h, 0.3, c, T.PLAIN, { c: 1 });
+}
+/** Maten van jouw huis: breedte, diepte, vloer, hoogte en deuropening. */
+export const OWN = { w: 11, d: 8, f: 0.3, h: 3.3, gap: 1.5 };
+/** Jouw huis: hol, zodat je er echt in kunt. De inrichting staat in home.js. */
+export function ownHouse(s) {
+  const { w, d, f, h, gap } = OWN, beam = '#5a3a22', wall = '#efe4cc', roof = '#2f7a72', z = d / 2, sill = [1, 2.2];
+  s.box(w + 0.5, f + 0.6, d + 0.5, 0, f / 2 - 0.3, 0, '#8f8b84', T.COBBLE).box(w - 0.2, 0.04, d - 0.2, 0, f - 0.015, 0, '#b07c44', T.PLANK, { c: 0 });
+  wallWith(s, 'x', z - 0.15, w, f, h, wall, [[-3.3, 1.4, ...sill], [0, gap, 0, 2.36], [3.3, 1.4, ...sill]], beam);
+  wallWith(s, 'x', -z + 0.15, w, f, h, wall, [[-4.2, 1.1, 1.4, 2.3]], beam);
+  wallWith(s, 'z', -w / 2 + 0.15, d - 0.6, f, h, wall, [[-0.6, 1.2, ...sill]], beam);
+  wallWith(s, 'z', w / 2 - 0.15, d - 0.6, f, h, wall, [[1, 1.1, ...sill]], beam);
+  for (const x of [-1, 1]) for (const q of [-1, 1]) s.box(0.36, h, 0.36, x * (w / 2 - 0.05), f + h / 2, q * (z - 0.05), beam, T.BARK, { c: 0 });
+  s.box(w, 0.2, d, 0, f + h + 0.1, 0, '#a8834f', T.PLANK, { c: 1 }).box(w + 0.24, 0.24, d + 0.24, 0, f + h + 0.1, 0, beam, T.BARK, { c: 0 });
+  for (const x of [-3.6, 0, 3.6]) s.box(0.24, 0.24, d - 0.6, x, f + h - 0.1, 0, beam, T.BARK, { c: 0 });
+  const n = roofOf(s, w, d, f + h + 0.2, roof, wall, T.PLAIN, beam);
+  s.box(0.5, h + 0.2, 1.7, w / 2 + 0.24, f + h / 2, -1.1, '#9a7a68', T.BRICK).box(0.9, 3.6, 1.2, w / 2 - 0.35, f + h + 1.7, -1.1, '#9a7a68', T.BRICK, { c: 0 }).box(1.06, 0.2, 1.36, w / 2 - 0.35, f + h + 3.5, -1.1, '#6a5a50', T.BRICK, { c: 0 });
+  // Stoep, afdak, lantaarn en bloemen
+  s.box(2.4, 0.16, 1, 0, 0.08, z + 0.7, '#a09a90', T.STONE, { c: 0 }).box(2.4, 0.12, 1.3, 0, f + 2.78, z + 0.55, roof, T.ROOF, { c: 0, r: [0.16, 0, 0] });
+  for (const x of [-1.05, 1.05]) s.box(0.1, 0.9, 0.1, x, f + 2.36, z + 0.5, beam, T.BARK, { c: 0, r: [0.75, 0, 0] });
+  s.light(-1.2, f + 2.1, z + 0.8, '#ffc06a', 11, 10).box(0.24, 0.32, 0.24, -1.2, f + 2, z + 0.24, '#ffcf6a', T.WINDOW, { fit: true, glow: 0.9, c: 0 });
+  flowerbox(s, -3.3, z + 0.3, 1.5);
+  flowerbox(s, 3.3, z + 0.3, 1.5);
+  // Rond venster in de gevel
+  for (const k of [1, -1]) s.box(0.9, 0.9, 0.06, 0, f + h + 0.2 + n * 0.16, k * (z + 0.48), '#ffffff', T.WINDOW, { fit: true, c: 0 }).box(1.1, 0.1, 0.1, 0, f + h + 0.2 + n * 0.16 - 0.5, k * (z + 0.5), beam, T.PLANK, { c: 0 });
+  return s;
+}
 
 export const HOUSES = {
   home: (s, w, d) => { house(s, { w, d, wall: pick(WALLS, s.rng), roof: pick(ROOFS, s.rng) }); flowerbox(s, -w / 2 + 1.2, d / 2 + 0.3, 1.2); if (s.rng() < 0.6) s.put('ton', w / 2 - 0.4, d / 2 + 0.7); return s; },

@@ -2,7 +2,7 @@
 // makeModel(model) geeft een Rig: een groep met gewrichten en een animate-functie.
 import * as THREE from 'three';
 import { T } from './textures.js';
-import { sharedGeo, shade, blend } from './build.js';
+import { sharedGeo, shade, blend, rgb } from './build.js';
 import { solid, flash, tinted, ghostly, glowing } from './material.js';
 import { weaponParts, offhandParts } from './gear.js';
 import { clamp, lerp } from '../core/util.js';
@@ -620,5 +620,38 @@ export function makeModel(model) {
   KINDS[model.kind || 'humanoid'](r, model);
   r.headBox ||= { y0: Math.max(0, r.eye - 0.16 * r.scale), r: 0.34 * r.scale };
   return r;
+}
+/** Standbeeld van een model: alles in één stuk metaal, hoogstens h hoog en w breed, met de voeten op nul. side draait lange dieren half opzij. */
+export function statue(model, color, h = 1, w = 99, side = 0) {
+  const rig = makeModel(model), pos = [], norm = [], col = [], uv = [], mat = [], idx = [], v = new THREE.Vector3(), turn = new THREE.Matrix3(), [r, g, b] = [...rgb(color)];
+  rig.animate({ t: 0.6, walk: 0, move: 0, atk: 0, hover: 0 });
+  rig.group.updateMatrixWorld(true);
+  rig.group.traverseVisible((o) => {
+    if (!o.isMesh || o.material.transparent || !o.geometry.attributes.color) return;
+    const { position: P, normal: N, uv: U, color: C } = o.geometry.attributes, base = pos.length / 3;
+    turn.getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
+      pos.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(N, i).applyMatrix3(turn).normalize();
+      norm.push(v.x, v.y, v.z);
+      const k = 0.4 + Math.min(0.75, (C.getX(i) + C.getY(i) + C.getZ(i)) * 0.4);
+      col.push(r * k, g * k, b * k);
+      uv.push(U.getX(i), U.getY(i));
+      mat.push(T.METAL, 0, 0);
+    }
+    for (const i of o.geometry.index.array) idx.push(base + i);
+  });
+  const geo = new THREE.BufferGeometry();
+  for (const [k, a, n] of [['position', pos, 3], ['normal', norm, 3], ['color', col, 3], ['uv', uv, 2], ['aMat', mat, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+  geo.setIndex(pos.length > 65535 * 3 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  geo.computeBoundingBox();
+  let { min, max: top } = geo.boundingBox;
+  if (side && top.z - min.z > (top.x - min.x) * 1.2) { geo.rotateY(side * 1.8); geo.computeBoundingBox(); ({ min, max: top } = geo.boundingBox); }
+  const s = Math.min(h / (top.y - min.y), w / Math.max(top.x - min.x, top.z - min.z));
+  geo.translate(-(min.x + top.x) / 2, -min.y, -(min.z + top.z) / 2).scale(s, s, s);
+  const out = new THREE.Mesh(geo, solid);
+  out.castShadow = out.receiveShadow = true;
+  return out;
 }
 export { solid, flash, tinted };

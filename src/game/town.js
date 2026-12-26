@@ -4,7 +4,8 @@ import { ZONES } from '../data/zones.js';
 import { NPCS } from '../data/quests.js';
 import { RARITY_ORDER } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
-import { onEvent } from './quests.js';
+import { HOME_PRICE, REST, ROOMS } from '../data/home.js';
+import { checkReady, onEvent } from './quests.js';
 
 /** Betaal goud en eventueel essentie; false als het niet kan. */
 export function pay(g, gold, essence = 0) {
@@ -133,6 +134,38 @@ export function eat(g, id) {
 export function sleep(g, clock) {
   g.transition(() => { g.p.clock = clock; g.me.hp = g.d.maxHp; g.me.mana = g.d.maxMana; g.weather = { kind: 'helder', left: 200 }; });
   g.ui.msg(clock < 0.5 ? 'Je wordt uitgerust wakker.' : 'Je slaapt tot het donker is.', '#bcd4ff');
+}
+
+// ---------- Jouw huis ----------
+export function buyHouse(g) {
+  const { p } = g;
+  if (p.house || !pay(g, HOME_PRICE)) return false;
+  p.house = { items: {} };
+  g.world.home.set(p);
+  g.sound('victory');
+  g.ui.banner('Welkom thuis!', 'De deur is open. Aan de tafel kun je je huis inrichten.', '#ffcf8a');
+  checkReady(g);
+  g.changed();
+  return true;
+}
+export function buyRoom(g, id) {
+  const { p } = g;
+  if (!p.house || p.house.items[id] || !pay(g, ROOMS[id].price)) return;
+  p.house.items[id] = 1;
+  g.world.home.set(p);
+  g.sound('crate');
+  g.after(0.25, () => g.sound('buy'));
+  g.ui.msg(`${ROOMS[id].name} staat er!`, '#ffcf8a');
+  checkReady(g);
+  g.changed();
+}
+/** Slapen in je eigen bed maakt je uitgerust. */
+export function sleepHome(g, clock) {
+  const { p } = g, fire = p.house?.items.haard, time = fire ? REST.fireTime : REST.time;
+  sleep(g, clock);
+  p.rest = { until: p.time + time, time, xp: fire ? REST.fireXp : REST.xp };
+  g.ui.msg(`Uitgerust: ${p.rest.xp}% meer XP, ${time / 60} minuten lang.`, '#bcd4ff');
+  g.changed();
 }
 
 // ---------- Stal ----------

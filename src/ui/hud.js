@@ -200,10 +200,11 @@ export class Hud {
     const { g } = this, { me, p } = g, h = Math.floor(p.clock * 24), m = Math.floor(((p.clock * 24) % 1) * 6) * 10;
     put($('clock'), 'html', `<i class="${g.night > 0.5 ? 'moon' : 'sun'}"></i>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     const z = ZONES[g.zone];
-    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
+    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.indoors ? 'Jouw huis <small>veilig</small>' : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
     // Zegens, eten en kwalen
     const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
     if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, p.food.time || 900]);
+    if (p.rest) list.push(['Uitgerust', '#bcd4ff', p.rest.until - p.time, p.rest.time]);
     for (const [k, s] of Object.entries(me.st)) if (s.until > g.t && BUFFS[k]) list.push([BUFFS[k][0], BUFFS[k][1], s.until - g.t, 5, true]);
     put($('buffs'), 'html', list.map(([n, c, left, time, bad]) => `<div class="buff${bad ? ' bad' : ''}" style="--c:${c};--v:${clamp(left / time, 0, 1).toFixed(2)}">${escapeHtml(n)} <small>${left > 90 ? `${Math.ceil(left / 60)} min` : Math.ceil(left)}</small></div>`).join(''));
     // Opdrachten

@@ -57,6 +57,8 @@ export class Game {
     refreshBounties(player);
     setPet(this);
     for (const w of this.world.winds) { w.route ||= makeRoute(this.world, w); w.stone.label = windLabel(player, w); }
+    this.world.home.set(player);
+    this.world.home.creak = () => this.sound('creak', this.world.home.front);
     this.slow = 0;
     this.zone = this.world.zoneAt(this.me.x, this.me.z);
     checkReady(this);
@@ -250,9 +252,10 @@ export class Game {
   }
 
   put(x, z, yaw) {
-    const { me } = this;
+    const { me } = this, H = this.world.home, home = this.area === this.world && H.inside(x, z, 0.6);
+    if (home && !H.owned) { x = H.front.x; z = H.front.z - 1.8; } // hier stond in een oud spel nog geen huis
     Object.assign(me, { x, z, vx: 0, vy: 0, vz: 0, px: 0, pz: 0, rush: null, dance: null, atk: null, grounded: true, air: 0, glide: false, plunge: false, high: 0 });
-    me.y = me.camY = me.top = this.area.floor(x, z, 1e9);
+    me.y = me.camY = me.top = this.area.floor(x, z, home ? H.y + 1.6 : 1e9);
     if (yaw !== undefined) this.look(yaw, 0);
     for (const a of this.allies) { a.x = x + 1; a.z = z + 1; a.y = me.y; }
   }
@@ -488,7 +491,10 @@ export class Game {
       case 'chest': this.openChest(o); break;
       case 'wind': startRoute(this, o.wind); break;
       case 'water': startFish(this); break;
-      case 'kook': this.sound('talk'); this.ui.open('koken'); break;
+      case 'kook': this.sound('talk'); this.ui.open('koken', o.home ? 'thuis' : ''); break;
+      case 'huis': case 'bed': this.sound('talk'); this.ui.open(o.kind); break;
+      case 'werkbank': this.sound('talk'); this.ui.open('werkbank', ''); break;
+      case 'trofee': this.sound('equip'); this.ui.msg(`${p.bosses.length} van de 7 eindbazen en ${p.giants.length} van de 7 reuzen staan in je kast.`, '#ffcf8a'); break;
       case 'kruid': {
         p.picked[o.id] = Math.round(p.time);
         o.mesh.visible = false;
@@ -584,6 +590,7 @@ export class Game {
     for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].at <= this.t) this.timers.splice(i, 1)[0].fn();
     for (const k in this.buff) if (this.buff[k].until < this.t) { delete this.buff[k]; }
     if (p.food && p.food.until < p.time) { p.food = null; this.ui.msg('Je maaltijd is uitgewerkt.', '#c9c9c9'); this.refresh(); }
+    if (p.rest && p.rest.until < p.time) { p.rest = null; this.ui.msg('Je bent niet meer uitgerust.', '#c9c9c9'); this.refresh(); }
 
     // Dag en nacht; de nacht gaat wat sneller voorbij
     const y = Math.sin((p.clock - 0.25) * TAU);
@@ -596,6 +603,8 @@ export class Game {
     if (this.casting) this.updateCast(dt, inp);
     if (this.fish) inp = updateFish(this, dt, inp); else if (this.release) { if (inp.attack) inp = { ...inp, attack: false }; else this.release = false; }
     this.safe = !!this.area.safe(me.x, me.z);
+    this.indoors = !this.dungeon && this.world.home.owned && this.world.home.inside(me.x, me.z) && me.y < this.world.home.y + 3;
+    if (this.indoors && me.horse) { this.dismount(); this.ui.msg('Je paard wacht buiten.', '#ffcf8a'); }
     move(this, dt, inp);
     fight(this, dt, inp);
     recover(this, dt);
@@ -643,6 +652,7 @@ export class Game {
         else if (o.kind === 'way' && o.id !== 'dorp' && !p.visited.includes(o.id) && dist(o, me) < 9) this.useStoneFirst(o);
       }
       if (this.back && this.back.until < this.t) this.closeBack();
+      if (dist(this.world.home, me) < 70) this.world.home.set(p); // nieuwe trofeeën, vissen of dieren
       if (!p.glider && p.level >= 3 && !p.quests.active.p1) this.tip('pip', 'Uitvinder Pip staat bij de molen, ten zuidwesten van het dorp. Pip zoekt iemand die durft te vliegen.');
       if (!p.rod && p.level >= 2 && !p.quests.active.f1 && dist(me, POIS.find((q) => q.type === 'dock')) < 60) this.tip('teun', 'Op de steiger hier in de buurt zit visser Teun. Hij leert je vissen.');
       if (this.world.winds.some((w) => dist(w, me) < 12)) { if (p.glider) this.tip('wind', 'Dit is warme lucht. Spring erin en houd spatie vast, dan stijg je op. Druk op vooruit om weg te vliegen.'); else this.tip('wind0', 'Hier stijgt warme lucht op. Met zweefvleugels kun je je erdoor laten optillen.'); }

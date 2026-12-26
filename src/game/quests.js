@@ -22,7 +22,9 @@ export function goalLabel(goal) {
     case 'fish': return 'Vang vissen';
     case 'species': return 'Vang verschillende vissoorten';
     case 'oldfish': return 'Vang een legendarische vis';
-    case 'cook': return 'Maak gerechten boven een kampvuur';
+    case 'cook': return 'Maak gerechten boven een kookvuur';
+    case 'house': return 'Koop een eigen huis';
+    case 'rooms': return 'Zet nieuwe dingen in je huis';
     case 'routes': return goal.n > 1 ? 'Vlieg verschillende routes uit' : 'Vlieg een route uit';
     case 'abyss': return `Bereik verdieping ${goal.n} van de Afgrond`;
     default: return goal.label;
@@ -32,7 +34,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
+  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -79,6 +81,7 @@ export function questGoal(g, id) {
     if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1), d = z && ZONES[z].dungeon; return d ? { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name } : null; }
     if (['fish', 'species', 'oldfish'].includes(goal.type)) { const n = g.npcs.find((e) => e.id === 'teun'); return n && { x: n.x, z: n.z, label: n.def.poi }; }
     if (goal.type === 'cook') { const c = g.world.interact.filter((o) => o.kind === 'kook').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return { x: c.x, z: c.z, label: 'Kookvuur' }; }
+    if (goal.type === 'house' || goal.type === 'rooms') return { ...g.world.home.front, label: p.house ? 'Jouw huis' : 'Huis te koop' };
     if (goal.type === 'abyss') return { x: 27, z: -52, label: 'De Afgrond' };
     if (goal.type === 'kill' && goal.mobs) {
       const zone = STORY.find((z) => goal.mobs.some((m) => ZONES[z].mobs[m]));

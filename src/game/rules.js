@@ -195,7 +195,7 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
     gear: { weapon, offhand, helm: null, armor: null, gloves: null, pants: null, boots: null, cape: null, amulet: null, ring: null, ring2: null },
     bag: [], stash: [], potions: { hp: 3, mana: 2 }, food: null,
     bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
-    rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {},
+    rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
     quests: { active: {}, done: [], bounties: 0, offers: {}, track: null }, abyss: 0, clock: 0.3, time: 0, home: 'dorp', seen: {}, tips: {}, bonusSkill: 0,
   };
 }
@@ -291,6 +291,12 @@ export function derive(p) {
     if (r) for (const [k, v] of Object.entries(passive.per)) add(k, v * r);
   }
   if (p.food) for (const [k, v] of Object.entries(p.food.bonus)) add(k, v);
+  if (p.rest) add('xp', p.rest.xp);
+  const home = p.house?.items || {};
+  if (home.boekenkast) add('xp', 5);
+  if (home.standbeeld) add('gold', 10);
+  if (home.mand) add('pet', 20);
+  if (home.trofeeen) add('elite', p.bosses.length + p.giants.length);
 
   const kind = p.gear.weapon?.kind;
   const weapon = WEAPONS[kind] || { ...WEAPONS.zwaard, name: 'Vuisten', range: 2.2, dmg: 0.6 };

@@ -57,6 +57,7 @@ export function moodFor(g, snap = false) {
   if (w === 'zandstorm') out.zand = 1;
   if (w === 'asregen') out.as = 1;
   if (g.night > 0.4) { delete out.pluis; if (!wet && (g.zone === 'weide' || g.zone === 'bos')) out.vuurvlieg = 1; }
+  if (g.indoors) for (const k of Object.keys(out)) delete out[k]; // binnen regent het niet
   return {
     sky: z.sky, fog: z.fog, cloud: CLOUD[g.zone], near: near * (storm ? 0.25 : 1), far: far * (storm ? 0.42 : 1), cover: cover + storm * 0.25, mist: [mist, -1, 5],
     light: g.zone === 'sneeuw' ? 0.85 : g.zone === 'woestijn' ? 0.92 : 1, rain: wet, air: out, wind: wet || storm ? 2 : 1, snap,

@@ -1,6 +1,6 @@
 // Personages, opdrachten en prestaties.
 // Doelen: kill (mobs, n), boss (zone), visit (kamp), chest (n), giant (id), rune (n), level (n),
-// upgrade (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n). Beloning: xp en goud schalen met het level van de opdracht.
+// upgrade (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n). Beloning: xp en goud schalen met het level van de opdracht.
 
 export const NPCS = {
   alva: { name: 'Burgemeester Alva', role: 'Burgemeester', lines: ['Duisterdal rekent op jou.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
@@ -33,6 +33,11 @@ export const QUESTS = {
   m7: { main: true, giver: 'alva', after: 'm6', level: 21, name: 'Een hart van ijs', text: 'De Vorsttoppen waren ooit groen. Sylva heeft ze bevroren. Ga naar het noordoosten en neem warme sokken mee.', done: 'Vijf zegels. Morvath moet je naam nu wel kennen.', goals: [{ type: 'visit', zone: 'sneeuw' }, { type: 'boss', zone: 'sneeuw' }], reward: { xp: 0.6, gold: 6, item: { type: 'armor', rarity: 'episch' } } },
   m8: { main: true, giver: 'alva', after: 'm7', level: 25, name: 'Het hol van de draak', text: 'Het laatste zegel hangt om de hals van een draak. Ja, een echte. In het noorden, onder de vulkaan. Het spijt me.', done: 'Een draak... Ze gaan liederen over je zingen. Slechte, waarschijnlijk, maar toch.', goals: [{ type: 'visit', zone: 'vulkaan' }, { type: 'boss', zone: 'vulkaan' }], reward: { xp: 0.6, gold: 7, item: { type: 'weapon', rarity: 'episch' } } },
   m9: { main: true, giver: 'alva', after: 'm8', level: 30, name: 'De Troon van het Duister', text: 'De zes zegels gloeien. De poort in de Schaduwvelden gaat voor je open. Maak er een einde aan, held.', done: 'Het is voorbij. Duisterdal heeft weer licht, en dat is jouw werk. Hoe moeten we je ooit bedanken?', goals: [{ type: 'visit', zone: 'schaduw' }, { type: 'boss', zone: 'schaduw' }], reward: { xp: 1, gold: 15, item: { type: 'weapon', rarity: 'legendarisch' }, skill: 3 } },
+
+
+  // Een eigen huis
+  t1: { giver: 'alva', after: 'm3', level: 8, name: 'Een eigen dak', text: 'Het huis naast de stal staat al jaren leeg. De vorige eigenaar ging even in de Afgrond kijken. Voor een held reken ik een vriendenprijs. Er staat een bed in, en een kist, en de rest mag je zelf kiezen.', done: 'Welkom thuis, buur!', goals: [{ type: 'house' }], reward: { xp: 0.5, gold: 5, essence: 25 } },
+  t2: { giver: 'alva', after: 't1', level: 10, name: 'Gezellig gemaakt', text: 'Een bed en een tafel, dat is geen huis. Dat is een cel met een deur. Zet er iets neer waar je van houdt. Vier dingen, dan kom ik koffie drinken.', done: 'Kijk nu eens! Hier wil ik ook wel wonen. Dank je voor de koffie.', goals: [{ type: 'rooms', n: 4 }], reward: { xp: 0.7, gold: 12, skill: 1, item: { type: 'amulet', rarity: 'episch' } } },
 
   // Dorp
   s_olle: { giver: 'olle', level: 3, name: 'Wolven bij de herberg', text: 'Mijn gasten worden gebeten nog voor ze betaald hebben. Dat is slecht voor de zaken. Zes wolven, graag.', done: 'Mooi zo. Deze is van het huis!', goals: [{ type: 'kill', mobs: ['wolf'], n: 6, label: 'Dood wolven' }], reward: { xp: 0.6, gold: 3, potions: 3 } },
@@ -106,6 +111,8 @@ export const ACHIEVEMENTS = {
   vis100: { name: 'Vol net', text: 'Vang 100 vissen', stat: 'fish', n: 100 },
   visboek: { name: 'Alles wat zwemt', text: 'Vang alle dertig vissoorten', check: (p) => Object.keys(p.fishBook).length, n: 30 },
   kok: { name: 'Chef-kok', text: 'Maak alle twaalf gerechten', check: (p) => Object.keys(p.cooked).length, n: 12 },
+  thuis: { name: 'Thuis', text: 'Koop een eigen huis', check: (p) => +!!p.house, n: 1 },
+  droomhuis: { name: 'Droomhuis', text: 'Zet alles wat er te koop is in je huis', check: (p) => Object.keys(p.house?.items || {}).length, n: 9 },
   helper: { name: 'Behulpzaam', text: 'Voltooi 12 opdrachten', check: (p) => p.quests.done.length, n: 12 },
 };
 

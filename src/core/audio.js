@@ -268,8 +268,8 @@ export class Sound {
     if ((this.slow = (this.slow || 0) - dt) <= 0 || Math.abs(fly - (this.flyWas || 0)) > 0.08) {
       this.slow = 0.4;
       this.flyWas = fly;
-      const indoor = !!place.dungeon, storm = w === 'zandstorm' || w === 'sneeuwstorm' || w === 'asregen';
-      set(this.wet.gain, indoor ? 0.42 : 0.07);
+      const indoor = !!place.dungeon || place.floor === 'hout', storm = w === 'zandstorm' || w === 'sneeuwstorm' || w === 'asregen';
+      set(this.wet.gain, place.dungeon ? 0.42 : 0.07);
       set(this.wind.g.gain, indoor ? 0.03 : (WIND[place.zone] || 0.1) * (storm ? 2.6 : 1) * (0.6 + 0.5 * Math.sin(t * 0.37) + 0.3 * Math.sin(t * 0.83)) + fly * 0.5, fly ? 0.15 : 0.6);
       set(this.wind.b.frequency, (indoor ? 190 : storm ? 620 : 400) * (1 + 0.35 * Math.sin(t * 0.29)) + fly * 700, fly ? 0.15 : 0.6);
       set(this.rain.g.gain, indoor ? 0 : w === 'onweer' ? 0.13 : w === 'regen' ? 0.09 : 0, 1.5);

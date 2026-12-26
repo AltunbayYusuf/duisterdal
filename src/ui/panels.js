@@ -16,12 +16,14 @@ import { abyssStarts, abyssLevel } from '../game/game.js';
 import { setPet } from '../game/allies.js';
 import { itemColor } from '../game/loot.js';
 import { QUALITY } from '../gfx/stage.js';
-import { dishIcon, drawModel, fishIcon, heroModel, rodIcon, skillColor, skillIcon, thingIcon } from '../gfx/icons.js';
+import { heroModel } from '../gfx/gear.js';
+import { dishIcon, drawModel, fishIcon, homeIcon, houseIcon, rodIcon, skillColor, skillIcon, thingIcon } from '../gfx/icons.js';
+import { HOME_PRICE, REST, ROOMS } from '../data/home.js';
 import { goals, icon, known, label, places } from './map.js';
 import { button, coin, cost, describe, dps, ess, meter, num, slot } from './parts.js';
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
-const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken' };
+const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank' };
 export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
 const DOES = { shop: ['Bekijk de waren', 'kopen'], smith: ['Gear verbeteren of afbreken', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'] };
 
@@ -31,7 +33,7 @@ export class Panels {
     Object.assign(this, { g, on, el: document.getElementById('panel'), hover: document.getElementById('hover'), name: null, tab: {}, angle: 0.5 });
     const { el, hover } = this;
     el.addEventListener('click', (e) => this.click(e));
-    el.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-item]'); if (b && ['tas', 'praat', 'opslag'].includes(this.name)) this.lock(b.dataset.item); });
+    el.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-item]'); if (b && ['tas', 'praat', 'opslag', 'werkbank'].includes(this.name)) this.lock(b.dataset.item); });
     el.addEventListener('mousemove', (e) => this.point(e));
     el.addEventListener('mouseleave', () => { hover.hidden = true; });
     el.addEventListener('input', (e) => { const o = e.target.dataset.opt; if (o) { this.on.option(o, e.target.type === 'range' ? Number(e.target.value) : e.target.value); const out = e.target.parentElement.querySelector('output'); if (out) out.textContent = this.optText(o, e.target.value); } });
@@ -155,7 +157,10 @@ export class Panels {
     breek(id) { const i = this.items.get(id); if (i.lock) return this.g.ui.msg('Dit voorwerp zit op slot.', '#c9c9c9'); town.salvage(this.g, id); },
     betover(id) { town.enchant(this.g, id); },
     eet(id) { town.eat(this.g, id); },
-    kook(id) { kitchen.cook(this.g, id); },
+    kook(id) { kitchen.cook(this.g, id, this.data === 'thuis'); },
+    koophuis() { if (town.buyHouse(this.g)) this.close(); },
+    kamer(id) { town.buyRoom(this.g, id); },
+    bed(c) { this.close(); town.sleepHome(this.g, Number(c)); },
     hap(id) { kitchen.eatDish(this.g, id); },
     vis(a) { const [id, n] = a.split(':'); kitchen.sellFish(this.g, id, +n); },
     vangst() { kitchen.sellCatch(this.g); },
@@ -359,8 +364,21 @@ export class Panels {
     const { p } = this.g, name = (k) => (k === 'vis' ? 'Vis naar keuze' : (GOODS[k] || FISH[k]).name), known = (k) => k === 'vis' || GOODS[k] || p.fishBook[k];
     const need = ([k, n]) => { const h = kitchen.have(p, k); return `<li class="${h >= n ? 'ok' : ''}"><img class="${GOODS[k] ? '' : 'wide'}" src="${GOODS[k] ? thingIcon(k) : k === 'vis' ? thingIcon('vis') : fishIcon(k)}" alt="">${known(k) ? name(k) : 'Onbekende vis'} ${Math.min(h, 99)}/${n}</li>`; };
     const card = ([id, r]) => `<div class="card recipe${kitchen.canCook(p, id) ? ' done' : ''}"><img src="${dishIcon(id)}" alt=""><div><b>${r.name}${p.dishes[id] ? ` <small>je hebt er ${p.dishes[id]}</small>` : ''}</b><small>${r.text(p.level)}</small><ul>${Object.entries(r.need).map(need).join('')}</ul></div>${button('Kook', 'kook', id, { cls: kitchen.canCook(p, id) ? 'gold' : '', off: !kitchen.canCook(p, id) })}</div>`;
-    return `<p class="dim">Een gerecht werkt ${DISH_TIME / 60} minuten en neem je mee in je tas (I). ${GOODS.vlees.name} krijg je van dieren, geurkruid herken je aan de lichtgevende bloemen, en vissen leer je bij Teun op de steiger.</p><div class="scroll grid2">${Object.entries(RECIPES).sort((a, b) => kitchen.canCook(p, b[0]) - kitchen.canCook(p, a[0])).map(card).join('')}</div>`;
+    return `<p class="dim">${this.data === 'thuis' ? 'In je eigen keuken blijft er soms een portie extra over. ' : ''}Een gerecht werkt ${DISH_TIME / 60} minuten en neem je mee in je tas (I). ${GOODS.vlees.name} krijg je van dieren, geurkruid herken je aan de lichtgevende bloemen, en vissen leer je bij Teun op de steiger.</p><div class="scroll grid2">${Object.entries(RECIPES).sort((a, b) => kitchen.canCook(p, b[0]) - kitchen.canCook(p, a[0])).map(card).join('')}</div>`;
   }
+  // ---------- Jouw huis ----------
+  /** Het bordje voor de deur, of de tafel met bouwtekeningen binnen. */
+  huis() {
+    const { p } = this.g, has = p.house?.items || {}, left = Object.keys(ROOMS).length - Object.keys(has).length;
+    if (!p.house) return `<div class="offer"><img src="${houseIcon()}" alt=""><div><h3>Te koop: vrijstaand huis in Duisterdal</h3><p>Rustig gelegen, naast de stal. Met bed, opslagkist en een tafel met bouwtekeningen.</p><ul><li>Slaap in je eigen bed en je krijgt ${REST.time / 60} minuten lang ${REST.xp}% meer XP.</li><li>Zet je trofeeën, je vissen en je dieren binnen.</li><li>Bouw er een keuken, een werkbank of een kruidentuin bij.</li></ul>${button(`Koop het huis ${cost(HOME_PRICE, 0, p)}`, 'koophuis', '', { cls: 'gold big', off: p.gold < HOME_PRICE })}</div></div>`;
+    const card = ([id, r]) => `<div class="card room${has[id] ? ' done' : ''}"><img src="${homeIcon(id)}" alt=""><div><b>${r.name}</b><small>${r.text}</small></div>${has[id] ? '<small class="ok">Staat in je huis</small>' : button(cost(r.price, 0, p), 'kamer', id, { cls: 'gold', off: p.gold < r.price })}</div>`;
+    return `<p class="dim">${left ? `Wat zet je erbij? Nog ${left} ${left > 1 ? 'dingen' : 'ding'} te gaan.` : 'Alles staat er. Dit is het mooiste huis van Duisterdal.'}</p><div class="scroll grid3 rooms">${Object.entries(ROOMS).map(card).join('')}</div>`;
+  }
+  bed() {
+    const { p } = this.g, fire = p.house?.items.haard;
+    return `<p>Slapen geneest je helemaal en maakt je uitgerust: <b class="gold">${fire ? REST.fireXp : REST.xp}% meer XP</b>, ${(fire ? REST.fireTime : REST.time) / 60} minuten lang.${fire ? '' : ' Met een open haard rust je nog beter uit.'}</p>${p.rest ? `<p class="ok">Je bent nog ${Math.ceil((p.rest.until - p.time) / 60)} minuten uitgerust.</p>` : ''}<div class="row">${button('Slaap tot de ochtend', 'bed', 0.29, { cls: 'gold' })}${button('Slaap tot de nacht', 'bed', 0.82)}</div>`;
+  }
+  werkbank() { return this.d_smid(); }
   d_stal() {
     const { p } = this.g;
     return `<h3>Paarden</h3><p class="dim">Te paard ben je bijna twee keer zo snel. Stap buiten op met H. Als je geraakt wordt, val je eraf.</p><div class="grid3">${Object.entries(town.HORSES).map(([c, n]) => `<div class="ware horse"><i style="background:${c}"></i><span>${n}</span>${p.horse === c ? '<small class="ok">Van jou</small>' : button(cost(town.horsePrice(c), 0, p), 'paard', c)}</div>`).join('')}</div>`;

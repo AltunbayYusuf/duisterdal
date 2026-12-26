@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Terrain, WATER, HALF, SIZE } from './terrain.js';
 import { Space, solidsOf } from './space.js';
-import { Site, HOUSES, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss } from './buildings.js';
+import { Home } from './home.js';
+import { Site, HOUSES, ownHouse, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss } from './buildings.js';
 import { prop, SOLID, FLORA } from './props.js';
 import { POIS, VILLAGE, BRIDGE, ABYSS, WINDS, VOLCANO } from './layout.js';
 import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
@@ -131,7 +132,9 @@ export class Overworld {
     const t = this.terrain, S = (seed) => new Site(seed);
     // Dorp
     this.build(fountain(S(1)), ...VILLAGE.fountain, 0);
-    VILLAGE.houses.forEach(([x, z, w, d, kind, q], i) => this.build(HOUSES[kind](S(i * 7 + 11), w, d), x, z, q));
+    VILLAGE.houses.forEach((h, i) => { if (h) this.build(HOUSES[h[4]](S(i * 7 + 11), h[2], h[3]), h[0], h[1], h[5]); });
+    this.build(ownHouse(S(4)), ...VILLAGE.own);
+    this.home = new Home(this, ...VILLAGE.own);
     this.build(board(S(2)), VILLAGE.board[0], VILLAGE.board[1], 0);
     this.thing({ kind: 'board', x: VILLAGE.board[0], y: t.height(...VILLAGE.board), z: VILLAGE.board[1] + 0.4, r: 2.6, label: 'Lees het prikbord' });
     {
@@ -402,7 +405,7 @@ export class Overworld {
   /** Gras, bloemen, varens en riet. */
   decor(b, k, x, y, z, s, c) {
     const zone = ZONE_IDS[this.terrain.zone[k]], a = hash(x, z, 151), px = x + 0.25 + hash(x, z, 152) * 0.5, pz = z + 0.25 + hash(x, z, 153) * 0.5, v = hash(x, z, 154);
-    if (this.terrain.road[k] > 0.94 || Math.hypot(x, z) < 11) return;
+    if (this.terrain.road[k] > 0.94 || Math.hypot(x, z) < 11 || this.home.bare(px, pz)) return;
     if (y < WATER) { if (y > -1.1 && zone !== 'schaduw' && zone !== 'vulkaan' && zone !== 'sneeuw' && a < (zone === 'moeras' ? 0.3 : 0.07)) b.cross(1.1, 1.5 + v * 0.5, px, y, pz, zone === 'moeras' ? '#a8b058' : '#b8c870', T.REED, 0.8); return; }
     if (s === T.GRASS) {
       const flowers = noise(x * 0.06, z * 0.06, 155);
@@ -493,6 +496,7 @@ export class Overworld {
     for (const g of this.chunks.values()) if (g.userData.grass) { const [a, b] = g.userData.at; g.userData.grass.visible = Math.hypot((a + 0.5) * CHUNK - cam.x, (b + 0.5) * CHUNK - cam.z) < near; }
     for (const m of this.moving) if (Math.abs(m.position.x - cam.x) + Math.abs(m.position.z - cam.z) < 190) m.userData.tick?.(dt, t, night);
     for (const o of this.interact) if (o.mesh?.userData.lid) o.mesh.userData.tick(dt);
+    this.home.update(dt, t, cam);
     // Vlammen en rook in de buurt
     this.fireT -= dt;
     if (this.fireT > 0) return;

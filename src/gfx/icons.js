@@ -3,11 +3,16 @@ import * as THREE from 'three';
 import { mesh, dispose, shade, sharedGeo } from './build.js';
 import { itemLook, itemParts } from './gear.js';
 import { fishParts, rodParts } from './fishes.js';
-import { makeModel } from './models.js';
+import { makeModel, statue } from './models.js';
 import { solid } from './material.js';
 import { T } from './textures.js';
-import { CLASSES } from '../data/classes.js';
 import { FISH, RECIPES, RODS } from '../data/fish.js';
+import { BOSSES } from '../data/mobs.js';
+import { PETS } from '../data/quests.js';
+import { ZONES } from '../data/zones.js';
+import { FURNITURE } from '../world/home.js';
+import { Site, ownHouse } from '../world/buildings.js';
+import { herbModel } from '../world/objects.js';
 
 const SIZE = 56;
 let r, scene, cam;
@@ -114,14 +119,15 @@ export function thingIcon(id) {
   return url;
 }
 
-/** Plaatje van losse blokken, met onthouden resultaat. */
-function shot(key, parts, turn, w = SIZE) {
+/** Plaatje van losse blokken, met onthouden resultaat. more = losse modellen die erbij horen. */
+function shot(key, parts, turn, w = SIZE, h = SIZE, more = []) {
   if (cache.has(key)) return cache.get(key);
   setup();
   const g = new THREE.Group(), m = mesh(parts, false);
-  m.rotation.set(...turn);
+  m.rotation.set(turn[0], turn[1], turn[2] || 0);
+  if (more.length) m.add(...more);
   g.add(m);
-  const url = snap(g, SIZE, w).toDataURL();
+  const url = snap(g, h, w).toDataURL();
   dispose(g);
   cache.set(key, url);
   return url;
@@ -129,14 +135,22 @@ function shot(key, parts, turn, w = SIZE) {
 export const fishIcon = (id) => shot(`vis${id}`, fishParts(FISH[id].look), [0.12, -0.35, 0.06], 112);
 /** Voor een plaatje is een echte hengel te lang en te dun. */
 export const rodIcon = (n) => shot(`hengel${n}`, rodParts(RODS[n].color).map(([w, h, d, x, y, z, ...rest]) => [w * 2.4, h * 2.4, d * 0.55, x * 2.4, y * 2.4, z * 0.55, ...rest]), [0.75, -0.9, 0.2]);
+const VIEW = { boekenkast: [0.2, -1.15], haard: [0.2, 1.05], keuken: [0.4, 2.45], aquarium: [0.2, 2.75], werkbank: [0.35, -0.5], tuin: [0.6, -0.7], mand: [0.6, -0.5], standbeeld: [0.15, -0.4], trofeeen: [0.15, -0.35] };
+/** Een stuk inrichting voor in je huis, met wat er later op of in komt te staan. */
+export function homeIcon(id) {
+  const parts = [...FURNITURE[id]], more = [];
+  if (id === 'aquarium') { parts.push([2.06, 0.8, 0.5, -3.3, 1.24, 3.42, '#3f9ad8', T.PLAIN, { glow: 0.35 }]); for (const [k, x, y, turn] of [['goudkarper', -3.7, 1.36, 0], ['baars', -2.8, 1.2, Math.PI]]) { const m = mesh(fishParts(FISH[k].look), false); m.scale.setScalar(0.62); m.position.set(x, y, 3.1); m.rotation.y = turn; more.push(m); } }
+  if (id === 'tuin') for (const z of [-1.6, 0, 1.6]) { const m = herbModel(); m.visible = true; m.position.set(7.1, 0.2, z); more.push(m); }
+  if (id === 'mand') { const m = makeModel(PETS.vosje?.model || Object.values(PETS)[0].model).group; m.position.set(3.1, 0.16, -1.1); m.rotation.y = 0.5; more.push(m); }
+  if (id === 'trofeeen') ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].forEach((z, i) => { const m = statue(BOSSES[ZONES[z].dungeon.boss].model, '#ffc23a', 0.8, 0.66); m.position.set(-2.4 + i * 0.735, 0.97, -3.42); more.push(m); });
+  if (id === 'standbeeld') { const m = statue({ kind: 'humanoid', skin: '#f0c090', cloth: '#808080', weapon: 'zwaard' }, '#ffc23a', 2.1); m.position.set(3.5, 0.87, 5.6); more.push(m); }
+  return shot(`huis${id}`, parts, VIEW[id], 116, 76, more);
+}
+/** Het huis zelf, voor op het bordje. */
+export const houseIcon = () => shot('huis', ownHouse(new Site(4)).parts, [0.32, -0.6], 300, 220);
 /** Een kommetje met wat erin zit. */
 export const dishIcon = (id) => { const c = RECIPES[id].color; return shot(`eten${id}`, [[1.1, 0.14, 1.1, 0, 0.16, 0, '#c9a070', T.BARK], [1, 0.3, 1, 0, -0.04, 0, '#a8784a', T.BARK], [0.76, 0.2, 0.76, 0, -0.26, 0, '#8a5a34', T.BARK], [0.9, 0.12, 0.9, 0, 0.2, 0, c, T.MUD], [0.4, 0.34, 0.4, -0.18, 0.36, 0.1, shade(c, 1.3), T.SKIN, { r: [0.3, 0.5, 0.2] }], [0.36, 0.3, 0.36, 0.22, 0.32, -0.08, shade(c, 0.7), T.SKIN, { r: [0.1, 1, 0.3] }], [0.22, 0.1, 0.3, 0.16, 0.42, 0.26, '#6fb84a', T.LEAVES, { r: [0.5, 0.6, 0.3] }], [0.12, 0.12, 0.12, -0.3, 0.46, 0.3, '#ffe0a0', T.PLAIN, { r: [0.4, 0.4, 0] }]], [0.5, 0.55, 0]); };
 
-/** Het uiterlijk van de speler met wat die draagt. */
-export function heroModel(p) {
-  const L = (s) => p.gear[s] && itemLook(p.gear[s]), a = L('armor'), h = L('helm'), w = p.gear.weapon, o = p.gear.offhand, pants = L('pants'), boots = L('boots'), cape = L('cape'), c = CLASSES[p.cls].color;
-  return { kind: 'humanoid', skin: '#e8b98f', cloth: a?.color || c, plate: a && a.tier > 1 ? a.trim : undefined, hair: h ? undefined : '#6a3f20', helm: h?.color, legs: pants?.color || '#5a4a3a', boots: boots?.color || '#3b2a1d', cape: cape?.color, weapon: w?.kind, weaponLook: w && itemLook(w), shield: o?.kind === 'schild' ? itemLook(o).color : undefined, eyes: undefined };
-}
 let portrait;
 /** Draaiend beeld van je personage (of een vijand) op een 2D-canvas. */
 export function drawModel(canvas, model, key, angle, o = {}) {

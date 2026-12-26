@@ -20,7 +20,11 @@ import { removeAlly } from '../src/game/allies.js';
 import { killMob } from '../src/game/combat.js';
 import { canEnter, cleared, omens } from '../src/game/hard.js';
 import { FISH, RECIPES } from '../src/data/fish.js';
-import { ACHIEVEMENTS } from '../src/data/quests.js';
+import { ACHIEVEMENTS, PETS } from '../src/data/quests.js';
+import { HOME_PRICE, ROOMS } from '../src/data/home.js';
+import { GIANTS } from '../src/data/mobs.js';
+import { buyHouse, buyRoom, sleepHome } from '../src/game/town.js';
+import * as Q from '../src/game/quests.js';
 import { castSpot, pickFish, startFish, waterKind } from '../src/game/fishing.js';
 import { buyRod, canCook, cook, eatDish, sellCatch, sellFish } from '../src/game/cooking.js';
 
@@ -414,4 +418,91 @@ test('geurkruid plukken, en later groeit het terug', () => {
   assert.ok(!g.usable(o));
   p.time += 601;
   assert.ok(g.usable(o));
+});
+
+test('een eigen huis: dicht tot je het koopt, daarna is alles binnen te bereiken', () => {
+  const g = start('krijger', 12), { p } = g, H = world.home, first = [world.interact.length, world.lights.length, world.fires.length, world.smoke.length];
+  // Te voet uitwaaieren vanaf de stoep, in stapjes van 25 cm.
+  const walk = () => {
+    const S = 0.25, N = 140, ox = H.x - 17, oz = H.z - 17, seen = new Map(), at = (k) => [ox + Math.floor(k / N) * S, oz + (k % N) * S], id = (x, z) => Math.round((x - ox) / S) * N + Math.round((z - oz) / S);
+    const from = id(H.front.x, H.front.z - 5), queue = [from];
+    seen.set(from, world.floor(...at(from), 1e9));
+    for (const k of queue) for (const d of [1, -1, N, -N]) {
+      const [x, z] = at(k + d), y = seen.get(k), f = world.floor(x, z, y + 0.62);
+      if (seen.has(k + d) || Math.max(Math.abs(x - H.x), Math.abs(z - H.z)) > 16 || f - y > 0.62 || !world.space.free(x, z, 0.36, f)) continue;
+      seen.set(k + d, f);
+      queue.push(k + d);
+    }
+    const spots = queue.map((k) => [...at(k), seen.get(k)]);
+    return { inside: spots.filter(([x, z, y]) => H.inside(x, z) && y < H.y + 1.5).length, near: (o) => spots.some(([x, z]) => Math.hypot(x - o.x, z - o.z) < o.r - 0.2) };
+  };
+  let w = walk();
+  assert.equal(w.inside, 0);
+  assert.deepEqual(H.things.map((o) => o.kind), ['huis']);
+  assert.ok(w.near(H.things[0]));
+  p.gold = HOME_PRICE - 1;
+  assert.equal(buyHouse(g), false);
+  p.gold = 1e6;
+  Q.accept(g, 't1');
+  assert.equal(buyHouse(g), true);
+  assert.equal(p.gold, 1e6 - HOME_PRICE);
+  assert.ok(Q.isReady(p, 't1'));
+  assert.equal(ACHIEVEMENTS.thuis.check(p), 1);
+  w = walk();
+  assert.ok(w.inside > 700);
+  assert.deepEqual(H.things.filter((o) => !w.near(o)).map((o) => o.kind), []);
+  // Met de volle inboedel, alle trofeeën en alle dieren
+  p.bosses = [...STORY]; p.giants = Object.keys(GIANTS); p.pets = Object.keys(PETS); p.fishBook = Object.fromEntries(Object.keys(FISH).map((k) => [k, { n: 1, best: 30 }]));
+  for (const id of Object.keys(ROOMS)) { const had = p.gold; buyRoom(g, id); buyRoom(g, id); assert.equal(p.gold, had - ROOMS[id].price, id); }
+  assert.equal(ACHIEVEMENTS.droomhuis.check(p), ACHIEVEMENTS.droomhuis.n);
+  w = walk();
+  assert.ok(w.inside > 500);
+  assert.deepEqual(H.things.filter((o) => !w.near(o)).map((o) => `${o.kind} ${o.id || ''}`), []);
+  assert.deepEqual([...new Set(H.things.map((o) => o.kind))].sort(), ['bed', 'huis', 'kook', 'kruid', 'stash', 'trofee', 'werkbank']);
+  assert.equal(H.pets.length, p.pets.length - (p.pet ? 1 : 0));
+  // De deur gaat open als je ervoor staat, en je loopt gewoon naar binnen
+  g.put(H.front.x, H.front.z - 1.4);
+  for (let i = 0; i < 30; i++) H.update(1 / 30, i / 30, g.me);
+  assert.ok(H.open > 0.8);
+  play(g, 1.2, () => ({ mx: 0, mz: 1, yaw: Math.PI }));
+  assert.ok(g.indoors);
+  // Wie binnen bewaart, staat na het laden weer op de vloer en niet op zolder
+  g.put(H.x, H.z);
+  assert.ok(g.me.y < H.y + 1);
+  // Een ander spel in dezelfde wereld begint weer met een leeg huis, ook als je daar vroeger in het gras stond
+  const other = start('jager', 3);
+  other.put(H.x + 1, H.z);
+  assert.ok(!H.inside(other.me.x, other.me.z, 0.5));
+  assert.equal(H.owned, false);
+  assert.deepEqual([world.interact.length, world.lights.length, world.fires.length, world.smoke.length], first);
+  assert.equal(walk().inside, 0);
+});
+
+test('wonen loont: uitgerust, meer goud en XP, trofeeën en een extra portie', () => {
+  const g = start('magier', 12), { p } = g, base = R.derive(p);
+  assert.equal(p.house, null);
+  p.house = { items: {} };
+  sleepHome(g, 0.29);
+  assert.equal(R.derive(p).xp, base.xp + 15);
+  assert.equal(Math.round(p.rest.until - p.time), 600);
+  p.house.items = Object.fromEntries(Object.keys(ROOMS).map((k) => [k, 1]));
+  p.bosses = ['weide', 'bos']; p.giants = ['knor'];
+  sleepHome(g, 0.82);
+  const d = R.derive(p);
+  assert.deepEqual([d.xp - base.xp, d.gold - base.gold, d.pet - base.pet, d.elite - base.elite], [30, 10, 20, 3]);
+  // Na twintig minuten is het voorbij
+  p.time = p.rest.until + 1;
+  play(g, 0.2);
+  assert.equal(p.rest, null);
+  // In je eigen keuken blijft er soms een portie over, boven een kampvuur nooit
+  const real = Math.random;
+  Math.random = () => 0.1;
+  for (const [home, n] of [[true, 2], [false, 1]]) { p.dishes = {}; p.pantry = { voorn: 1 }; cook(g, 'gebakken', home); assert.equal(p.dishes.gebakken, n); }
+  Math.random = real;
+  // Het huis blijft bewaard, en wie nog geen huis had krijgt een dichte deur
+  const copy = R.migrate(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(copy.house, p.house);
+  const old = JSON.parse(JSON.stringify(p));
+  delete old.house; delete old.rest;
+  assert.equal(R.migrate(old).house, null);
 });

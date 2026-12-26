@@ -2,6 +2,7 @@
 import { T } from './textures.js';
 import { shade, blend } from './build.js';
 import { RARITY_ORDER, SETS, TIERS, UNIQUES } from '../data/items.js';
+import { CLASSES } from '../data/classes.js';
 import { tierOf } from '../game/rules.js';
 
 const WOOD = '#6b4526', GRIP = '#4a2f1c';
@@ -102,3 +103,9 @@ export const itemParts = (item) => {
   const o = itemLook(item);
   return item.slot === 'weapon' ? weaponParts(item.kind, o) : item.slot === 'offhand' ? offhandParts(item.kind, o) : wearableParts(item.slot, o);
 };
+
+/** Het uiterlijk van de speler met wat die draagt. */
+export function heroModel(p) {
+  const L = (s) => p.gear[s] && itemLook(p.gear[s]), a = L('armor'), h = L('helm'), w = p.gear.weapon, o = p.gear.offhand, pants = L('pants'), boots = L('boots'), cape = L('cape'), c = CLASSES[p.cls].color;
+  return { kind: 'humanoid', skin: '#e8b98f', cloth: a?.color || c, plate: a && a.tier > 1 ? a.trim : undefined, hair: h ? undefined : '#6a3f20', helm: h?.color, legs: pants?.color || '#5a4a3a', boots: boots?.color || '#3b2a1d', cape: cape?.color, weapon: w?.kind, weaponLook: w && itemLook(w), shield: o?.kind === 'schild' ? itemLook(o).color : undefined, eyes: undefined };
+}

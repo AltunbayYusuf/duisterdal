@@ -11,7 +11,8 @@ export const have = (p, k) => (k === 'vis' ? fishIn(p).reduce((s, f) => s + p.pa
 export const canCook = (p, id) => Object.entries(RECIPES[id].need).every(([k, n]) => have(p, k) >= n);
 
 const use = (p, k, n) => { p.pantry[k] -= n; if (p.pantry[k] <= 0) delete p.pantry[k]; };
-export function cook(g, id) {
+/** home: in je eigen keuken blijft er soms een portie over. */
+export function cook(g, id, home = false) {
   const { p } = g, r = RECIPES[id];
   if (!canCook(p, id)) return g.sound('nope');
   for (const [k, n] of Object.entries(r.need)) {
@@ -19,13 +20,14 @@ export function cook(g, id) {
     // Eender welke vis: neem telkens de goedkoopste, zodat een zeldzame vangst niet in de pan verdwijnt.
     for (let i = 0; i < n; i++) use(p, cheapFirst(p)[0], 1);
   }
-  p.dishes[id] = (p.dishes[id] || 0) + 1;
+  const extra = home && Math.random() < 0.3;
+  p.dishes[id] = (p.dishes[id] || 0) + (extra ? 2 : 1);
   const fresh = !p.cooked[id];
   p.cooked[id] = (p.cooked[id] || 0) + 1;
   g.tally('cooked');
   g.gainXp(Math.round(R.xpNeeded(p.level) * (fresh ? 0.04 : 0.012)));
   g.sound('cook');
-  g.ui.msg(`${r.name} is klaar. Eet het op vanuit je tas (I).`, '#ffcf8a');
+  g.ui.msg(extra ? `${r.name} is klaar, en er is genoeg voor twee porties!` : `${r.name} is klaar. Eet het op vanuit je tas (I).`, '#ffcf8a');
   onEvent(g, 'cook');
   checkReady(g);
   g.changed();

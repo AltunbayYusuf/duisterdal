@@ -4,7 +4,8 @@ import { WEAPONS } from '../data/items.js';
 import { OUTPOSTS } from '../data/zones.js';
 import { newPlayer, respec } from '../game/rules.js';
 import { SLOTS_N, deleteSlot, loadSlot, saveSlot } from '../core/save.js';
-import { drawModel, heroModel, skillColor, skillIcon } from '../gfx/icons.js';
+import { heroModel } from '../gfx/gear.js';
+import { drawModel, skillColor, skillIcon } from '../gfx/icons.js';
 import { button } from './parts.js';
 import { escapeHtml as esc } from '../core/util.js';
 
