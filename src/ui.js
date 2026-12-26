@@ -18,6 +18,7 @@ export class UI {
     $('panel').addEventListener('click', (e) => this.click(e, false));
     $('panel').addEventListener('contextmenu', (e) => { e.preventDefault(); this.click(e, true); });
     $('panel').addEventListener('mousemove', (e) => this.hover(e));
+    $('panel').addEventListener('input', (e) => { if (e.target.id === 'sens') this.actions.sens(+e.target.value); });
     $('panel').addEventListener('mouseleave', () => { $('tip').hidden = true; });
   }
 
@@ -46,6 +47,7 @@ export class UI {
   // ---------- Panelen ----------
   open(name) {
     this.panel = name;
+    this.actions?.panel(name);
     $('panel').hidden = !name;
     $('tip').hidden = true;
     if (name) this.render();
@@ -93,9 +95,9 @@ export class UI {
       html = `${head('Kaart')}<canvas id="bigmap" width="640" height="640"></canvas>`;
     } else if (this.panel === 'help') {
       html = `${head('Pauze')}<ul class="keys">
-        <li><kbd>ZQSD</kbd> of pijltjes: lopen</li><li><kbd>Muis</kbd> richten, <kbd>linkermuisknop</kbd> aanvallen</li>
-        <li><kbd>Spatie</kbd> wegrollen: je bent dan even onraakbaar</li><li><kbd>F</kbd> drankje</li><li><kbd>E</kbd> praten, openen, binnengaan</li>
-        <li><kbd>I</kbd> personage en tas</li><li><kbd>M</kbd> kaart</li><li><kbd>Rechtermuisknop</kbd> slepen draait de camera, <kbd>scrollen</kbd> zoomt</li></ul>
+        <li><kbd>ZQSD</kbd> of pijltjes: lopen</li><li><kbd>Muis</kbd> rondkijken, <kbd>linkermuisknop</kbd> aanvallen</li>
+        <li><kbd>Spatie</kbd> wegduiken: je bent dan even onraakbaar</li><li><kbd>F</kbd> drankje</li><li><kbd>E</kbd> praten, openen, binnengaan</li>
+        <li><kbd>I</kbd> personage en tas</li><li><kbd>M</kbd> kaart</li></ul><label class="sens">Muisgevoeligheid <input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="${this.actions.sens()}"></label>
         <button class="wide" data-close>Verder spelen</button><button class="wide" data-mute>Geluid aan of uit</button><button class="wide bad" data-reset>${this.sure ? 'Zeker? Klik nog eens om alles te wissen' : 'Opnieuw beginnen'}</button>`;
     }
     $('panel').innerHTML = html;
@@ -220,7 +222,38 @@ export class UI {
       else if (t.type === 'chest' && !t.opened && !big && visible(t)) dot(...toScreen(t.x, t.z), 3, '#ffcf3e');
     }
     if (!big) for (const m of area.mobs) if (visible(m)) dot(...toScreen(m.x, m.z), m.boss ? 4 : 2, '#ff4a3a');
-    dot(...toScreen(me.x, me.z), big ? 6 : 3, '#ffffff');
+    // Jij: een pijl in je kijkrichting.
+    const [ax, ay] = toScreen(me.x, me.z), r = big ? 13 : 9;
+    c.save();
+    c.translate(ax, ay);
+    c.rotate(Math.PI - me.face);
+    c.beginPath();
+    c.moveTo(0, -r); c.lineTo(r * 0.7, r * 0.7); c.lineTo(0, r * 0.3); c.lineTo(-r * 0.7, r * 0.7);
+    c.closePath();
+    c.lineWidth = 3; c.strokeStyle = '#000'; c.stroke();
+    c.fillStyle = '#fff'; c.fill();
+    c.restore();
+  }
+
+  compass(c, write, cx) {
+    const { me, p } = this.g, W = Math.min(210, innerWidth * 0.16);
+    c.fillStyle = '#0b0910b0';
+    c.fillRect(cx - W, 16, W * 2, 30);
+    const put = (a, label, color, size) => {
+      const d = Math.atan2(Math.sin(me.face - a), Math.cos(me.face - a)) / 1.4;
+      if (Math.abs(d) < 1) write(label, cx + d * (W - 12), 38, size, color);
+      return d;
+    };
+    for (const [l, a] of [['N', Math.PI], ['O', Math.PI / 2], ['Z', 0], ['W', -Math.PI / 2]]) put(a, l, '#cfc8ba', 15);
+    const next = Object.entries(ZONES).find(([id]) => !p.bosses.includes(id));
+    const goals = [['Dorp', 0, 0, '#7fd0ff']];
+    if (next) goals.push([next[1].dungeon.name, next[1].dungeon.x, next[1].dungeon.z, '#d99bff']);
+    goals.forEach(([name, x, z, color], i) => {
+      const dist = Math.hypot(x - me.x, z - me.z);
+      if (dist < 9) return;
+      const d = put(Math.atan2(x - me.x, z - me.z), '◆', color, 17), side = d > 1 ? ' ▶' : '';
+      write(`${d < -1 ? '◀ ' : ''}${name} ${Math.round(dist)} m${side}`, cx, 66 + i * 21, 15, color);
+    });
   }
 
   overlay(camera) {
@@ -259,6 +292,26 @@ export class UI {
       const s = project(t.x, g.area.heightAt(t.x, t.z) + (t.type === 'dungeon' ? 6.6 : t.type === 'chest' ? 1.7 : 3.4), t.z);
       if (s) write(t.label, s[0], s[1], 15, '#ffe9b0');
     }
+    const { me } = g, cx = cv.width / 2, cy = cv.height / 2;
+    if (!this.panel && !me.dead) {
+      // Richtkruis
+      c.fillStyle = '#000a';
+      c.fillRect(cx - 9, cy - 2, 18, 4); c.fillRect(cx - 2, cy - 9, 4, 18);
+      c.fillStyle = '#fff';
+      c.fillRect(cx - 8, cy - 1, 16, 2); c.fillRect(cx - 1, cy - 8, 2, 16);
+      if (g.marks.some((k) => Math.hypot(k.x - me.x, k.z - me.z) < k.r + 0.2)) write('Ontwijk!', cx, cy + 70, 30, '#ff5a3a');
+    }
+    if (me.hurtFrom) { // rode boog aan de kant waar de klap vandaan kwam
+      c.globalAlpha = me.hurtFrom.t;
+      c.strokeStyle = '#ff3a2a';
+      c.lineWidth = 12;
+      c.beginPath();
+      const a = me.face - me.hurtFrom.a - Math.PI / 2;
+      c.arc(cx, cy, 120, a - 0.4, a + 0.4);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    if (g.area.kind === 'world') this.compass(c, write, cx);
     for (const t of g.texts) {
       const s = project(t.x, t.y + t.t * 1.6, t.z);
       if (!s) continue;

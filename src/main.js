@@ -8,6 +8,7 @@ import { newPlayer } from './rules.js';
 import { zoneAt } from './world.js';
 import { unlock, toggleMute } from './audio.js';
 import { clamp } from './util.js';
+import { handModel, dispose } from './models.js';
 
 const SAVE = 'duisterdal-save-1';
 const $ = (id) => document.getElementById(id);
@@ -28,12 +29,13 @@ const save = () => {
 
 // ---------- Beeld ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('game') });
+renderer.autoClear = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
-scene.fog = new THREE.Fog('#a9d6ee', 34, 78);
-const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 140);
+scene.fog = new THREE.Fog('#a9d6ee', 26, 66);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.06, 320);
 const sky = new THREE.HemisphereLight('#dcecff', '#6a5a48', 1.7);
 const sun = new THREE.DirectionalLight('#fff0cf', 2.4);
 sun.castShadow = true;
@@ -44,12 +46,27 @@ sun.shadow.normalBias = 0.05;
 const lamp = new THREE.PointLight('#ffb866', 0, 24, 1.1);
 scene.add(sky, sun, sun.target, lamp);
 
+// Je arm en wapen
+const handScene = new THREE.Scene(), handCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+const handSun = new THREE.DirectionalLight('#fff0cf', 1.8);
+handSun.position.set(1, 3, 2);
+handScene.add(new THREE.HemisphereLight('#dcecff', '#6a5a48', 1.8), handSun);
+let hand;
+function setHands(look) {
+  if (hand) { handScene.remove(hand); dispose(hand); }
+  hand = handModel(look);
+  hand.scale.setScalar(0.8);
+  handScene.add(hand);
+}
+
 function resize() {
   // Lage resolutie, daarna scherp uitvergroot: dat geeft de pixelstijl.
   const px = Math.max(1, Math.round(innerHeight / 400));
   renderer.setSize(Math.ceil(innerWidth / px), Math.ceil(innerHeight / px), false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  handCam.aspect = camera.aspect;
+  handCam.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 resize();
@@ -58,27 +75,46 @@ resize();
 const ui = new UI();
 const saved = load();
 let started = false;
+// Kijkrichting; staat hier omdat het spel hem bij het starten al zet.
+const cam = { yaw: 0, pitch: 0, bob: 0 };
 const game = new Game(scene, saved || newPlayer(), {
   toast: (...a) => ui.toast(...a),
   banner: (...a) => { if (started) ui.banner(...a); },
   open: (name) => ui.open(name),
   changed: () => save(),
+  hands: setHands,
+  look: (face) => { cam.yaw = face - Math.PI; cam.pitch = 0; },
 });
 ui.bind(game, {
   mute: toggleMute,
+  panel: (name) => { if (name) document.exitPointerLock?.(); else if (started) lock(); },
+  sens: (v) => {
+    if (v) { sens = v; try { localStorage.setItem('duisterdal-sens', v); } catch { /* opslag geblokkeerd */ } }
+    return sens;
+  },
   reset: () => { resetting = true; localStorage.removeItem(SAVE); location.reload(); },
 });
 
 // ---------- Besturing ----------
 // Lopen gaat op de plaats van de toets (WASD = ZQSD op azerty), de rest op de letter.
 const held = new Set();
-const mouse = { x: innerWidth / 2, y: innerHeight / 2, down: false, drag: false };
-const cam = { yaw: 0, pitch: 0.7, dist: 17 };
-const queue = { dodge: false };
+const queue = { dodge: false, attack: false };
+let attacking = false, sens = 1;
+try { sens = Number(localStorage.getItem('duisterdal-sens')) || 1; } catch { /* opslag geblokkeerd */ }
+
+const canvas = $('game');
+const locked = () => document.pointerLockElement === canvas;
+// Kan mislukken vlak na Esc; dan pakt de volgende klik op het beeld de muis weer vast.
+const lock = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* niet beschikbaar */ } };
+document.addEventListener('pointerlockchange', () => {
+  if (locked()) return;
+  attacking = false;
+  if (started && !ui.panel) ui.open('help'); // Esc geeft de muis vrij en pauzeert
+});
 
 addEventListener('keydown', (e) => {
   if (!started) { if (e.key === 'Enter') start(); return; }
-  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target.id !== 'sens') e.preventDefault();
   if (e.repeat || e.ctrlKey || e.metaKey) return;
   held.add(e.code);
   const k = e.key.toLowerCase();
@@ -91,65 +127,80 @@ addEventListener('keydown', (e) => {
   if (k === 'e') game.interact();
 });
 addEventListener('keyup', (e) => held.delete(e.code));
-addEventListener('blur', () => { held.clear(); mouse.down = mouse.drag = false; });
-$('game').addEventListener('mousedown', (e) => {
+addEventListener('blur', () => { held.clear(); attacking = false; });
+canvas.addEventListener('mousedown', (e) => {
+  if (!started) return;
   if (ui.panel) return ui.open(null);
-  if (e.button === 0) mouse.down = true;
-  if (e.button === 2) mouse.drag = true;
+  if (!locked()) lock();
+  if (e.button === 0) attacking = queue.attack = true;
 });
-addEventListener('mouseup', (e) => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.drag = false; });
+addEventListener('mouseup', (e) => { if (e.button === 0) attacking = false; });
 addEventListener('mousemove', (e) => {
-  if (mouse.drag) {
-    cam.yaw -= e.movementX * 0.006;
-    cam.pitch = clamp(cam.pitch + e.movementY * 0.004, 0.45, 1.25);
-  }
-  mouse.x = e.clientX;
-  mouse.y = e.clientY;
+  if (!locked() || ui.panel) return;
+  cam.yaw -= e.movementX * 0.0024 * sens;
+  cam.pitch = clamp(cam.pitch - e.movementY * 0.0024 * sens, -1.4, 1.4);
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
-$('game').addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * 1.5, 9, 24); }, { passive: true });
 $('btn-bag').onclick = () => ui.toggle('inventory');
 $('btn-map').onclick = () => ui.toggle('map');
 $('btn-help').onclick = () => ui.toggle('help');
 
-const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0)), hit = new THREE.Vector3();
 function readInput() {
   const on = (...c) => c.some((k) => held.has(k));
   const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), r = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
   const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
-  ray.setFromCamera({ x: (mouse.x / innerWidth) * 2 - 1, y: 1 - (mouse.y / innerHeight) * 2 }, camera);
-  plane.constant = -(game.me.y + 0.9);
-  const aim = ray.ray.intersectPlane(plane, hit) ? Math.atan2(hit.x - game.me.x, hit.z - game.me.z) : game.me.face;
-  const input = { x: r * c - f * s, z: -r * s - f * c, attack: mouse.down, aim, dodge: queue.dodge };
-  queue.dodge = false;
+  const input = { x: r * c - f * s, z: -r * s - f * c, attack: attacking || queue.attack, aim: cam.yaw + Math.PI, dodge: queue.dodge };
+  queue.dodge = queue.attack = false;
   return input;
 }
 
 // ---------- Tekenen ----------
+const EYE = 1.7;
 const fog = new THREE.Color();
+let fall = 0;
 function draw(dt) {
-  const { me, area } = game;
+  const { me, area, d } = game;
   const inside = area.kind === 'dungeon';
   fog.set(inside ? '#0a080e' : ZONES[zoneAt(me.x, me.z)].fog);
   const k = game.lastArea === area ? Math.min(1, dt * 2) : 1;
   game.lastArea = area;
   scene.fog.color.lerp(fog, k);
+  scene.fog.near = inside ? 8 : 26;
+  scene.fog.far = inside ? 42 : 66;
   scene.background.copy(scene.fog.color);
-  sky.intensity = inside ? 1.1 : 1.7;
-  sun.intensity = inside ? 0.5 : 2.4;
-  lamp.intensity = inside ? 55 : 0;
-  lamp.position.set(me.x, me.y + 6, me.z);
+  sky.intensity = inside ? 1.2 : 1.7;
+  sun.intensity = inside ? 0 : 2.4;
+  lamp.intensity = inside ? 22 : 0;
+  lamp.position.set(me.x, me.y + 2.6, me.z);
   sun.position.set(me.x + 16, me.y + 34, me.z + 14);
   sun.target.position.set(me.x, me.y, me.z);
 
-  // In een kerker kijkt de camera steiler, zodat muren je niet verbergen.
-  const pitch = inside ? Math.max(cam.pitch, 0.95) : cam.pitch;
-  const flat = Math.cos(pitch) * cam.dist, sh = () => (Math.random() - 0.5) * game.shake;
-  camera.position.set(me.x + Math.sin(cam.yaw) * flat + sh(), me.y + 1.2 + Math.sin(pitch) * cam.dist + sh(), me.z + Math.cos(cam.yaw) * flat);
-  camera.lookAt(me.x, me.y + 1.2, me.z);
+  // De camera zit in je hoofd: hij deint mee met je stappen en valt om als je sterft.
+  const walking = me.moving && !me.dodge && !ui.panel ? 1 : 0;
+  cam.bob += dt * 10 * walking;
+  fall = me.dead ? Math.min(1, fall + dt * 2.5) : 0;
+  const sh = () => (Math.random() - 0.5) * game.shake * 0.35;
+  const bobY = Math.abs(Math.sin(cam.bob)) * 0.07;
+  camera.position.set(me.x + sh(), me.y + EYE - (me.dodge ? 0.5 : 0) - fall * 1.3 + bobY + sh(), me.z + sh());
+  camera.rotation.set(cam.pitch, cam.yaw, fall * 1.2, 'YXZ');
+  const fov = me.dodge ? 82 : 72;
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
+  renderer.clear();
   renderer.render(scene, camera);
-  if (started) { ui.hud(); ui.overlay(camera); }
+
+  if (!started) return;
+  if (hand && !me.dead) {
+    // Aparte laag, zodat je wapen nooit in een muur verdwijnt.
+    const swing = me.swing > 0 ? Math.sin((1 - me.swing) * Math.PI) : 0;
+    const bow = d.weapon.ranged;
+    hand.position.set(0.44 - (bow ? 0.1 : swing * 0.5) + Math.sin(cam.bob) * 0.02, -0.4 + bobY * 0.3 + (bow ? 0 : swing * 0.1), -0.85 - (bow ? -swing * 0.16 : swing * 0.2));
+    hand.rotation.set(bow ? 0 : -swing * 0.75, bow ? 0 : 0.1 + swing * 0.5, bow ? 0 : swing * 0.7);
+    renderer.clearDepth();
+    renderer.render(handScene, handCam);
+  }
+  ui.hud();
+  ui.overlay(camera);
 }
 
 let last = 0;
@@ -167,6 +218,7 @@ function start() {
   unlock();
   started = true;
   cam.yaw = 0;
+  lock();
   $('title').hidden = true;
   $('hud').hidden = false;
   document.activeElement?.blur();

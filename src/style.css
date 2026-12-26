@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0e0c14; color: var(--ink); font: 400 20px/1.25 "Jersey 15", monospace; user-select: none; }
-canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; }
+canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 canvas#overlay, #vignette { position: fixed; inset: 0; pointer-events: none; }
 #vignette { box-shadow: inset 0 0 140px 40px #c0160a; opacity: 0; transition: opacity .15s; }
 b, h1, h2, h3, h4 { font-weight: 400; }
@@ -33,7 +33,7 @@ kbd { font: inherit; background: #2c2639; border: 1px solid #6a5e85; border-bott
 #right nav button { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 5px 10px; }
 #right nav button:hover { border-color: var(--gold); }
 #goal { position: fixed; left: 18px; top: 18px; max-width: min(360px, 40vw); text-shadow: 0 2px #000; }
-#boss { position: fixed; top: 20px; left: 50%; translate: -50%; width: min(460px, 42vw); text-align: center; text-shadow: 0 2px #000; font-size: 20px; }
+#boss { position: fixed; top: 100px; left: 50%; translate: -50%; width: min(460px, 42vw); text-align: center; text-shadow: 0 2px #000; font-size: 20px; }
 #prompt { position: fixed; left: 50%; bottom: 17%; translate: -50%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; white-space: nowrap; }
 #toasts { position: fixed; right: 18px; bottom: 18px; display: grid; justify-items: end; gap: 4px; pointer-events: none; }
 #toasts div { background: #0b0910cc; padding: 3px 10px; border-radius: 4px; }
@@ -77,3 +77,4 @@ button.slot:hover { filter: brightness(1.35); }
 #tip { position: fixed; z-index: 5; pointer-events: none; background: #0d0a13f7; border: 1px solid #6a5e85; border-radius: 6px; padding: 9px 13px; max-width: 290px; }
 #tip h4 { margin: 0; font-size: 19px; font-weight: 400; } #tip small { color: var(--dim); }
 #tip .affix { color: #8fc0ff; } .up { color: #6dff7a; } .down { color: #ff6a5a; }
+.sens { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; } .sens input { flex: 1; accent-color: var(--gold); }

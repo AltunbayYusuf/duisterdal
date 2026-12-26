@@ -8,14 +8,14 @@ import * as M from './models.js';
 import { clamp, pick, angleDiff } from './util.js';
 import { play } from './audio.js';
 
-const ACTIVE = 48; // mobs verder weg staan stil en zijn onzichtbaar
+const ACTIVE = 56; // mobs verder weg staan stil en zijn onzichtbaar
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Game {
   constructor(scene, player, hooks) {
     this.scene = scene;
     this.p = player;
-    this.hooks = hooks; // { toast, banner, open, changed }
+    this.hooks = hooks; // { toast, banner, open, changed, hands, look }
     this.world = buildWorld();
     this.world.mobs = [];
     this.time = 0;
@@ -33,14 +33,12 @@ export class Game {
     const old = this.d;
     this.d = R.derive(this.p);
     if (old) this.me.hp = clamp(this.me.hp + Math.max(0, this.d.maxHp - old.maxHp), 0, this.d.maxHp);
-    const { weapon, helm, armor, boots } = this.p.gear;
+    const { weapon, armor } = this.p.gear;
     const color = (i) => (i ? R.tierOf(i.ilvl).color : undefined);
-    const key = JSON.stringify([weapon?.kind, ...[weapon, helm, armor, boots].map(color)]);
+    const key = JSON.stringify([weapon?.kind, ...[weapon, armor].map(color)]);
     if (key !== this.lookKey) {
       this.lookKey = key;
-      if (this.me.model) { this.scene.remove(this.me.model); M.dispose(this.me.model); }
-      this.me.model = M.character({ kind: 'humanoid', skin: '#e8b98f', cloth: '#3565a8', legs: '#5b4630', hair: '#5a3418', helm: color(helm), plate: color(armor), boots: color(boots), weapon: weapon?.kind, weaponColor: color(weapon) });
-      this.scene.add(this.me.model);
+      this.hooks.hands({ weapon: weapon?.kind, weaponColor: color(weapon), sleeve: color(armor) || '#3565a8' });
     }
     this.hooks.changed();
   }
@@ -58,11 +56,13 @@ export class Game {
     this.shots = [];
     this.drops = [];
     this.marks = [];
+    this.texts = [];
     this.scene.add(area.group);
     this.me.x = at.x;
     this.me.z = at.z;
     this.me.y = area.heightAt(at.x, at.z);
     this.zone = null;
+    this.hooks.look(at.face ?? Math.PI);
   }
 
   enterDungeon(zoneId) {
@@ -77,7 +77,7 @@ export class Game {
 
   leaveDungeon() {
     const { x, z } = ZONES[this.area.zone].dungeon;
-    this.enter(this.world, { x, z: z + 4 });
+    this.enter(this.world, { x, z: z + 4, face: 0 });
     this.hooks.changed();
   }
 
@@ -109,6 +109,12 @@ export class Game {
 
   text(x, y, z, str, color, size = 15) {
     this.texts.push({ x: x + (Math.random() - 0.5) * 0.7, y, z, str, color, size, t: 0 });
+  }
+
+  /** Tekst over jezelf verschijnt vlak voor je, want je ziet je eigen lichaam niet. */
+  textMe(str, color, size) {
+    const { me } = this;
+    this.text(me.x + Math.sin(me.face) * 3, me.y + 1.2, me.z + Math.cos(me.face) * 3, str, color, size);
   }
 
   move(e, dx, dz) {
@@ -144,8 +150,7 @@ export class Game {
       this.move(me, (input.x / len) * s, (input.z / len) * s);
     }
     me.moving = len || me.dodge ? 1 : 0;
-    if (input.attack || me.swing > 0) me.face = input.aim;
-    else if (len) me.face = Math.atan2(input.x, input.z);
+    me.face = input.aim;
 
     if (input.attack && !me.cooldown && !me.dodge) {
       me.cooldown = d.weapon.speed;
@@ -155,12 +160,15 @@ export class Game {
     }
     if (me.hitAt > 0 && (me.hitAt -= dt) <= 0) this.playerHit();
 
-    this.pose(me, me.model, dt);
-    if (me.dodge) me.model.rotation.x = (1 - me.dodge / 0.28) * Math.PI * 2;
+    this.settle(me, dt);
+  }
+
+  settle(e, dt) {
+    e.y += (this.area.heightAt(e.x, e.z) - e.y) * Math.min(1, dt * 14);
   }
 
   pose(e, model, dt) {
-    e.y += (this.area.heightAt(e.x, e.z) - e.y) * Math.min(1, dt * 14);
+    this.settle(e, dt);
     model.position.set(e.x, e.y, e.z);
     model.rotation.set(0, model.rotation.y + angleDiff(e.face, model.rotation.y) * Math.min(1, dt * 16), 0);
     model.userData.pose(this.time + (e.phase || 0), e.moving, e.wind > 0 ? 1 : e.swing || 0);
@@ -250,15 +258,16 @@ export class Game {
     this.hooks.changed();
   }
 
-  hurtPlayer(raw, level) {
+  hurtPlayer(raw, level, from) {
     const { me } = this;
     if (me.dodge || me.dead) return;
     const dmg = R.incomingDamage(raw * (0.9 + Math.random() * 0.2), level, this.p, this.d);
     me.hp -= dmg;
     me.hurt = 0.35;
+    if (from) me.hurtFrom = { a: Math.atan2(from.x - me.x, from.z - me.z), t: 1 };
     me.safe = 0;
     this.shake = Math.min(0.6, 0.15 + dmg / this.d.maxHp);
-    this.text(me.x, me.y + 2.4, me.z, `-${dmg}`, '#ff5a4a', 20);
+    this.textMe(`-${dmg}`, '#ff5a4a', 20);
     play('hurt');
     if (me.hp <= 0) {
       me.hp = 0;
@@ -279,7 +288,7 @@ export class Game {
     me.potionCd = 3;
     const heal = Math.round(d.maxHp * 0.45);
     me.hp = Math.min(d.maxHp, me.hp + heal);
-    this.text(me.x, me.y + 2.4, me.z, `+${heal}`, '#6dff7a', 20);
+    this.textMe(`+${heal}`, '#6dff7a', 20);
     play('potion');
     this.hooks.changed();
   }
@@ -320,7 +329,7 @@ export class Game {
             return true;
           }
           if (o.item) { p.bag.push(o.item); this.hooks.toast(o.item.name, RARITIES[o.item.rarity].color); play('loot'); }
-          if (o.gold) { p.gold += o.gold; this.text(o.x, me.y + 1.6, o.z, `+${o.gold} goud`, '#ffcf3e', 14); play('coin'); }
+          if (o.gold) { p.gold += o.gold; this.textMe(`+${o.gold} goud`, '#ffcf3e', 14); play('coin'); }
           if (o.potion) { p.potions += o.potion; this.hooks.toast('Drankje', '#ff6a88'); play('coin'); }
           this.scene.remove(o.mesh);
           M.dispose(o.mesh);
@@ -392,7 +401,7 @@ export class Game {
         const m = area.mobs.find((o) => !o.gone && dist(o, s) < o.r + 0.45);
         if (m) { this.damageMob(m); dead = true; }
       } else if (!dead && !me.dodge && dist(me, s) < 0.75) {
-        this.hurtPlayer(s.dmg, s.level);
+        this.hurtPlayer(s.dmg, s.level, { x: s.x - s.vx, z: s.z - s.vz });
         dead = true;
       }
       if (dead) { this.scene.remove(s.mesh); M.dispose(s.mesh); }
@@ -406,6 +415,10 @@ export class Game {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.06, 24), new THREE.MeshBasicMaterial({ color: '#ff2a1a', transparent: true, opacity, depthWrite: false }));
       mesh.add(m);
     }
+    // Een lage rand, zodat je het gevaar ook ziet zonder naar je voeten te kijken.
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.9, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#ff5a2a', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    rim.position.y = 0.45;
+    mesh.add(rim);
     mesh.position.set(x, this.area.heightAt(x, z) + 0.08, z);
     this.scene.add(mesh);
     this.marks.push({ x, z, r, delay, dmg, level, t: 0, mesh });
@@ -420,7 +433,7 @@ export class Game {
       if (k.t !== Infinity) {
         play('slam');
         this.shake = Math.max(this.shake, 0.35);
-        if (dist(k, this.me) < k.r + 0.2) this.hurtPlayer(k.dmg, k.level);
+        if (dist(k, this.me) < k.r + 0.2) this.hurtPlayer(k.dmg, k.level, k);
       }
       this.scene.remove(k.mesh);
       M.dispose(k.mesh);
@@ -499,7 +512,7 @@ export class Game {
       else {
         m.t -= dt;
         walk(m.face, 21);
-        if (!m.hit && gap < 2.4) { m.hit = true; this.hurtPlayer(m.dmg * 1.4, m.level); }
+        if (!m.hit && gap < 2.4) { m.hit = true; this.hurtPlayer(m.dmg * 1.4, m.level, m); }
         if (m.t <= 0) m.state = 'chase';
       }
     } else if (m.wind > 0) {
@@ -509,7 +522,7 @@ export class Game {
         if (m.def.shot && !m.boss) {
           this.shoot(m, a, 11, m.def.shot, { dmg: m.dmg, level: m.level });
           play('shoot');
-        } else if (gap < m.def.range + 0.7) this.hurtPlayer(m.dmg, m.level);
+        } else if (gap < m.def.range + 0.7) this.hurtPlayer(m.dmg, m.level, m);
       }
     } else {
       m.face = a;
@@ -539,8 +552,8 @@ export class Game {
     const { me, area } = this;
     this.time += dt;
     this.shake = Math.max(0, this.shake - dt * 1.6);
+    if (me.hurtFrom && (me.hurtFrom.t -= dt) <= 0) me.hurtFrom = null;
     if (me.dead) {
-      me.model.rotation.x = Math.max(-Math.PI / 2, me.model.rotation.x - dt * 4);
       if ((me.dead -= dt) <= 0) {
         me.dead = 0;
         me.hp = this.d.maxHp;
@@ -554,7 +567,7 @@ export class Game {
     if (area.kind === 'world') {
       for (const s of area.spawns) {
         const gap = dist(s, me);
-        if (!s.mob && gap < ACTIVE && (!s.respawn || (this.time > s.respawn && gap > 16))) this.spawnMob(s);
+        if (!s.mob && gap < ACTIVE && (!s.respawn || (this.time > s.respawn && gap > 32))) this.spawnMob(s);
         else if (s.mob && gap > ACTIVE + 30 && s.mob.state !== 'chase') { this.removeMob(s.mob); }
       }
       const zone = Math.hypot(me.x, me.z) < 24 ? 'dorp' : zoneAt(me.x, me.z);

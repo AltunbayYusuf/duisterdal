@@ -1,6 +1,6 @@
 # Duisterdal
 
-Een 3D action-RPG in pixelstijl voor de browser: een open eiland, vier kerkers met eindbazen, levels, stats en gear.
+Een first-person 3D action-RPG in pixelstijl voor de browser: een open eiland, vier kerkers met eindbazen, levels, stats en gear.
 
 ## Spelen
 
@@ -9,12 +9,11 @@ Een 3D action-RPG in pixelstijl voor de browser: een open eiland, vier kerkers m
 | Toets | Actie |
 | --- | --- |
 | ZQSD / WASD / pijltjes | Lopen |
-| Muis, linkermuisknop | Richten, aanvallen |
-| Spatie | Wegrollen (even onraakbaar) |
+| Muis, linkermuisknop | Rondkijken, aanvallen |
+| Spatie | Wegduiken (even onraakbaar) |
 | E | Praten, openen, binnengaan |
 | F | Drankje |
 | I, M, Esc | Tas, kaart, menu |
-| Rechtermuisknop slepen, scrollen | Camera draaien, zoomen |
 
 Je voortgang wordt in de browser bewaard.
 

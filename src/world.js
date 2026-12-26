@@ -135,7 +135,7 @@ export function buildWorld() {
   // Dorp
   for (const [x, z, rot, roof] of [[-13, -13, 0.6, '#b5482f'], [13, -13, -0.6, '#3f6fa3'], [-15, 12, 2.2, '#7a5a9a'], [15, 12, -2.2, '#b5482f']]) {
     place(M.houseParts(roof), x, z, rot);
-    solid(x, z, 3.5);
+    solid(x, z, 4.3);
   }
   place(M.fountainParts(), 0, 0);
   solid(0, 0, 2.4);
@@ -166,6 +166,15 @@ export function buildWorld() {
     solid(d.x, d.z - 0.8, 1);
     things.push({ type: 'dungeon', zone: id, x: d.x, z: d.z + 1.2, r: 3, label: d.name, prompt: `binnengaan (level ${d.levels[0]}+)` });
   }
+
+  // Wolken
+  const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, fog: false }), 70);
+  for (let i = 0; i < 70; i++) {
+    const m = new THREE.Matrix4().makeScale(14 + rng() * 22, 2.5, 9 + rng() * 14);
+    m.setPosition((rng() - 0.5) * 560, 55 + rng() * 14, (rng() - 0.5) * 560);
+    clouds.setMatrixAt(i, m);
+  }
+  group.add(clouds);
 
   const free = (x, z, m) => Math.hypot(x, z) > VILLAGE + m && heightAt(x, z) > 0 && dungeonSpots.every((s) => Math.hypot(x - s.x, z - s.z) > 7 + m);
   const randomSpot = (m, r = 0.8) => {

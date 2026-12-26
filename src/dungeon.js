@@ -6,6 +6,7 @@ import { pick, randInt, noise } from './util.js';
 import * as M from './models.js';
 
 export const TILE = 2;
+const HEIGHT = 5.6; // hoog genoeg voor de grootste baas
 
 export function buildDungeon(zoneId, playerLevel, cleared) {
   const zone = ZONES[zoneId], def = zone.dungeon;
@@ -49,9 +50,10 @@ export function buildDungeon(zoneId, playerLevel, cleared) {
     return im;
   };
   instanced(new THREE.BoxGeometry(TILE, 0.4, TILE), floors, def.floor, -0.2);
-  instanced(new THREE.BoxGeometry(TILE, 1.5, TILE), walls, def.wall, 0.75);
+  instanced(new THREE.BoxGeometry(TILE, HEIGHT, TILE), walls, def.wall, HEIGHT / 2);
+  instanced(new THREE.BoxGeometry(TILE, 0.4, TILE), floors, def.wall, HEIGHT + 0.2);
   if (torches.length) {
-    const im = new THREE.InstancedMesh(M.boxes([[0.14, 0.6, 0.14, 0, 0.8, 1.1, '#5a3a1c'], [0.26, 0.32, 0.26, 0, 1.25, 1.1, '#ffb03e']]), new THREE.MeshBasicMaterial({ vertexColors: true }), torches.length);
+    const im = new THREE.InstancedMesh(M.boxes([[0.14, 0.6, 0.14, 0, 2, 1.1, '#5a3a1c'], [0.26, 0.32, 0.26, 0, 2.45, 1.1, '#ffb03e']]), new THREE.MeshBasicMaterial({ vertexColors: true }), torches.length);
     torches.forEach(([x, y], i) => {
       o.position.set((x + 0.5) * TILE, 0, (y + 0.5) * TILE);
       o.updateMatrix();
@@ -67,10 +69,13 @@ export function buildDungeon(zoneId, playerLevel, cleared) {
     const [x, z] = center(room);
     const level = () => randInt(...def.levels) + bonus;
     if (room.type === 'start') {
+      // De uitgang ligt achter je als je binnenkomt.
+      const [nx, nz] = center(map.rooms[1]);
+      const ex = x - Math.sign(nx - x) * 4, ez = z - Math.sign(nz - z) * 4;
       const m = M.mesh(M.exitParts(), false);
-      m.position.set(x, 0, z - 3);
+      m.position.set(ex, 0, ez);
       group.add(m);
-      things.push({ type: 'exit', x, z: z - 3, r: 2, label: 'Uitgang', prompt: 'terug naar buiten' });
+      things.push({ type: 'exit', x: ex, z: ez, r: 2, label: 'Uitgang', prompt: 'terug naar buiten' });
     } else if (room.type === 'mobs') {
       const count = randInt(4, 6);
       for (let i = 0; i < count; i++) {
@@ -92,6 +97,6 @@ export function buildDungeon(zoneId, playerLevel, cleared) {
       packs.push({ x, z, boss: def.boss, level: def.bossLevel + bonus });
     }
   }
-  const [sx, sz] = center(map.rooms[0]);
-  return { kind: 'dungeon', zone: zoneId, group, heightAt: () => 0, blocked, los, things, packs, bossSpot, map, seen: new Uint8Array(w * h), spawn: { x: sx, z: sz + 1.5 } };
+  const [sx, sz] = center(map.rooms[0]), [nx, nz] = center(map.rooms[1]);
+  return { kind: 'dungeon', zone: zoneId, group, heightAt: () => 0, blocked, los, things, packs, bossSpot, map, seen: new Uint8Array(w * h), spawn: { x: sx, z: sz, face: Math.atan2(nx - sx, nz - sz) } };
 }
