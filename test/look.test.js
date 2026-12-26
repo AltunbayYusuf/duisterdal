@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spikeFilter } from '../src/look.js';
+import { limiter } from '../src/look.js';
 
-const run = (moves) => moves.map(spikeFilter());
+const run = (moves, max) => moves.map(limiter(max));
+const degrees = (moves) => Math.abs(run(moves, 70).reduce((a, b) => a + b, 0)) * 0.0024 * (180 / Math.PI);
 
-test('een losse uitschieter van de muis telt niet mee', () => {
-  assert.deepEqual(run([3, 4, 5, -420, 4, 3]), [3, 4, 5, 0, 4, 3]);
-  assert.deepEqual(run([0, 0, 600, 2]), [0, 0, 0, 2]);
+test('een sprong van de muis draait het beeld nauwelijks', () => {
+  assert.ok(degrees([3, 4, 5, -600, 4, 3]) < 4);
+  assert.ok(degrees([20, 30, 40, -600, -600, -600]) < 25); // drie na elkaar, tegen de richting in
 });
 
 test('gewone en snelle bewegingen blijven gelijk', () => {
-  const slow = [1, -2, 5, 12, 20, 14, 3], fast = [10, 40, 90, 160, 220, 180, 60];
-  assert.deepEqual(run(slow), slow);
-  assert.deepEqual(run(fast), fast);
+  const upDown = [2, 8, 20, 35, 50, 30, 10, -5, -20, -45, -60, -30], fast = [10, 40, 90, 160, 180, 120, 60];
+  assert.deepEqual(run(upDown, 70), upDown);
+  assert.deepEqual(run(fast, 180), fast);
 });

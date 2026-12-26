@@ -98,7 +98,7 @@ export class UI {
         <li><kbd>ZQSD</kbd> lopen, <kbd>◀</kbd> <kbd>▶</kbd> draaien</li><li><kbd>Muis</kbd> rondkijken, <kbd>linkermuisknop</kbd> aanvallen</li>
         <li><kbd>Spatie</kbd> wegduiken: je bent dan even onraakbaar</li><li><kbd>F</kbd> drankje</li><li><kbd>E</kbd> praten, openen, binnengaan</li>
         <li><kbd>I</kbd> personage en tas</li><li><kbd>M</kbd> kaart</li></ul><label class="sens">Muisgevoeligheid <input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="${this.actions.sens()}"></label>
-        <button class="wide" data-close>Verder spelen</button><button class="wide" data-mute>Geluid aan of uit</button><button class="wide bad" data-reset>${this.sure ? 'Zeker? Klik nog eens om alles te wissen' : 'Opnieuw beginnen'}</button>`;
+        <button class="wide" data-close>Verder spelen</button><button class="wide" data-mute>Geluid aan of uit</button><button class="wide bad" data-reset>${this.sure ? 'Zeker? Klik nog eens om alles te wissen' : 'Opnieuw beginnen'}</button><p class="hint">Versie ${__VERSION__}</p>`;
     }
     $('panel').innerHTML = html;
     $('panel').className = this.panel;

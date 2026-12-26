@@ -1,11 +1,14 @@
-// Browsers sturen met een vastgezette muis soms één losse, veel te grote beweging door.
-// Dit filter laat zo'n uitschieter vallen, maar een echte snelle draai komt er wel door.
-export function spikeFilter() {
-  let recent = 0;
+// Browsers sturen met een vastgezette muis soms plots veel te grote bewegingen door, ook
+// meerdere na elkaar en vaak in de omgekeerde richting. Een echte hand versnelt geleidelijk:
+// elke stap mag daarom maar beperkt groter zijn dan de vorige, en nooit groter dan `max` pixels.
+const START = 25;
+
+export function limiter(max) {
+  let last = 0;
   return (v) => {
-    const size = Math.abs(v);
-    const spike = size > 90 && size > recent * 4 + 60;
-    recent = recent * 0.6 + Math.min(size, 200) * 0.4;
-    return spike ? 0 : v;
+    const same = Math.sign(v) === Math.sign(last);
+    const allowed = Math.min(max, START + (same ? Math.abs(last) * 2 : 0));
+    last = Math.max(-allowed, Math.min(allowed, v));
+    return last;
   };
 }

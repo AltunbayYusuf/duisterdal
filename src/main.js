@@ -8,7 +8,7 @@ import { newPlayer } from './rules.js';
 import { zoneAt } from './world.js';
 import { unlock, toggleMute } from './audio.js';
 import { clamp } from './util.js';
-import { spikeFilter } from './look.js';
+import { limiter } from './look.js';
 import { handModel, dispose } from './models.js';
 
 const SAVE = 'duisterdal-save-1';
@@ -112,7 +112,7 @@ const lock = async () => {
     if (e.name === 'NotSupportedError') try { await canvas.requestPointerLock(); } catch { /* niet beschikbaar */ }
   }
 };
-const smoothX = spikeFilter(), smoothY = spikeFilter();
+const smoothX = limiter(180), smoothY = limiter(70);
 document.addEventListener('pointerlockchange', () => {
   if (locked()) return;
   attacking = false;
