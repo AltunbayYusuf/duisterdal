@@ -183,3 +183,17 @@ test('elke kerkerkamer is bereikbaar vanaf de start', () => {
     for (let x = 0; x < m.w; x++) assert.ok(!m.open[x] && !m.open[(m.h - 1) * m.w + x]);
   }
 });
+
+test('een reservekopie gaat heen en terug, en een vreemd bestand wordt geweigerd', async () => {
+  const S = await import('../src/core/save.js'), p = R.newPlayer('jager', 'Zoë <b>');
+  R.addXp(p, 900);
+  p.gold = 777; p.spoils = { wolvenvacht: 3 };
+  p.bag.push(R.makeItem(5, 'episch', { cls: 'jager' }));
+  assert.equal(S.copyName(p), 'duisterdal-zoeb-level-' + p.level + '.json');
+  const back = S.readCopy(S.copyText(p));
+  assert.deepEqual([back.level, back.gold, back.spoils, back.bag.length], [p.level, 777, { wolvenvacht: 3 }, 1]);
+  assert.equal(back.name, 'Zoë b', 'opmaak hoort er niet in');
+  for (const bad of ['', 'hallo', '{}', '[]', 'null', '{"v":2,"level":3}', '{"v":2,"level":3,"cls":"koning","bag":[]}', '{"v":2,"level":999,"cls":"jager","bag":[]}', '{"v":2,"level":3,"cls":"jager","bag":[{"slot":"weapon","kind":"kanon","rarity":"x"}]}']) assert.equal(S.readCopy(bad), null, bad);
+  assert.equal(S.copyAge({ copied: { at: 0 } }, 3 * 864e5), 'van 3 dagen geleden');
+  assert.ok(S.copyDue({ level: 9, time: 6000 }) && !S.copyDue({ level: 9, time: 6000, copied: { time: 3000 } }) && !S.copyDue({ level: 2, time: 9000 }));
+});

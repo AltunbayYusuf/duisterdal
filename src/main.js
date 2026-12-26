@@ -10,7 +10,7 @@ import { EYE } from './game/player.js';
 import { moodFor } from './game/mood.js';
 import { Sound } from './core/audio.js';
 import { Input } from './core/input.js';
-import { loadOptions, saveOptions, saveSlot } from './core/save.js';
+import { copyDue, loadOptions, saveOptions, saveSlot } from './core/save.js';
 import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
 import { Title } from './ui/title.js';
@@ -167,6 +167,7 @@ function start(n, player) {
     map, options,
     opened: () => { input.clear(); input.unlock(); audio.play('open'); },
     closed: () => { audio.play('close'); input.clear(); input.lock(); },
+    save,
     quit: () => { save(); game = null; location.reload(); },
     fullscreen: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
     report: () => `Muis vast: ${input.couldLock ? 'ja' : 'nee'}. Sprongen tegengehouden: ${input.turnX.jumps + input.turnY.jumps} (grootste ${Math.max(input.turnX.biggest, input.turnY.biggest)}). Traagste beeldje: ${Math.round(slowest)} ms. Graphics: ${QUALITY[stage.quality].name.toLowerCase()}.`,
@@ -194,6 +195,8 @@ function start(n, player) {
   setInterval(() => { if (game) { if (!game.dungeon) explore(game.p, game.me.x, game.me.z); } }, 700);
   setInterval(save, 10000);
   save();
+  navigator.storage?.persist?.().catch(() => {}); // vraagt de browser om dit spel niet zelf op te ruimen
+  if (copyDue(player)) setTimeout(() => { if (game && !panels.name) hud.tip('Je spel staat alleen in deze browser. Druk op Esc en bewaar een reservekopie, dan raak je het nooit kwijt.'); }, 16000);
 }
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => { audio?.hush(document.hidden); if (document.hidden) save(); });

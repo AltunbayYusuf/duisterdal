@@ -10,6 +10,7 @@ import * as kitchen from '../game/cooking.js';
 import * as trade from '../game/trade.js';
 import { buyMap, mapPrice } from '../game/hunt.js';
 import { BAG_STEP, CRAFTS, DROPS, ELIXIRS, ELIXIR_POINTS, FEATHER_MAX, SPOILS, TROPHY, spoilValue } from '../data/spoils.js';
+import { copyAge, saveCopy } from '../core/save.js';
 import { canEnter, cleared, clockTime, hardDef, modsFor } from '../game/hard.js';
 import { ACHIEVEMENTS, NPCS, PETS, QUESTS } from '../data/quests.js';
 import { BOSSES, MOBS } from '../data/mobs.js';
@@ -195,6 +196,7 @@ export class Panels {
     schermvullend() { this.on.fullscreen(); },
     getallen() { this.on.option('numbers', !this.on.options.numbers); },
     stoppen() { this.on.quit(); },
+    kopie() { this.on.save(); saveCopy(this.g.p); this.on.save(); this.refresh(); },
   };
 
   // ---------- Tas ----------
@@ -321,10 +323,10 @@ export class Panels {
   optText(k, v) { v = Number(v); return k === 'fov' ? `${v} graden` : k === 'sens' ? num(v) : `${Math.round(v * 100)}%`; }
   menu() {
     const o = this.on.options, range = (k, name, a, b, step) => `<label><span>${name}</span><input type="range" data-opt="${k}" min="${a}" max="${b}" step="${step}" value="${o[k]}"><output>${this.optText(k, o[k])}</output></label>`;
-    return `<div class="cols"><section><div class="row">${button('Verder spelen', 'sluit', '', { cls: 'gold big' })}</div><h3>Instellingen</h3><div class="opts">${range('sens', 'Muisgevoeligheid', 0.2, 3, 0.1)}${range('volume', 'Geluid', 0, 1, 0.05)}${range('music', 'Muziek', 0, 1, 0.05)}${range('fov', 'Kijkhoek', 60, 100, 1)}${range('shake', 'Schudden van het beeld', 0, 1, 0.1)}
+    return `<div class="cols"><section><div class="row">${button('Verder spelen', 'sluit', '', { cls: 'gold big' })}${button('Volledig scherm', 'schermvullend', '', { cls: 'big' })}</div><h3>Instellingen</h3><div class="opts">${range('sens', 'Muisgevoeligheid', 0.2, 3, 0.1)}${range('volume', 'Geluid', 0, 1, 0.05)}${range('music', 'Muziek', 0, 1, 0.05)}${range('fov', 'Kijkhoek', 60, 100, 1)}${range('shake', 'Schudden van het beeld', 0, 1, 0.1)}
       <label><span>Graphics</span><span class="seg">${[['auto', 'Automatisch'], ...Object.entries(QUALITY).map(([k, q]) => [k, q.name])].map(([k, n]) => `<button class="${o.quality === k ? 'on' : ''}" data-do="kwaliteit" data-arg="${k}">${n}</button>`).join('')}</span></label>
       <label><span>Schadegetallen</span><span class="seg"><button class="${o.numbers ? 'on' : ''}" data-do="getallen">${o.numbers ? 'Aan' : 'Uit'}</button></span></label></div>
-      <div class="row">${button('Volledig scherm', 'schermvullend')}${button('Bewaren en stoppen', 'stoppen', '', { cls: 'bad' })}</div><p class="dim">Je spel wordt vanzelf bewaard. Versie ${__VERSION__}.<br>${this.on.report()}</p></section>
+      <div class="row">${button('Reservekopie maken', 'kopie')}${button('Bewaren en stoppen', 'stoppen', '', { cls: 'bad' })}</div><p class="dim">Je spel wordt vanzelf bewaard, maar alleen in deze browser. Een reservekopie komt als bestand bij je downloads. Je laadt die in op het startscherm, ook op een andere computer. ${this.g.p.copied ? `De laatste is ${copyAge(this.g.p)}.` : 'Je hebt er nog geen.'}<br>Versie ${__VERSION__}. ${this.on.report()}</p></section>
       <section><h3>Toetsen</h3><ul class="keys">${KEYS.map(([k, t]) => `<li><kbd>${k}</kbd><span>${t}</span></li>`).join('')}</ul></section></div>`;
   }
 

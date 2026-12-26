@@ -3,7 +3,7 @@ import { CLASSES } from '../data/classes.js';
 import { WEAPONS } from '../data/items.js';
 import { OUTPOSTS } from '../data/zones.js';
 import { newPlayer, respec } from '../game/rules.js';
-import { SLOTS_N, deleteSlot, loadSlot, saveSlot } from '../core/save.js';
+import { SLOTS_N, copyAge, deleteSlot, loadSlot, readCopy, saveCopy, saveSlot } from '../core/save.js';
 import { heroModel } from '../gfx/gear.js';
 import { drawModel, skillColor, skillIcon } from '../gfx/icons.js';
 import { button } from './parts.js';
@@ -17,6 +17,7 @@ export class Title {
     Object.assign(this, { el, start, view: 'plekken', sure: 0, cls: 'krijger', name: '' });
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { this[b.dataset.do]?.(b.dataset.arg); } });
     el.addEventListener('input', (e) => { if (e.target.id === 'name') this.name = e.target.value; });
+    el.addEventListener('change', async (e) => { if (e.target.id === 'copy' && e.target.files[0]) this.read(await e.target.files[0].text()); });
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && this.view === 'nieuw') this.begin(); });
     this.saves = Array.from({ length: SLOTS_N }, (_, i) => loadSlot(i + 1));
     this.render();
@@ -37,10 +38,10 @@ export class Title {
   slots() {
     return `<p>Zeven gebieden, zeven eindbazen en een put zonder bodem.</p><div class="slots">${this.saves.map((p, i) => {
       const n = i + 1;
-      if (!p) return `<div class="save empty"><b>Plek ${n}</b><span>Nog leeg</span>${button('Nieuw avontuur', 'nieuw', n, { cls: 'gold' })}</div>`;
+      if (!p) return `<div class="save empty"><b>Plek ${n}</b><span>${this.bad === n ? 'Dit bestand is geen kopie van Duisterdal' : 'Nog leeg'}</span>${button('Nieuw avontuur', 'nieuw', n, { cls: 'gold' })}${button('Reservekopie laden', 'laad', n, { cls: 'plain' })}</div>`;
       const c = CLASSES[p.cls];
-      return `<div class="save"><canvas data-hero="${n}" width="150" height="190"></canvas><b>${esc(p.name)}</b><span>Level ${p.level}${p.needsClass ? ', kies nog een class' : ` ${c.name.toLowerCase()}`}</span><small>${p.needsClass ? 'Je spel uit de vorige versie' : `${p.home === 'dorp' ? 'Duisterdal' : OUTPOSTS[p.home]?.name || 'Duisterdal'}, ${p.bosses.length}/7 eindbazen, ${played(p.time)}`}</small>${button('Verder spelen', 'verder', n, { cls: 'gold' })}${button(this.sure === n ? 'Zeker? Dit kan niet terug' : 'Wissen', 'wis', n, { cls: this.sure === n ? 'bad' : 'plain' })}</div>`;
-    }).join('')}</div>`;
+      return `<div class="save"><canvas data-hero="${n}" width="150" height="190"></canvas><b>${esc(p.name)}</b><span>Level ${p.level}${p.needsClass ? ', kies nog een class' : ` ${c.name.toLowerCase()}`}</span><small>${p.needsClass ? 'Je spel uit de vorige versie' : `${p.home === 'dorp' ? 'Duisterdal' : OUTPOSTS[p.home]?.name || 'Duisterdal'}, ${p.bosses.length}/7 eindbazen, ${played(p.time)}`}</small><small class="copy">${p.needsClass ? '' : p.copied ? `Reservekopie ${copyAge(p)}` : 'Nog geen reservekopie'}</small>${button('Verder spelen', 'verder', n, { cls: 'gold' })}<div class="pair">${p.needsClass ? '' : button('Kopie bewaren', 'kopie', n, { cls: 'plain' })}${button(this.sure === n ? 'Zeker? Dit kan niet terug' : 'Wissen', 'wis', n, { cls: this.sure === n ? 'bad' : 'plain' })}</div></div>`;
+    }).join('')}</div><input id="copy" type="file" accept=".json,application/json" hidden>`;
   }
 
   create() {
@@ -62,6 +63,14 @@ export class Title {
     this.old = p;
     this.name = '';
     this.view = 'nieuw';
+    this.render();
+  }
+  /** Reservekopie als bestand bewaren, of er een laden op een lege plek. */
+  kopie(n) { const p = this.saves[n - 1]; saveCopy(p); saveSlot(Number(n), p); this.render(); }
+  laad(n) { this.n = Number(n); this.bad = 0; this.el.querySelector('#copy').click(); }
+  read(text) {
+    const p = readCopy(text);
+    if (p) { this.saves[this.n - 1] = p; saveSlot(this.n, p); } else this.bad = this.n;
     this.render();
   }
   wis(n) {

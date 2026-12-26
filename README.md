@@ -37,7 +37,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 | I, K, J, M | Tas, held, logboek, kaart |
 | Esc | Menu |
 
-Je voortgang wordt in de browser bewaard, op drie plekken.
+Je voortgang wordt in de browser bewaard, op drie plekken. Met een reservekopie zet je een spel in een bestand, om het later of op een andere computer weer te laden.
 
 ## Zelf bouwen
 
