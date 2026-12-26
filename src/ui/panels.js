@@ -25,15 +25,19 @@ import { setPet } from '../game/allies.js';
 import { itemColor } from '../game/loot.js';
 import { QUALITY } from '../gfx/stage.js';
 import { heroModel } from '../gfx/gear.js';
-import { dishIcon, drawModel, elixirIcon, fishIcon, homeIcon, houseIcon, rodIcon, skillColor, skillIcon, spoilIcon, thingIcon } from '../gfx/icons.js';
+import { dishIcon, drawModel, elixirIcon, fishIcon, homeIcon, houseIcon, projectIcon, rodIcon, skillColor, skillIcon, spoilIcon, thingIcon } from '../gfx/icons.js';
 import { HOME_PRICE, REST, ROOMS } from '../data/home.js';
-import { goals, icon, known, label, places } from './map.js';
+import { BLESSINGS, DAY, PARTS, PROJECTS, RANKS } from '../data/village.js';
+import * as V from '../game/village.js';
+import { answer, bless, invest } from '../game/mayor.js';
+import { goals, icon, label, places } from './map.js';
+import { known } from '../game/fog.js';
 import { button, coin, cost, describe, describeSpoil, dps, ess, meter, num, slot, spoilSlot } from './parts.js';
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
-const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde', huurling: 'Huurling' };
+const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde', huurling: 'Huurling', dorp: 'Het dorp laten groeien' };
 export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['V', 'je huurling'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
-const DOES = { shop: ['Kopen en verkopen', 'kopen'], smith: ['Gear verbeteren, of maken van je buit', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'], hire: ['Inhuren, gear geven en verhalen', 'huur'] };
+const DOES = { shop: ['Kopen en verkopen', 'kopen'], smith: ['Gear verbeteren, of maken van je buit', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'], hire: ['Inhuren, gear geven en verhalen', 'huur'], town: ['Het dorp laten groeien', 'dorp'], bless: ['Een zegen vragen', 'zegen'], quiz: ['Het raadsel van vandaag', 'raadsel'] };
 
 export class Panels {
   /** on: { closed(), opened(name), quit(), option(key, value), report(), fullscreen(), map: canvas } */
@@ -119,7 +123,7 @@ export class Panels {
       const i = this.items.get(item.dataset.item), { p } = this.g, worn = Object.values(p.gear).includes(i), act = item.dataset.do, price = { koop: R.buyPrice, topstuk: trade.warePrice }[act];
       const merc = (act === 'mercAan' || act === 'mercUit') && this.data, who = merc ? { ...p, ...team.asPlayer(p, merc) } : p;
       if (merc && i) html = describe(who, i, { worn: act === 'mercUit', worth: true, of: MERCS[merc].short, hint: act === 'mercUit' ? 'Klik om terug te nemen.' : `Klik om aan ${MERCS[merc].short} te geven. Rechtsklik: op slot.` });
-      else if (i) html = describe(p, i, { worn, price: price?.(i), worth: !['verkoop', 'terug', 'koop', 'topstuk'].includes(act), hint: { topstuk: 'Klik om te kopen.', kijk: 'Dit maakt Bram ervan.', draag: 'Klik om aan te trekken. Rechtsklik: op slot. Shift en klik: afbreken.', uit: 'Klik om uit te doen.', koop: 'Klik om te kopen.', verkoop: `Klik om te verkopen voor ${fmt(R.sellPrice(i))} goud.`, terug: `Klik om terug te kopen voor ${fmt(R.sellPrice(i))} goud.`, breek: `Klik om af te breken: ${R.salvageValue(i)} essentie.`, bewaar: 'Klik om op te bergen.', haal: 'Klik om in je tas te stoppen.' }[item.dataset.do] });
+      else if (i) html = describe(p, i, { worn, price: price?.(i), worth: !['verkoop', 'terug', 'koop', 'topstuk'].includes(act), hint: { topstuk: 'Klik om te kopen.', kijk: 'Dit maakt Bram ervan.', draag: 'Klik om aan te trekken. Rechtsklik: op slot. Shift en klik: afbreken.', uit: 'Klik om uit te doen.', koop: 'Klik om te kopen.', verkoop: `Klik om te verkopen voor ${fmt(R.cash(p, R.sellPrice(i)))} goud.`, terug: `Klik om terug te kopen voor ${fmt(R.uncash(p, R.sellPrice(i)))} goud.`, breek: `Klik om af te breken: ${R.salvageValue(i)} essentie.`, bewaar: 'Klik om op te bergen.', haal: 'Klik om in je tas te stoppen.' }[item.dataset.do] });
     } else if (spoil) html = describeSpoil(this.g.p, spoil.dataset.spoil, { buit: 'Klik: alles verkopen. Shift en klik: één stuk. Rechtsklik: op slot.', buitTerug: 'Klik om terug te kopen.' }[spoil.dataset.do] || (this.name === 'tas' ? 'Rechtsklik: op slot, dan gaat het niet mee als je alles verkoopt.' : ''));
     else if (this.name === 'kaart' && e.target.id === 'bigmap') html = this.mapTip(e);
     else if (tip) html = tip.dataset.tip;
@@ -141,6 +145,9 @@ export class Panels {
     mercUit(slotName) { const { g } = this; if (team.takeItem(g.p, this.data, slotName)) { g.sound('equip'); g.changed(); } else g.ui.msg('Je tas is vol.', '#ff8a6a'); },
     mercBest() { const { g } = this, n = team.giveBest(g.p, this.data); if (!n) return; g.sound('equip'); g.changed(); g.ui.msg(`${MERCS[this.data].short} trekt ${n} ${n > 1 ? 'stukken' : 'stuk'} aan.`, '#9be88a'); },
     sluit() { this.close(); },
+    bouw(id) { if (invest(this.g, id) === PARTS) this.close(); },
+    zegen(id) { bless(this.g, id); },
+    raad(text) { const quiz = answer(this.g, text); if (quiz) this.did = { quiz }; },
     tab(t) { this.tab[this.name + (this.data ?? '')] = t; this.sel = null; },
     open(n) { this.open(n); },
     draag(id, e) {
@@ -256,7 +263,7 @@ export class Panels {
     return `<nav class="tabs">${list.map(([id, n]) => `<button class="${id === t ? 'on' : ''}" data-do="tab" data-arg="${id}">${n}</button>`).join('')}</nav>`;
   }
   reward(q) {
-    const r = R.questReward(q), out = [`${fmt(r.xp)} XP`, coin(r.gold)];
+    const r = R.questReward(q, this.g.p), out = [`${fmt(r.xp)} XP`, coin(r.gold)];
     if (r.essence) out.push(ess(r.essence));
     if (r.potions) out.push(`${r.potions} levensdrankjes`);
     if (r.skill) out.push(`<b class="gold">${r.skill} ${r.skill > 1 ? 'vaardigheidspunten' : 'vaardigheidspunt'}</b>`);
@@ -292,7 +299,7 @@ export class Panels {
   /** Alle soorten buit; wat je nog niet hebt, is een schim. */
   lootBook() {
     const { p } = this.g, group = (z) => Object.keys(SPOILS).filter((id) => (z === 'schat' ? SPOILS[id].value : SPOILS[id].zone === z));
-    const card = (id) => { const s = SPOILS[id], n = p.found[id]; return n ? `<div class="card fish loot done" data-spoil="${id}"><img src="${spoilIcon(id)}" alt=""><b style="color:${RARITIES[s.rare].color}">${s.name}</b><small>${n} gevonden, ${fmt(spoilValue(id))} goud</small></div>` : `<div class="card fish loot off"><img src="${spoilIcon(id)}" alt=""><b>???</b><small>${RARITIES[s.rare].name.toLowerCase()}${s.trophy ? ', van een reus of baas' : ''}</small></div>`; };
+    const card = (id) => { const s = SPOILS[id], n = p.found[id]; return n ? `<div class="card fish loot done" data-spoil="${id}"><img src="${spoilIcon(id)}" alt=""><b style="color:${RARITIES[s.rare].color}">${s.name}</b><small>${n} gevonden, ${fmt(R.cash(p, spoilValue(id)))} goud</small></div>` : `<div class="card fish loot off"><img src="${spoilIcon(id)}" alt=""><b>???</b><small>${RARITIES[s.rare].name.toLowerCase()}${s.trophy ? ', van een reus of baas' : ''}</small></div>`; };
     return `<div class="scroll">${[...STORY.map((z) => [z, ZONES[z].name]), ['schat', 'Schatten uit kisten']].map(([z, n]) => `<h3>${n}</h3><div class="grid4">${group(z).map(card).join('')}</div>`).join('')}</div>`;
   }
   fishBook() {
@@ -352,7 +359,7 @@ export class Panels {
     let html = '';
     if (this.view === 'begin') {
       const quests = list.map(({ id: q, q: d, state }) => `<button class="line ${state}" data-do="opdracht" data-arg="${q}"><i>${state === 'ready' ? '?' : state === 'open' ? '!' : '...'}</i><span>${esc(d.name)}<small>${state === 'ready' ? 'Klaar, haal je beloning' : state === 'open' ? `Nieuwe opdracht, level ${d.level}${d.main ? ', hoofdverhaal' : ''}` : 'Mee bezig'}</small></span></button>`).join('');
-      html = `<p class="say">"${esc(this.line)}"</p>${quests}${n.does === 'shop' && trade.loose(p).length ? `<button class="line serve" data-do="alleBuit"><i>&gt;</i><span>Verkoop al mijn buit<small>${fmt(trade.worth(p, trade.loose(p)))} goud, trofeeën hou je</small></span></button>` : ''}${serve ? `<button class="line serve" data-do="zicht" data-arg="${serve[1]}"><i>&gt;</i><span>${serve[0]}</span></button>` : ''}<button class="line" data-do="sluit"><i>x</i><span>Tot ziens</span></button>`;
+      html = `<p class="say">"${esc(this.line)}"</p>${quests}${n.does === 'shop' && trade.loose(p).length ? `<button class="line serve" data-do="alleBuit"><i>&gt;</i><span>Verkoop al mijn buit<small>${fmt(trade.worth(p, trade.loose(p)))} goud, trofeeën hou je</small></span></button>` : ''}${serve ? `<button class="line serve" data-do="${serve[1] === 'dorp' ? 'open' : 'zicht'}" data-arg="${serve[1]}"><i>&gt;</i><span>${serve[0]}</span></button>` : ''}<button class="line" data-do="sluit"><i>x</i><span>Tot ziens</span></button>`;
     } else if (this.view === 'opdracht') {
       const q = Q.questDef(p, this.sel), state = Q.questState(p, this.sel);
       html = `<h3>${esc(q.name)} <small>level ${q.level}</small></h3><p class="say">"${esc(q.text)}"</p>${this.goalsOf(this.sel)}<h3>Beloning</h3>${this.reward(q)}<div class="row">${state === 'open' ? button('Aannemen', 'neem', this.sel, { cls: 'gold big' }) : state === 'ready' ? button('Beloning ophalen', 'lever', this.sel, { cls: 'gold big' }) : ''}${button('Terug', 'zicht', 'begin')}</div>${p.level < q.level - 1 && state === 'open' ? '<p class="bad">Dit is nog zwaar voor je level. Je kunt de opdracht wel alvast aannemen.</p>' : ''}`;
@@ -362,6 +369,29 @@ export class Panels {
       html = `<h3>${esc(q.name)}</h3><p class="say">"${esc(q.done || 'Goed gedaan!')}"</p>${this.reward(q)}${r.item ? `<div class="got">${slot(r.item)}<span style="color:${itemColor(r.item)}">${esc(r.item.name)}</span></div>` : ''}<div class="row">${more ? button(`Volgende: ${esc(more.q.name)}`, 'opdracht', more.id, { cls: 'gold' }) : ''}${button('Terug', 'zicht', 'begin')}</div>`;
     } else return `<div class="service">${button('Terug', 'zicht', 'begin')}${this[`d_${this.view}`]()}</div>`;
     return `<div class="talk">${who}<section>${html}</section></div>`;
+  }
+
+  // ---------- Het dorp dat meegroeit ----------
+  /** Bij een bouwplaats staat dat bouwwerk vooraan, bij Alva gewoon de hele lijst. */
+  dorp() {
+    const { p } = this.g, n = V.count(p), next = RANKS[V.rank(p) + 1], tax = V.taxPerDay(p), first = PROJECTS[this.data] ? this.data : null, at = (id) => (id === first ? -1 : V.built(p, id) ? 1 : 0);
+    const card = (id) => {
+      const q = PROJECTS[id], k = V.parts(p, id), done = k >= PARTS, miss = V.missing(p, id), price = V.partPrice(id);
+      return `<div class="card room lot${done ? ' done' : miss ? ' off' : ''}${id === first ? ' sel' : ''}"><img src="${projectIcon(id)}" alt=""><div><b style="color:${q.color}">${q.name}</b><span class="pipsrow">${Array.from({ length: PARTS }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</span><small>${q.text}</small><small class="gives">${q.gives}.</small></div>${done ? '<small class="ok">Staat in het dorp</small>' : miss ? `<small class="bad">Maak eerst nog ${miss} ${miss > 1 ? 'andere bouwwerken' : 'ander bouwwerk'} af</small>` : button(`${k ? `Betaal deel ${k + 1} van ${PARTS}` : 'Begin met bouwen'} ${cost(price, 0, p)}`, 'bouw', id, { cls: 'gold', off: p.gold < price })}</div>`;
+    };
+    return `<div class="town"><section><h3>Duisterdal is ${V.rankTitle(p)}</h3>${meter(n, V.IDS.length)}<small>${next ? `Nog ${next.at - n} ${next.at - n > 1 ? 'bouwwerken' : 'bouwwerk'} en het is ${V.rankTitle(p, 1)}.` : 'Groter wordt het niet. Mooier ook niet.'}</small></section><section><h3>${n ? `${fmt(tax)} goud belasting per dag` : 'Nog geen belasting'}</h3><small>${n ? `In de kas naast het dorpshuis zit nu ${fmt(V.taxNow(p))} goud. Een dag duurt ${DAY / 60} minuten, en na twee dagen is de kas vol.` : 'Elk bouwwerk brengt belasting op. Die haal je op uit de kas naast het dorpshuis.'}</small></section></div>
+      <div class="scroll grid3 rooms">${[...V.IDS].sort((a, b) => at(a) - at(b)).map(card).join('')}</div>`;
+  }
+  d_zegen() {
+    const { p } = this.g, on = p.bless;
+    return `<h3>Een zegen vragen</h3><p>Broeder Anselm vraagt er niets voor. Een zegen werkt een dag lang, dat is ${DAY / 60} minuten, en je kunt er één tegelijk hebben.</p>${on ? `<p class="ok">${on.name}: nog ${Math.ceil((on.until - p.time) / 60)} minuten.</p>` : ''}<div class="grid3">${Object.entries(BLESSINGS).map(([id, b]) => `<div class="card${on?.id === id ? ' done' : ''}"><b style="color:${b.color}">${b.name}</b><small>${b.text}</small>${button(on?.id === id ? 'Opnieuw vragen' : 'Vraag deze zegen', 'zegen', id, { cls: 'gold' })}</div>`).join('')}</div>`;
+  }
+  d_raadsel() {
+    const { p } = this.g, was = this.did?.quiz, r = V.quizReward(p.level);
+    if (was) return was.ok ? `<h3>Goed geraden!</h3><p class="say">"${pick(['Zie je wel. Lezen helpt.', 'Heel goed. Ik zet je naam op het bord.', 'Dat had zelfs Dirk niet geweten. Nou ja, Dirk weet niets.'])}"</p><div class="reward"><b>+${fmt(was.xp)} XP</b>${ess(was.essence)}</div>` : `<h3>Dat is het niet</h3><p class="say">"Het goede antwoord was: ${was.right.charAt(0).toLowerCase()}${was.right.slice(1)}. Morgen heb ik een nieuw raadsel voor je."</p>`;
+    if (!V.quizReady(p)) return `<h3>Tot morgen</h3><p class="say">"Eén raadsel per dag. Anders gaat het te hard."</p><p class="dim">Over ${Math.ceil((p.village.quiz - p.time) / 60)} minuten heeft Juf Roza een nieuw raadsel.</p>`;
+    const { q, answers } = V.question(p);
+    return `<h3>Het raadsel van vandaag</h3><p class="say">"${q}"</p>${answers.map((x) => `<button class="line" data-do="raad" data-arg="${esc(x)}"><i>?</i><span>${x}</span></button>`).join('')}<p class="dim">Je mag één keer raden. Het goede antwoord levert ${fmt(Math.round(r.xp * R.xpNeeded(p.level)))} XP en ${r.essence} essentie op.</p>`;
   }
 
   // ---------- Huurlingen ----------
@@ -406,7 +436,7 @@ export class Panels {
   }
   /** Verkopen: buit en gear, elk met een knop voor alles tegelijk. */
   selling() {
-    const { p } = this.g, list = trade.spoilsOf(p), sum = trade.worth(p, trade.loose(p)), low = town.junk(p), high = town.junk(p, 'episch'), total = (l) => l.reduce((s, i) => s + R.sellPrice(i), 0);
+    const { p } = this.g, list = trade.spoilsOf(p), sum = trade.worth(p, trade.loose(p)), low = town.junk(p), high = town.junk(p, 'episch'), total = (l) => l.reduce((s, i) => s + R.cash(p, R.sellPrice(i)), 0);
     return `<h3>Buit <small>klik verkoopt alles van die soort, shift en klik één stuk</small></h3><div class="bag wide">${list.map((id) => spoilSlot(p, id, { do: 'buit' })).join('') || '<p class="dim">Je hebt geen buit bij je. Vijanden en schatkisten laten die vallen.</p>'}</div>
       ${list.length ? `<div class="row">${button(`Alle buit verkopen ${coin(sum)}`, 'alleBuit', '', { cls: 'gold', off: !sum, tip: 'Trofeeën van reuzen en bazen en wat je op slot zet (rechtsklik) blijven in je tas.' })}</div>` : ''}
       <h3>Gear</h3><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'verkoop', up: R.isUpgrade(p, i) })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div>
@@ -429,7 +459,7 @@ export class Panels {
     const i = this.items.get(this.sel);
     let side = '<p class="dim">Kies iets om te verbeteren. Elke plus geeft 7% meer kracht, tot +10. Vanaf +4 heb je ook essentie nodig.</p>';
     if (i) {
-      const c = R.upgradePrice(i), max = i.plus >= R.MAX_PLUS, a = R.itemStats(i), b = R.itemStats({ ...i, plus: i.plus + 1 }), names = { dmg: 'Schade', armor: 'Pantser', hp: 'Leven', mana: 'Mana', spell: 'Vaardigheden %', haste: 'Snelheid %', critdmg: 'Kritieke schade %' };
+      const c = R.upgradePrice(i, p), max = i.plus >= R.MAX_PLUS, a = R.itemStats(i), b = R.itemStats({ ...i, plus: i.plus + 1 }), names = { dmg: 'Schade', armor: 'Pantser', hp: 'Leven', mana: 'Mana', spell: 'Vaardigheden %', haste: 'Snelheid %', critdmg: 'Kritieke schade %' };
       side = `<div class="got">${slot(i)}<h3 style="color:${itemColor(i)}">${esc(i.name)} +${i.plus}</h3></div>${max ? '<p class="gold">Beter dan dit wordt het niet.</p>' : `<dl class="mini">${Object.keys(a).map((k) => `<dt>${names[k]}</dt><dd>${num(a[k])} <span class="up">naar ${num(b[k])}</span></dd>`).join('')}</dl>${button(`Verbeter naar +${i.plus + 1} ${cost(c.gold, c.essence, p)}`, 'verbeter', i.id, { cls: 'gold big' })}`}`;
     }
     return `${nav}<div class="cols"><section class="scroll">${this.pickItems()}</section><section>${side}</section></div>`;
@@ -437,7 +467,7 @@ export class Panels {
   /** Gear die Bram van je buit maakt, per gebied. Je ziet vooraf precies wat je krijgt. */
   crafting() {
     const { p } = this.g, ids = trade.knownCrafts(p);
-    const card = (id) => { const i = R.craftItem(p, id), can = trade.canCraft(p, id), price = R.craftPrice(id); this.items.set(i.id, i); return `<div class="card recipe${can ? ' done' : ''}">${slot(i, { do: 'kijk', up: R.isUpgrade(p, i) })}<div><b style="color:${itemColor(i)}">${esc(i.name)}</b><small>${RARITIES[i.rarity].name}${CRAFTS[id].set ? `, een deel dat je nog mist` : ''}${p.crafted[id] ? ', al eens gemaakt' : ''}</small><ul>${Object.entries(CRAFTS[id].need).map(([k, n]) => { const h = trade.have(p, k); return `<li class="${h >= n ? 'ok' : ''}" data-spoil="${k}"><img src="${spoilIcon(k)}" alt="">${SPOILS[k].name} ${Math.min(h, 99)}/${n}</li>`; }).join('')}</ul></div>${button(cost(price, 0, p), 'maak', id, { cls: can ? 'gold' : '', off: !can || p.gold < price })}</div>`; };
+    const card = (id) => { const i = R.craftItem(p, id), can = trade.canCraft(p, id), price = R.craftPrice(id, p); this.items.set(i.id, i); return `<div class="card recipe${can ? ' done' : ''}">${slot(i, { do: 'kijk', up: R.isUpgrade(p, i) })}<div><b style="color:${itemColor(i)}">${esc(i.name)}</b><small>${RARITIES[i.rarity].name}${CRAFTS[id].set ? `, een deel dat je nog mist` : ''}${p.crafted[id] ? ', al eens gemaakt' : ''}</small><ul>${Object.entries(CRAFTS[id].need).map(([k, n]) => { const h = trade.have(p, k); return `<li class="${h >= n ? 'ok' : ''}" data-spoil="${k}"><img src="${spoilIcon(k)}" alt="">${SPOILS[k].name} ${Math.min(h, 99)}/${n}</li>`; }).join('')}</ul></div>${button(cost(price, 0, p), 'maak', id, { cls: can ? 'gold' : '', off: !can || p.gold < price })}</div>`; };
     return `<p class="dim">Breng Bram je buit en hij maakt er iets van. Ga met je muis over het plaatje om te zien wat je krijgt, en over de buit om te zien waar je die vindt.</p><div class="scroll">${STORY.filter((z) => ids.some((id) => CRAFTS[id].zone === z)).reverse().map((z) => `<h3>${ZONES[z].name} <small>gear van level ${ZONES[z].levels[1] + 1}</small></h3><div class="grid2">${ids.filter((id) => CRAFTS[id].zone === z).map(card).join('')}</div>`).join('')}</div>`;
   }
   d_betover() {
@@ -455,7 +485,7 @@ export class Panels {
     const { p } = this.g, nav = this.tabs([['vis', 'Vis verkopen'], ['hengel', 'Hengels']], 'vis'), t = this.tab[this.name + this.data], list = kitchen.fishIn(p).sort((a, b) => FISH[b].price - FISH[a].price);
     if (!p.rod) return '<p class="dim">Help Teun eerst met zijn opdracht. Daarna krijg je je eerste hengel.</p>';
     if (t === 'hengel') return `${nav}<div class="grid3">${RODS.map((r, n) => (r ? `<div class="card"><img class="rod" src="${rodIcon(n)}" alt=""><b style="color:${r.color}">${r.name}</b><small>${r.text}</small>${p.rod === n ? '<small class="ok">Hier vis je mee</small>' : p.rod > n ? '<small class="dim">Je hebt een betere</small>' : p.level < r.level ? `<small class="bad">Vanaf level ${r.level}</small>` : button(cost(r.price, 0, p), 'hengel', n, { cls: 'gold' })}</div>` : '')).join('')}</div>`;
-    return `${nav}${list.length ? `<div class="row">${button('Gewone en zeldzame vis verkopen', 'vangst', '', { cls: 'gold', off: !list.some((k) => FISH[k].rare < 2), tip: 'Epische en legendarische vissen blijven in je tas.' })}</div><div class="grid2">${list.map((id) => `<div class="ware fish"><img src="${fishIcon(id)}" alt=""><span style="color:${RARE[FISH[id].rare][1]}">${FISH[id].name}<small>je hebt er ${p.pantry[id]}, per stuk ${FISH[id].price} goud</small></span>${button('1', 'vis', `${id}:1`)}${p.pantry[id] > 1 ? button('Alles', 'vis', `${id}:999`) : ''}</div>`).join('')}</div>` : '<p class="dim">Je hebt geen vis bij je. Ga aan het water staan, kijk ernaar en druk op E. In elk gebied zwemmen andere vissen, en ook in de zee.</p>'}<p class="dim">Je kunt vis ook gebruiken om te koken.</p>`;
+    return `${nav}${list.length ? `<div class="row">${button('Gewone en zeldzame vis verkopen', 'vangst', '', { cls: 'gold', off: !list.some((k) => FISH[k].rare < 2), tip: 'Epische en legendarische vissen blijven in je tas.' })}</div><div class="grid2">${list.map((id) => `<div class="ware fish"><img src="${fishIcon(id)}" alt=""><span style="color:${RARE[FISH[id].rare][1]}">${FISH[id].name}<small>je hebt er ${p.pantry[id]}, per stuk ${R.cash(p, FISH[id].price)} goud</small></span>${button('1', 'vis', `${id}:1`)}${p.pantry[id] > 1 ? button('Alles', 'vis', `${id}:999`) : ''}</div>`).join('')}</div>` : '<p class="dim">Je hebt geen vis bij je. Ga aan het water staan, kijk ernaar en druk op E. In elk gebied zwemmen andere vissen, en ook in de zee.</p>'}<p class="dim">Je kunt vis ook gebruiken om te koken.</p>`;
   }
   /** Kookvuur in het dorp en de kampen. */
   koken() {

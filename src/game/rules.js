@@ -3,6 +3,7 @@ import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TY
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
 import { BAG_STEP, CRAFTS, ELIXIR_POINTS } from '../data/spoils.js';
 import { ZONES } from '../data/zones.js';
+import { bonus as townBonus, bountyFactor, sellFactor, smithFactor } from './village.js';
 import { pick, weighted, clamp } from '../core/util.js';
 
 export const BAG_SIZE = 40;
@@ -149,7 +150,7 @@ export function craftItem(p, id) {
   for (const [k, roll] of c.set ? [['main', 1.2], ['vit', 1.2], SET_AFFIX[slot]] : Object.entries(c.affixes)) { const key = k === 'main' ? cls.main : k; affixes[key] = affixValue(key, ilvl, roll); }
   return { id: newId(), slot, kind, ilvl, rarity: c.rare, affixes, plus: 0, name: c.set ? `${base} ${SETS[c.set].of}` : c.of ? `${base} ${c.of}` : c.name, craft: id, ...(c.set ? { set: c.set } : {}) };
 }
-export const craftPrice = (id) => Math.round(((4 + 2.6 * craftLevel(id)) * RARITIES[CRAFTS[id].rare].price * 0.9) / 5) * 5;
+export const craftPrice = (id, p) => Math.round(((4 + 2.6 * craftLevel(id)) * RARITIES[CRAFTS[id].rare].price * 0.9 * smithFactor(p)) / 5) * 5;
 
 /** De basiswaarden van een voorwerp, inclusief zeldzaamheid en smid-upgrades. */
 export function itemStats(item) {
@@ -195,9 +196,13 @@ export function itemPower(item, cls) {
 /** Wat Bram van je buit maakte, brengt half zoveel op: je maakt het om te dragen. */
 export const sellPrice = (i) => Math.round((6 + i.ilvl * 3.9) * RARITIES[i.rarity].price * (1 + i.plus * 0.2) * (i.craft ? 0.5 : 1));
 export const buyPrice = (i) => Math.round(sellPrice(i) * 2.7);
+/** Wat een winkel jou voor een bedrag aan spullen geeft, en wat terugkopen kost. Met een marktplein is dat meer. */
+export const cash = (p, v) => Math.floor(v * sellFactor(p) + 1e-6);
+export const uncash = (p, v) => Math.ceil(v * sellFactor(p) - 1e-6);
 export const salvageValue = (i) => Math.round(RARITIES[i.rarity].essence * (1 + i.ilvl * 0.03) + i.plus * 2);
-export const upgradePrice = (i) => ({
-  gold: Math.round((12 + i.ilvl * 7) * (1 + i.plus * 0.9) * (0.8 + RARITIES[i.rarity].price * 0.12)),
+/** Met de grote smeltoven in het dorp werkt Bram goedkoper, maar nooit voor minder dan je er bij verkoop aan overhoudt. */
+export const upgradePrice = (i, p) => ({
+  gold: Math.max(Math.round((12 + i.ilvl * 7) * (1 + i.plus * 0.9) * (0.8 + RARITIES[i.rarity].price * 0.12) * smithFactor(p)), cash(p, sellPrice({ ...i, plus: i.plus + 1 })) - cash(p, sellPrice(i)) + 1),
   essence: i.plus < 4 ? 0 : Math.round((i.plus - 3) * (2 + RARITY_ORDER.indexOf(i.rarity) * 2)),
 });
 export const enchantPrice = (i) => ({ gold: 20 + i.ilvl * 12, essence: 5 + Math.round(i.ilvl * 0.5) + RARITY_ORDER.indexOf(i.rarity) * 3 });
@@ -230,6 +235,7 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
     bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
     rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
     copied: null, spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null, riddles: {}, pages: [], mercs: {}, hire: null,
+    village: { paid: {}, tax: 0, quiz: 0, asked: 0 }, bless: null,
     quests: { active: {}, done: [], bounties: 0, offers: {}, track: null }, abyss: 0, clock: 0.3, time: 0, home: 'dorp', seen: {}, tips: {}, bonusSkill: 0,
   };
 }
@@ -293,7 +299,7 @@ export function setCounts(p) {
   return n;
 }
 
-/** Rekent alles samen: class, punten, talenten, gear, sets en eten. */
+/** Rekent alles samen: class, punten, talenten, gear, sets, eten, zegen en het dorp. */
 export function derive(p) {
   const c = CLASSES[p.cls];
   const t = { armorPct: 0, dmgPct: 0, takenPct: 0, critdmg: 0, crit: 0, haste: 0, spell: 0, leech: 0, cdr: 0, mana: 0, manaPct: 0, regen: 0, thorns: 0, fire: 0, ice: 0, poison: 0, shock: 0, speed: 0, gold: 0, magic: 0, xp: 0, pierce: 0, pet: 0, elite: 0, burn: 0, chill: 0, manashield: 0, back: 0, venom: 0, dodge: 0 };
@@ -326,6 +332,8 @@ export function derive(p) {
   }
   if (p.food) for (const [k, v] of Object.entries(p.food.bonus)) add(k, v);
   if (p.rest) add('xp', p.rest.xp);
+  if (p.bless) for (const [k, v] of Object.entries(p.bless.bonus)) add(k, v);
+  for (const [k, v] of Object.entries(townBonus(p))) add(k, v);
   const home = p.house?.items || {};
   if (home.boekenkast) add('xp', 5);
   if (home.standbeeld) add('gold', 10);
@@ -408,7 +416,7 @@ export const isUpgrade = (p, item) => {
 };
 
 /** Beloning van een opdracht in echte getallen. */
-export function questReward(q) {
-  return { ...q.reward, xp: Math.round((q.reward.xp || 0) * xpNeeded(q.level)), gold: Math.round((q.reward.gold || 0) * (12 + q.level * 9)) };
+export function questReward(q, p) {
+  return { ...q.reward, xp: Math.round((q.reward.xp || 0) * xpNeeded(q.level)), gold: Math.round((q.reward.gold || 0) * (12 + q.level * 9) * (q.bounty ? bountyFactor(p) : 1)) };
 }
 export { ITEM_TYPES, SLOTS };

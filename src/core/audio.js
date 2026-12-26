@@ -94,6 +94,9 @@ const SOUNDS = {
   close: (s) => { s.noise(0.09, { type: 'bandpass', f: 1600, to: 800, v: 0.18 }); s.tone(440, 330, 0.07, { type: 'triangle', v: 0.08 }); },
   dig: (s) => { for (const at of [0, 0.14, 0.27]) s.noise(0.16, { f: 480, to: 140, v: 0.65, at }); },
   // Geheimen in de kerkers
+  // Het dorp
+  klok: (s) => { for (const [f, v] of [[262, 0.3], [524, 0.16], [629, 0.12], [786, 0.08], [1048, 0.05]]) s.tone(f, f * 0.997, 2.6, { type: 'sine', v }); s.noise(0.04, { ...SHARP, f: 2200, v: 0.12 }); },
+  vuurpijl: (s) => { s.noise(0.5, { type: 'bandpass', f: 900, to: 2600, q: 3, v: 0.16, a: 0.2 }); s.noise(0.5, { f: 900, to: 90, v: 0.5, at: 0.5 }); s.tone(90, 34, 0.35, { type: 'sine', v: 0.4, at: 0.5 }); for (let i = 0; i < 9; i++) s.noise(0.03, { ...SHARP, f: rand(3000, 6000), v: 0.14, at: 0.62 + i * rand(0.04, 0.08) }); },
   toon0: bell(523.3), toon1: bell(659.3), toon2: bell(784), toon3: bell(1046.5),
   gruis: (s) => { for (let i = 0; i < 7; i++) s.noise(0.03, { type: 'bandpass', f: rand(900, 2600), q: 2, v: rand(0.15, 0.4), at: i * rand(0.05, 0.09) }); },
   instort: (s) => { s.noise(1.1, { f: 900, to: 70, v: 0.9 }); s.tone(90, 28, 0.6, { type: 'sine', v: 0.6 }); for (let i = 0; i < 9; i++) s.noise(0.06, { type: 'bandpass', f: rand(300, 1400), q: 1.6, v: 0.5, at: 0.15 + i * 0.09 }); },
@@ -133,7 +136,7 @@ const SOUNDS = {
 const BOOST = {
   swing: 2.8, hit: 3, heavy: 2.6, crit: 2.3, hurt: 2.8, block: 2.8, parry: 1.6, raise: 1.6, bow: 2.6, draw: 2, crossbow: 2.3, cast: 2.6, throw: 2.4, thunk: 2.4, die: 1.8, grunt: 2.3, gob: 1.5, whoosh: 1.6, ice: 1.6, blink: 1.7, spikes: 2.2, zap: 1.4,
   step: 2.2, jump: 1.7, land: 1.5, dash: 2.8, wade: 2, splash: 1.3, coin: 2, buy: 1.8, bag: 2.4, eat: 2.2, equip: 2.8, crate: 2.6, pot: 1.6, salvage: 2.2, key: 1.3, screech: 2.3, metal: 2.4, rattle: 1.6, creak: 1.6, buzz: 1.4, click: 2.2, open: 2.4, close: 2.4, nope: 1.6,
-  gruis: 2.2, plaat: 2.4, draai: 1.6, toon0: 1.4, toon1: 1.4, toon2: 1.4, toon3: 1.4,
+  klok: 1.5, vuurpijl: 1.6, gruis: 2.2, plaat: 2.4, draai: 1.6, toon0: 1.4, toon1: 1.4, toon2: 1.4, toon3: 1.4,
   drip: 2, whisper: 1.4, cricket: 1.4, gate: 0.55, death: 0.8, roar: 0.9, ghost: 0.6, moan: 0.75, owl: 0.6, shrine: 0.8, anvil: 0.7, howl: 0.7, frog: 0.7, hiss: 0.8, charge: 0.8,
 };
 /** Wat je af en toe hoort per gebied: [overdag], [’s nachts]. */

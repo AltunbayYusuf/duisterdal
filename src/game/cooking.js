@@ -48,7 +48,7 @@ export function sellFish(g, id, n = 1) {
   const { p } = g, k = Math.min(n, p.pantry[id] || 0);
   if (!FISH[id] || k <= 0) return 0;
   use(p, id, k);
-  const sum = FISH[id].price * k;
+  const sum = R.cash(p, FISH[id].price * k);
   p.gold += sum;
   g.tally('gold', sum);
   g.sound('coin');

@@ -8,6 +8,7 @@ import { HARD } from '../data/hard.js';
 import { TS } from '../world/dungeon.js';
 import { npcMark, questGoal, tracked } from '../game/quests.js';
 import { MEDALS, medalOf, title } from '../game/glide.js';
+import { known } from '../game/fog.js';
 import { TAU, clamp, hash } from '../core/util.js';
 
 const COLOR = { [T.GRASS]: [104, 172, 74], [T.DIRT]: [150, 112, 72], [T.SAND]: [226, 206, 142], [T.SNOW]: [238, 244, 250], [T.STONE]: [132, 132, 138], [T.COBBLE]: [166, 158, 148], [T.MUD]: [98, 86, 56], [T.SANDSTONE]: [204, 166, 96], [T.ICE]: [168, 220, 246], [T.LAVA]: [255, 106, 20], [T.MAGMA]: [150, 58, 34], [T.ASH]: [92, 82, 88], [T.CRYSTAL]: [200, 80, 240] };
@@ -32,22 +33,6 @@ export function buildMap(t) {
   x.putImageData(img, 0, 0);
   return c;
 }
-
-// ---------- Wat je al ontdekt hebt ----------
-const FOG = 24, FN = SIZE / FOG;
-/** Onthoudt waar je geweest bent; geeft true als er iets nieuws bij is. */
-export function explore(p, x, z) {
-  if (p.fog?.length !== FN * FN) p.fog = '0'.repeat(FN * FN);
-  const ci = (x + HALF) / FOG, cj = (z + HALF) / FOG;
-  let out = null;
-  for (let j = Math.floor(cj - 2.6); j <= cj + 2.6; j++) for (let i = Math.floor(ci - 2.6); i <= ci + 2.6; i++) {
-    if (i < 0 || j < 0 || i >= FN || j >= FN || Math.hypot(i + 0.5 - ci, j + 0.5 - cj) > 2.7) continue;
-    if (p.fog[j * FN + i] === '0') (out ||= [...p.fog])[j * FN + i] = '1';
-  }
-  if (out) p.fog = out.join('');
-  return !!out;
-}
-export const known = (p, x, z) => p.fog?.[Math.floor((z + HALF) / FOG) * FN + Math.floor((x + HALF) / FOG)] === '1';
 
 // ---------- Tekens ----------
 /** Kleine pixeltekens, los van een lettertype. */

@@ -14,7 +14,8 @@ import { copyDue, loadOptions, saveOptions, saveSlot } from './core/save.js';
 import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
 import { Title } from './ui/title.js';
-import { buildMap, explore } from './ui/map.js';
+import { buildMap } from './ui/map.js';
+import { explore } from './game/fog.js';
 import { clamp, lerp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
@@ -25,7 +26,7 @@ let stage, world, map, game, hud, panels, view, input, audio, slot = 0;
 const save = () => {
   if (!game) return;
   const { me, p, dungeon } = game;
-  p.at = dungeon || me.dead || game.trans ? null : { x: Math.round(me.x * 10) / 10, z: Math.round(me.z * 10) / 10, yaw: me.yaw };
+  p.at = dungeon || me.dead || game.trans ? null : { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, z: Math.round(me.z * 10) / 10, yaw: me.yaw };
   saveSlot(slot, p);
 };
 
@@ -161,7 +162,7 @@ function start(n, player) {
   // Het spel praat met het scherm via dit doorgeefluik.
   const ui = new Proxy({}, { get: (_, k) => (k === 'open' ? (name, data) => panels.open(name, data) : k === 'changed' ? () => { panels?.refresh(); save(); } : (...a) => { hud?.[k](...a); }) });
   game = new Game({ stage, player, ui, audio, world, look: (yaw, pitch) => { input.yaw = yaw; input.pitch = pitch; } });
-  if (player.at && Math.hypot(player.at.x, player.at.z) < 350) game.put(player.at.x, player.at.z, player.at.yaw);
+  if (player.at && Math.hypot(player.at.x, player.at.z) < 350) game.put(player.at.x, player.at.z, player.at.yaw, player.at.y);
   hud = new Hud(game, { map, options });
   panels = new Panels(game, {
     map, options,

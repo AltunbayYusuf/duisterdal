@@ -5,6 +5,7 @@ import { CRAFTS, SPOILS, spoilSource, spoilValue } from '../data/spoils.js';
 import { BOSSES, GIANTS, MOBS } from '../data/mobs.js';
 import { CLASSES } from '../data/classes.js';
 import { itemColor } from '../game/loot.js';
+import { sellFactor } from '../game/village.js';
 import { itemIcon, spoilIcon, thingIcon } from '../gfx/icons.js';
 import { escapeHtml as esc, fmt } from '../core/util.js';
 
@@ -21,9 +22,9 @@ export function slot(item, o = {}) {
 export const spoilSlot = (p, id, o = {}) => `<button class="slot${p.kept[id] ? ' lock' : ''}" style="--c:${RARITIES[SPOILS[id].rare].color}" data-spoil="${id}"${o.do ? ` data-do="${o.do}" data-arg="${o.arg ?? id}"` : ''}><img src="${spoilIcon(id)}" alt="${esc(SPOILS[id].name)}"><i>${o.n ?? p.spoils[id]}</i></button>`;
 /** Uitleg van een stuk buit: waar het vandaan komt, wat het waard is en wat je ermee kunt. */
 export function describeSpoil(p, id, hint = '') {
-  const s = SPOILS[id], n = p.spoils[id] || 0, from = spoilSource(id).map((m) => MOBS[m].name), t = s.trophy, v = spoilValue(id), makes = Object.keys(CRAFTS).filter((c) => CRAFTS[c].need[id]);
+  const s = SPOILS[id], n = p.spoils[id] || 0, from = spoilSource(id).map((m) => MOBS[m].name), t = s.trophy, v = spoilValue(id) * sellFactor(p), makes = Object.keys(CRAFTS).filter((c) => CRAFTS[c].need[id]);
   return `<h4 style="color:${RARITIES[s.rare].color}">${esc(s.name)}</h4><small>${RARITIES[s.rare].name}, ${t ? `trofee van ${esc((GIANTS[t] || BOSSES[t]).name)}` : from.length ? `van: ${esc(from.join(', '))}` : 'uit schatkisten en van schatgoblins'}</small>
-    <p class="price">${coin(v)}${n > 1 ? `<small> per stuk, samen ${fmt(v * n)}</small>` : ''}</p>${makes.length ? `<p>Bram maakt er dit van: ${makes.map((c) => `<b>${esc(craftName(c))}</b>`).join(', ')}.</p>` : '<p class="dim">Alleen goed om te verkopen.</p>'}
+    <p class="price">${coin(Math.floor(v + 1e-6))}${n > 1 ? `<small> per stuk, samen ${fmt(Math.floor(v * n + 1e-6))}</small>` : ''}</p>${makes.length ? `<p>Bram maakt er dit van: ${makes.map((c) => `<b>${esc(craftName(c))}</b>`).join(', ')}.</p>` : '<p class="dim">Alleen goed om te verkopen.</p>'}
     ${p.kept[id] ? '<p class="dim">Op slot: gaat niet mee als je alles verkoopt.</p>' : ''}${hint ? `<p class="dim">${hint}</p>` : ''}`;
 }
 /** Naam van een recept, los van je class. */
@@ -63,7 +64,7 @@ export function describe(p, item, o = {}) {
     ${item.craft ? '<p class="dim">Gemaakt door Smid Bram, van je eigen buit.</p>' : ''}
     ${w && !own ? `<p class="down">Een ${CLASSES[p.cls].name.toLowerCase()} is hier minder goed mee.</p>` : ''}
     ${o.worn ? `<p class="dim">${o.of ? `${o.of} draagt dit nu.` : 'Dit draag je nu.'}</p>` : `<ul class="cmp">${compare(p, item) || '<li class="dim">Even goed als wat je nu draagt</li>'}</ul>`}
-    ${o.price ? `<p class="price">${coin(o.price)}</p>` : o.worth ? `<p class="price"><small>Waard bij verkoop</small> ${coin(R.sellPrice(item))}</p>` : ''}${item.lock ? '<p class="dim">Op slot: wordt niet verkocht of afgebroken.</p>' : ''}${o.hint ? `<p class="dim">${o.hint}</p>` : ''}`;
+    ${o.price ? `<p class="price">${coin(o.price)}</p>` : o.worth ? `<p class="price"><small>Waard bij verkoop</small> ${coin(R.cash(p, R.sellPrice(item)))}</p>` : ''}${item.lock ? '<p class="dim">Op slot: wordt niet verkocht of afgebroken.</p>' : ''}${o.hint ? `<p class="dim">${o.hint}</p>` : ''}`;
 }
 export const coin = (n) => `<span class="coin"><img src="${thingIcon('goud')}" alt="">${fmt(n)}</span>`;
 export const ess = (n) => `<span class="coin ess"><img src="${thingIcon('essentie')}" alt="">${fmt(n)}</span>`;

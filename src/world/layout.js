@@ -73,13 +73,23 @@ export const VILLAGE = {
   radius: 36,
   npcs: { alva: [0, -13, 0], bram: [15.4, -8.5, -1.2], mira: [-14.6, -7.6, 1.2], olle: [-13.6, 9.8, 1.9], joris: [16.6, 11.4, -1.9], zeno: [-9.6, -20.5, 0.5], lyra: [11, -21, -0.5], dirk: [25.6, -20.6, -1.3], jet: [21.2, -20.8, 1.2], linde: [23.9, -17.4, 3.1], snik: [21.8, -23.6, 0.6] },
   mercs: [23.4, -20.4],
+  // Nieuwe bewoners staan bij hun gebouw, zodra dat er is
+  town: { nel: [8.4, -8.4, 0], anselm: [-24.1, -19.7, 1.57], roza: [7.6, -30.9, 0] },
   board: [5.6, -11, -0.3], cook: [-11.4, 5.2], own: [13.5, 23.5, 2], stash: [-9.4, 14.2, 2.4], stone: [-6.5, 3.5], fountain: [0, 0], spawn: [0, 9],
   houses: [ // x, z, breedte, diepte, soort, kwartslag
     [0, -19, 9, 7, 'hall', 0], [21, -11, 8, 7, 'smith', 3], [-20, -9, 7, 8, 'shop', 1], [-19, 13, 9, 9, 'inn', 1], [23, 13, 9, 7, 'stable', 3], [-13, -26, 6, 6, 'tower', 0], [15, -26, 6, 6, 'witch', 0],
     // Op de lege plekken staat jouw huis (own); de volgorde bepaalt hoe de andere huizen eruitzien.
-    null, [-8, 27, 6, 6, 'home', 2], [28, 1.5 - 10, 5, 6, 'home', 3], [-28, 2, 6, 6, 'home', 1], null, [-22, 25, 6, 6, 'home', 2],
+    null, [-8, 27, 6, 6, 'home', 2], [28, 1.5 - 10, 5, 6, 'home', 3], [-28, 2, 6, 6, 'home', 1], null, [-21, 22.8, 5.4, 5.4, 'home', 2],
   ],
 };
+/** Punten waar bewoners langs wandelen, en de voordeuren waar ze 's avonds naar binnen gaan. */
+export const SPOTS = [
+  [0, 6], [4.6, 5], [-4.8, 4.6], [6.6, 0], [-6.8, 0], [4.6, -4.6], [-4.8, -4.6], [0, -6.4], [0, -10.6], [3.4, -12.6], [-4, -13],
+  [11.4, 0], [17, 0], [23.6, 0], [30, 0], [-11.6, 0], [-17.4, 0], [-23, -1.8], [-26.2, -3.2], [0, 12], [0, 17.6], [0, 23.4], [0, 29.6],
+  [6.6, -15], [6.8, -21.6], [3.6, -28.8], [-6.8, -15], [-7, -22.4], [-3.4, -28.8], [-15.4, -19.6], [-12.4, -15.4], [12.6, -13], [12.4, -16], [15.2, -21.2],
+  [12, -5.4], [8.4, -4.8], [-8.2, -4.6], [-12, -4.6], [3.8, 12.6], [3.6, 8.8], [14.6, 6.6], [14.8, 14.2], [13.4, 17.8], [-11.4, 8], [-7.4, 11.6], [-6.8, 17.6], [-10.4, 19.4], [4, 26.8], [-3.6, 26.6], [25.2, 5.4], [31.4, 7],
+];
+export const DOORS = [[-8, 23.2], [26.2, -4.6], [-24.2, 2], [-21, 19.2], [-13.7, 13], [0, -14.8], [3.6, 31], [-29.5, -5.8]];
 export const ABYSS = { x: 27, z: -52 };
 /** Reuzen zwerven rond deze plekken. */
 export const GIANT_SPOTS = { knor: polar(330, 70), barg: polar(197, 208), krokomuil: polar(276, 212), sarluk: polar(334, 214), yetikoning: polar(22, 226), magmareus: polar(98, 238), alziend: polar(156, 232) };

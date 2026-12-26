@@ -164,3 +164,4 @@ dl.mini { display: grid; grid-template-columns: 1fr auto; gap: 1px 14px; margin:
 #panel.blad { width: min(640px, calc(100vw - 24px)); }
 .sheet { background: #e9dcb8; color: #33271a; padding: 16px 22px 14px; margin-bottom: 10px; clip-path: var(--nick); text-shadow: none; box-shadow: inset 0 0 40px #b89a5a66; } #panel .sheet h3 { color: #7a2f1c; margin: 0 0 6px; } .sheet p { font-size: 22px; line-height: 1.2; } .sheet small { color: #7a6a4a; }
 #panel.logboek .tabs button { padding: 5px 11px 7px; }
+#panel.dorp { width: min(1040px, calc(100vw - 24px)); } .town { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 14px; } .town h3 { margin: 0 0 6px; } .town small { display: block; color: var(--dim); line-height: 1.1; margin-top: 6px; } #panel .card .gives { color: #ffe08a; margin-top: 5px; } .card.lot b { display: inline; } .card.lot.sel { box-shadow: inset 0 0 0 3px var(--gold); } .card.lot.off { opacity: .7; }

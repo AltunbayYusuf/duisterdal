@@ -3,9 +3,10 @@
 // upgrade (n), sell (n), craft (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n). Beloning: xp en goud schalen met het level van de opdracht.
 
 import { MERCS } from './mercs.js';
+import { count as built } from '../game/village.js';
 
 export const NPCS = {
-  alva: { name: 'Burgemeester Alva', role: 'Burgemeester', lines: ['Duisterdal rekent op jou.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
+  alva: { name: 'Burgemeester Alva', role: 'Burgemeester', does: 'town', lines: ['Duisterdal rekent op jou.', 'Ik heb tekeningen liggen van wat dit dorp kan worden. Nu nog het goud.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
   bram: { name: 'Smid Bram', role: 'Smid', does: 'smith', lines: ['Een goed zwaard is het halve werk.', 'Breng me iets moois om op te slaan!', 'Breek je oude troep af, dan hou je essentie over.'], look: { skin: '#c98f64', cloth: '#5a3a24', hair: '#2d1c10', beard: '#2d1c10', bulky: true, weapon: 'hamer' } },
   mira: { name: 'Handelaar Mira', role: 'Winkel', does: 'shop', lines: ['Koopjes! Echte koopjes!', 'Drankjes op? Ik heb er genoeg.', 'Geen geld terug bij overlijden.'], look: { skin: '#e8b98f', cloth: '#3f7a5a', hair: '#c9883a' } },
   olle: { name: 'Waard Olle', role: 'Herberg', does: 'inn', lines: ['Stoofpot? Vandaag maar één oog erin.', 'Slapen kan boven. Snurken ook.', "'s Nachts lopen er doden over de weide. Slaap liever."], look: { skin: '#f0c8a0', cloth: '#a8542e', beard: '#b5651d', bulky: true, belly: true } },
@@ -20,6 +21,10 @@ export const NPCS = {
   ingrid: { name: 'Berggids Ingrid', role: 'Berghut', does: 'shop', zone: 'sneeuw', lines: ['Koud? Dit is zomer.', "Yeti's ruiken je van een kilometer ver."], look: { skin: '#f0d0b8', cloth: '#6b4a34', hair: '#f0d070', cape: '#e8e4dc', fur: true } },
   ferro: { name: 'Alchemist Ferro', role: 'Askamp', does: 'shop', zone: 'vulkaan', lines: ['Mijn wenkbrauwen? Die groeien wel terug.', 'Adem niet te diep in. Of beter: helemaal niet.'], look: { skin: '#b8825a', cloth: '#7a3a1c', hair: '#1a1a1a', goggles: true } },
   elara: { name: 'Paladijn Elara', role: 'Laatste Wacht', does: 'shop', zone: 'schaduw', lines: ['Wij zijn de laatste wacht. Achter ons is niemand meer.', 'Het licht houdt stand zolang wij dat doen.'], look: { skin: '#c98f64', cloth: '#e8e4dc', plate: '#e8bd4a', hair: '#f4e8c0', cape: '#f4f0e6', weapon: 'zwaard', shield: '#e8bd4a' } },
+  // Wie er komt wonen als het dorp groeit; project is het bouwwerk waar ze bij horen
+  nel: { name: 'Koopvrouw Nel', role: 'Markt', does: 'shop', project: 'markt', lines: ['Vers van de kar! Vraag niet van welke kar.', 'Mira en ik zijn geen vijanden. We zijn concurrenten. Dat is erger.', 'Kijken mag. Kopen moet.'], look: { skin: '#f0c8a0', cloth: '#c23a5a', hair: '#e8a03a', robe: true, chain: true } },
+  anselm: { name: 'Broeder Anselm', role: 'Kapel', does: 'bless', project: 'kapel', lines: ['Wees welkom, en veeg je voeten.', 'Het licht vraagt niets. Een kaars kopen mag natuurlijk wel.', 'Ik luid de klok zelf. Soms te vroeg. Sorry daarvoor.'], look: { skin: '#e8b98f', cloth: '#8a5a34', beard: '#c8c0b0', robe: true, hood: true, chain: true } },
+  roza: { name: 'Juf Roza', role: 'Bibliotheek', does: 'quiz', project: 'school', lines: ['Sst. Er wordt hier gelezen. Door mij.', 'Een boek terugbrengen kost niets. Een boek opeten wel.', 'Wie veel weet, wordt minder vaak opgegeten.'], look: { skin: '#a8734a', cloth: '#5a3a8a', hair: '#2a1a14', robe: true, goggles: true } },
   // De huurlingen bij het vuur achter de smidse
   ...Object.fromEntries(Object.entries(MERCS).map(([id, m]) => [id, { name: m.name, role: `Huurling, ${m.role.toLowerCase()}`, does: 'hire', lines: m.lines.idle, look: m.look }])),
 };
@@ -68,6 +73,9 @@ export const QUESTS = {
   // Huurlingen
   u1: { giver: 'olle', level: 5, when: (p) => p.level >= 4, name: 'Hulp te koop', text: 'Zie je dat vuur achter de smidse? Daar zitten mijn beste klanten. Vechtersbazen. Ze drinken veel, maar ze slaan hard. Voor goud gaan ze een dag met je mee. Voor niets doen ze niets, dus begin daar niet over. Probeer er eens een uit.', done: 'En? Leef je nog? Dan was het zijn geld waard. Hier, een deel van je goud terug. Van het huis.', goals: [{ type: 'hire', n: 1, label: 'Huur iemand in bij het vuur achter de smidse' }], reward: { xp: 0.4, gold: 6 } },
   u2: { giver: 'olle', after: 'u1', level: 8, name: 'Met zijn tweeën', text: 'Alleen een eindbaas verslaan is knap. Maar samen vertelt het veel beter aan de toog. Neem iemand mee een kerker in en versla de baas. En onthoud goed wie er het eerst wegliep.', done: 'Ha! En wie liep er het eerst weg? Niemand? Dan heb je goed gekozen.', goals: [{ type: 'duo', n: 1, label: 'Versla een eindbaas samen met een huurling' }], reward: { xp: 0.6, gold: 9, item: { type: 'ring', rarity: 'zeldzaam' } } },
+  n1: { giver: 'alva', level: 5, when: (p) => p.quests.done.includes('m2'), name: 'Een dorp met dromen', text: 'Kijk eens om je heen. Een fontein, een herberg en een dak dat lekt. Ik heb tekeningen liggen van wat Duisterdal kan worden. Tekeningen kosten niets, maar stenen wel. Als jij goud hebt, heb ik de handen. En het hoeft niet in een keer: je betaalt in vier delen.', done: 'Zie je ze staan kijken? Het is jaren geleden dat hier iets bijkwam. Dank je. Echt.', goals: [{ type: 'village', n: 1 }], reward: { xp: 0.6, gold: 6, essence: 10 } },
+  n2: { giver: 'alva', after: 'n1', level: 14, name: 'Groeipijn', text: 'Vorige week kende ik iedereen bij naam. Nu groet ik mensen die ik nog nooit gezien heb, en ze groeten terug! Laat ons nog wat groter worden. Vier bouwwerken, dan verander ik het bord aan de poort.', done: 'Ik heb het bord zelf geschilderd. Er zit een foutje in. Niet zeggen.', goals: [{ type: 'village', n: 4 }], reward: { xp: 0.8, gold: 14, essence: 40, item: { type: 'amulet', rarity: 'episch' } } },
+  n3: { giver: 'alva', after: 'n2', level: 26, name: 'Van gehucht tot stad', text: 'Er ligt nog een laatste tekening op mijn tafel. Ik durfde haar nooit te laten zien. Een muur, een toren, en midden op het plein... nee, dat zeg ik nog niet. Bouw alles, dan zie je het vanzelf.', done: 'Mijn grootmoeder zei: Alva, een stad bouw je niet met stenen, maar met iemand die blijft terugkomen. Dat ben jij. Het is jouw stad.', goals: [{ type: 'village', n: 9 }], reward: { xp: 1, gold: 40, essence: 120, skill: 2, item: { type: 'ring', rarity: 'legendarisch' } } },
   u3: { giver: 'alva', after: 'u2', level: 12, name: 'Meer dan goud', text: 'Ze zeggen dat huurlingen alleen van goud houden. Ik geloof daar niets van. Trek lang genoeg op met een van die vier, en bewijs dat ik gelijk heb.', done: 'Zie je wel. Onder al dat ijzer zit gewoon een hart. En soms een goblin.', goals: [{ type: 'bond', n: 1, label: 'Word kameraden met een huurling' }], reward: { xp: 0.8, gold: 12, essence: 40, skill: 1 } },
 
   // Geheimen in de kerkers
@@ -145,6 +153,11 @@ export const ACHIEVEMENTS = {
   ster: { name: 'Ster van Duisterdal', text: 'Vind de zeldzaamste schat van het eiland', check: (p) => p.found.ster || 0, n: 1 },
   thuis: { name: 'Thuis', text: 'Koop een eigen huis', check: (p) => +!!p.house, n: 1 },
   droomhuis: { name: 'Droomhuis', text: 'Zet alles wat er te koop is in je huis', check: (p) => Object.keys(p.house?.items || {}).length, n: 9 },
+  steen: { name: 'De eerste steen', text: 'Laat iets bouwen in het dorp', check: (p) => built(p), n: 1 },
+  stad: { name: 'Van gehucht tot stad', text: 'Laat alle negen bouwwerken zetten', check: (p) => built(p), n: 9 },
+  kas: { name: 'Voor de schatkist', text: 'Haal in totaal 10.000 goud belasting op', stat: 'tax', n: 10000 },
+  slim: { name: 'De slimste van de klas', text: 'Los 10 raadsels van Juf Roza op', stat: 'quiz', n: 10 },
+  hoogte: { name: 'Hoogtevrees', text: 'Kijk door de verrekijker boven op de uitkijktoren', stat: 'scope', n: 1 },
   helper: { name: 'Behulpzaam', text: 'Voltooi 12 opdrachten', check: (p) => p.quests.done.length, n: 12 },
 };
 

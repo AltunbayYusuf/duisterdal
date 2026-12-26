@@ -45,7 +45,7 @@ const take = (p, id) => { const i = p.bag.findIndex((x) => x.id === id); return 
 export function sell(g, id) {
   const item = take(g.p, id);
   if (!item) return;
-  earn(g, R.sellPrice(item));
+  earn(g, R.cash(g.p, R.sellPrice(item)));
   remember(g, item);
   g.sound('coin');
   g.changed();
@@ -67,7 +67,7 @@ export function buyBack(g, id) {
   const i = g.sold.findIndex((x) => x.id === id);
   if (i < 0 || g.sold[i].spoil) return;
   if (R.bagFull(g.p)) return g.ui.msg('Je tas is vol.', '#ff8a6a');
-  if (!pay(g, R.sellPrice(g.sold[i]))) return;
+  if (!pay(g, R.uncash(g.p, R.sellPrice(g.sold[i])))) return;
   g.p.bag.push(g.sold.splice(i, 1)[0]);
   g.sound('buy');
   g.changed();
@@ -78,7 +78,7 @@ export function sellJunk(g, upTo) {
   const list = junk(g.p, upTo);
   if (!list.length) return;
   let sum = 0;
-  for (const i of list) { sum += R.sellPrice(i); take(g.p, i.id); remember(g, i); }
+  for (const i of list) { sum += R.cash(g.p, R.sellPrice(i)); take(g.p, i.id); remember(g, i); }
   earn(g, sum);
   g.ui.msg(`${list.length} ${list.length > 1 ? 'voorwerpen' : 'voorwerp'} verkocht voor ${fmt(sum)} goud.`, '#ffcf3e');
   g.sound('coin');
@@ -90,7 +90,7 @@ const find = (p, id) => p.bag.find((i) => i.id === id) || Object.values(p.gear).
 export function upgrade(g, id) {
   const item = find(g.p, id);
   if (!item || item.plus >= R.MAX_PLUS) return;
-  const c = R.upgradePrice(item);
+  const c = R.upgradePrice(item, g.p);
   if (!pay(g, c.gold, c.essence)) return;
   item.plus++;
   if (item.plus === R.MAX_PLUS) g.tally('maxplus');

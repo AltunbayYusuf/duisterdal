@@ -6,9 +6,11 @@ import { CLASSES } from '../data/classes.js';
 import { ZONES } from '../data/zones.js';
 import { ELITE } from '../data/mobs.js';
 import { HARD, MODS } from '../data/hard.js';
+import { BLESSINGS } from '../data/village.js';
 import * as R from '../game/rules.js';
 import { aim, DASHES } from '../game/player.js';
 import { clock } from '../game/hire.js';
+import { rankName } from '../game/village.js';
 import { itemColor } from '../game/loot.js';
 import { medalOf, MEDALS, title } from '../game/glide.js';
 import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
@@ -35,6 +37,23 @@ const add = (parent, cls, html, ms, max = 6) => {
   return el;
 };
 const BUFFS = { power: ['Kracht', '#ff8a5a'], haste: ['Haast', '#ffe95a'], guard: ['Bescherming', '#8fc0ff'], xp: ['Wijsheid', '#8fe04e'], speed: ['Windvoeten', '#bff0ff'], regen: ['Herstel', '#7aff8a'], leech: ['Bloeddorst', '#ff4668'], cloud: ['Onweerswolk', '#7ac0ff'], poison: ['Vergiftigd', '#9be05a'], burn: ['In brand', '#ff8a2e'], slow: ['Vertraagd', '#8fdcff'], root: ['Vastgezet', '#c9a0ff'] };
+
+/** Tekstballon met de punt op (px, py). De tekst loopt door over zoveel regels als nodig, en alles blijft in beeld. */
+function bubble(x, text, px, py, size, W) {
+  x.font = `${size}px "Jersey 15"`;
+  x.textAlign = 'center';
+  const lines = [''];
+  for (const w of text.split(' ')) { const s = lines.at(-1); if (s && x.measureText(`${s} ${w}`).width > size * 11) lines.push(w); else lines[lines.length - 1] = s ? `${s} ${w}` : w; }
+  const w = Math.max(...lines.map((s) => x.measureText(s).width)) + size, h = lines.length * size * 0.9 + size * 0.5, u = Math.max(2, Math.round(size / 7)), top = Math.max(6, py - h - u * 3), cx = clamp(px, w / 2 + 8, W - w / 2 - 8);
+  x.fillStyle = '#fff6e0f0';
+  x.fillRect(cx - w / 2, top + u, w, h - u * 2);
+  x.fillRect(cx - w / 2 + u, top, w - u * 2, u);
+  x.fillRect(cx - w / 2 + u, top + h - u, w - u * 2, u);
+  x.fillRect(px - u * 2, top + h, u * 4, u);
+  x.fillRect(px - u, top + h + u, u * 2, u);
+  x.fillStyle = '#2a2018';
+  lines.forEach((s, i) => x.fillText(s, cx, top + size * (0.98 + i * 0.9)));
+}
 
 export class Hud {
   constructor(g, { map, options }) {
@@ -85,7 +104,7 @@ export class Hud {
   popup(text, color) { add($('popups'), 'popup', `<span style="color:${color}">${escapeHtml(text)}</span>`, 1300, 4); }
   progress(text) { add($('log'), 'line goal', `<span>${escapeHtml(text)}</span>`, 2600, 4); }
   streak(n) { const el = $('streak'); put(el, 'html', `<b>${n}</b> op rij!<small>+${Math.min(50, (n - 1) * 5)}% XP</small>`); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-  loot(item, better) { add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}, ${fmt(R.sellPrice(item))} goud waard${better ? ' <em>beter dan je huidige</em>' : ''}</small></span>`, better ? 7000 : 4600); }
+  loot(item, better) { add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}, ${fmt(R.cash(this.g.p, R.sellPrice(item)))} goud waard${better ? ' <em>beter dan je huidige</em>' : ''}</small></span>`, better ? 7000 : 4600); }
   /** Buit: gelijke stukken tellen op in één melding. */
   spoil(id, n, fresh) {
     const now = performance.now(), s = SPOILS[id], old = (this.spoils ||= {})[id];
@@ -93,7 +112,7 @@ export class Hud {
     e.at = now;
     e.n += n;
     e.fresh ||= fresh;
-    e.el.innerHTML = `<img src="${spoilIcon(id)}" alt=""><span style="color:${RARITIES[s.rare].color}">${escapeHtml(s.name)}${e.n > 1 ? ` x${e.n}` : ''} <b class="worth">${fmt(e.n * spoilValue(id))} goud</b>${e.fresh ? ' <em>nieuw</em>' : ''}</span>`;
+    e.el.innerHTML = `<img src="${spoilIcon(id)}" alt=""><span style="color:${RARITIES[s.rare].color}">${escapeHtml(s.name)}${e.n > 1 ? ` x${e.n}` : ''} <b class="worth">${fmt(R.cash(this.g.p, e.n * spoilValue(id)))} goud</b>${e.fresh ? ' <em>nieuw</em>' : ''}</span>`;
   }
   got(text, color) { add($('toasts'), 'toast small', `<span style="color:${color}">${escapeHtml(text)}</span>`, 3000); }
   gold(n) {
@@ -131,9 +150,9 @@ export class Hud {
     this.sayT = setTimeout(() => { el.className = 'uit'; this.sayT = setTimeout(() => { el.hidden = true; }, 350); }, 2600 + text.length * 45);
   }
   hurt(a) { this.hits.push({ a, t: 0 }); if (this.hits.length > 6) this.hits.shift(); }
-  dead(name, lost, hard) {
+  dead(name, lost, hard, kept) {
     const el = $('dead');
-    el.innerHTML = `<b>Je bent gevallen</b><span>${name ? `Verslagen door ${escapeHtml(name)}.` : 'Het eiland was je te slim af.'}${lost ? ` Je verliest ${fmt(lost)} goud.` : ''}</span><small>${hard ? 'Die was veel sterker dan jij. Kom terug met meer levels en betere gear.' : 'Je staat zo weer op.'}</small>`;
+    el.innerHTML = `<b>Je bent gevallen</b><span>${name ? `Verslagen door ${escapeHtml(name)}.` : 'Het eiland was je te slim af.'}${lost ? ` Je verliest ${fmt(lost)} goud.` : kept ? ' Je goud ligt veilig achter de stadsmuur.' : ''}</span><small>${hard ? 'Die was veel sterker dan jij. Kom terug met meer levels en betere gear.' : 'Je staat zo weer op.'}</small>`;
     el.hidden = false;
   }
   alive() { $('dead').hidden = true; }
@@ -234,11 +253,12 @@ export class Hud {
     const { g } = this, { me, p } = g, h = Math.floor(p.clock * 24), m = Math.floor(((p.clock * 24) % 1) * 6) * 10;
     put($('clock'), 'html', `<i class="${g.night > 0.5 ? 'moon' : 'sun'}"></i>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     const z = ZONES[g.zone];
-    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.indoors ? 'Jouw huis <small>veilig</small>' : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
+    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.room ? `${{ huis: 'Jouw huis', kapel: 'Kapel', school: 'Bibliotheek' }[g.room]} <small>veilig</small>` : g.safe ? `${Math.hypot(me.x, me.z) < 60 ? rankName(p) : 'Kamp'} <small>veilig</small>` : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
     // Zegens, eten en kwalen
     const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
     if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, p.food.time || 900]);
     if (p.rest) list.push(['Uitgerust', '#bcd4ff', p.rest.until - p.time, p.rest.time]);
+    if (p.bless) list.push([p.bless.name, BLESSINGS[p.bless.id].color, p.bless.until - p.time, p.bless.time]);
     for (const [k, s] of Object.entries(me.st)) if (s.until > g.t && BUFFS[k]) list.push([BUFFS[k][0], BUFFS[k][1], s.until - g.t, 5, true]);
     put($('buffs'), 'html', list.map(([n, c, left, time, bad]) => `<div class="buff${bad ? ' bad' : ''}" style="--c:${c};--v:${clamp(left / time, 0, 1).toFixed(2)}">${escapeHtml(n)} <small>${left > 90 ? `${Math.ceil(left / 60)} min` : Math.ceil(left)}</small></div>`).join(''));
     // Opdrachten
@@ -322,6 +342,14 @@ export class Hud {
       const s = k * clamp(10 / D, 0.5, 1.1);
       if (D < 9) { label(x, n.def.name, at[0], at[1], 20 * s, '#bff0b0'); label(x, n.def.role, at[0], at[1] + 15 * s, 15 * s, '#cfc8ba'); }
       if (mark) label(x, mark === '...' ? '...' : mark[0], at[0], at[1] - (D < 9 ? 20 : 0) * s - Math.abs(Math.sin(g.t * 3)) * 6 * s, (mark === '!!' ? 54 : 44) * s, mark === '...' ? '#b8b0a0' : mark === '!!' ? '#ffe95a' : mark === '?' ? '#7aff8a' : '#ffd23e');
+    }
+    // Wat de bewoners zeggen, staat boven hun hoofd
+    if (!g.dungeon) for (const f of g.folk.list) {
+      const D = Math.hypot(f.x - me.x, f.z - me.z), says = f.say && D < 15, at = !f.away && (says || (D < 5 && g.folk.cheer < g.t)) && this.project(camera, f.x, f.y + f.h + 0.28, f.z);
+      if (!at) continue;
+      const s = k * clamp(9 / D, 0.55, 1);
+      if (D < 7) label(x, f.def.name, at[0], at[1], 19 * s, '#e8e0c8');
+      if (says) bubble(x, f.say.text, at[0], at[1] - (D < 7 ? 20 : 4) * s, 21 * s, W);
     }
     const { merc } = g;
     if (merc && !g.indoors) {

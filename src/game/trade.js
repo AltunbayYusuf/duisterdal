@@ -13,7 +13,7 @@ import { fmt, pick } from '../core/util.js';
 export const have = (p, id) => p.spoils[id] || 0;
 /** Alles wat je bij je hebt, het kostbaarste eerst. */
 export const spoilsOf = (p) => Object.keys(p.spoils).filter((id) => SPOILS[id] && p.spoils[id] > 0).sort((a, b) => RARITY_ORDER.indexOf(SPOILS[b].rare) - RARITY_ORDER.indexOf(SPOILS[a].rare) || spoilValue(b) - spoilValue(a));
-export const worth = (p, ids = spoilsOf(p)) => ids.reduce((s, id) => s + have(p, id) * spoilValue(id), 0);
+export const worth = (p, ids = spoilsOf(p)) => R.cash(p, ids.reduce((s, id) => s + have(p, id) * spoilValue(id), 0));
 /** Trofeeën en wat je op slot zet, gaan niet mee als je alles in één keer verkoopt. */
 export const loose = (p) => spoilsOf(p).filter((id) => !p.kept[id] && !SPOILS[id].trophy);
 const use = (p, id, n) => { p.spoils[id] -= n; if (p.spoils[id] <= 0) delete p.spoils[id]; };
@@ -40,6 +40,7 @@ function sellKinds(g, ids, n = Infinity) {
     count += k;
   }
   if (!count) return 0;
+  sum = R.cash(p, sum);
   earn(g, sum);
   g.sound('coin');
   onEvent(g, 'sell', count);
@@ -55,7 +56,7 @@ export function sellSpoils(g) {
 }
 export function buyBackSpoil(g, id) {
   const i = g.sold.findIndex((x) => x.id === id && x.spoil), s = g.sold[i];
-  if (!s || !pay(g, s.n * spoilValue(s.spoil))) return;
+  if (!s || !pay(g, R.uncash(g.p, s.n * spoilValue(s.spoil)))) return;
   g.sold.splice(i, 1);
   g.p.spoils[s.spoil] = have(g.p, s.spoil) + s.n;
   g.sound('buy');
@@ -71,7 +72,7 @@ export function craft(g, id) {
   const { p } = g;
   if (!canCraft(p, id)) return g.sound('nope');
   if (R.bagFull(p)) return g.ui.msg('Je tas is vol.', '#ff8a6a');
-  if (!pay(g, R.craftPrice(id))) return;
+  if (!pay(g, R.craftPrice(id, p))) return;
   const item = R.craftItem(p, id), better = R.isUpgrade(p, item);
   for (const [k, n] of Object.entries(CRAFTS[id].need)) use(p, k, n);
   p.bag.push(item);

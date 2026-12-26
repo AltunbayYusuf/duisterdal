@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Terrain, WATER, HALF, SIZE } from './terrain.js';
 import { Space, solidsOf } from './space.js';
 import { Home } from './home.js';
-import { Site, HOUSES, ownHouse, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss, mercCamp } from './buildings.js';
+import { Village } from './village.js';
+import { Site, HOUSES, ownHouse, SITES, ENTRANCES, outpost, gate, bridge, board, abyss, mercCamp } from './buildings.js';
 import { prop, SOLID, FLORA } from './props.js';
 import { POIS, VILLAGE, BRIDGE, ABYSS, WINDS, VOLCANO } from './layout.js';
 import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
@@ -131,7 +132,7 @@ export class Overworld {
   placeAll() {
     const t = this.terrain, S = (seed) => new Site(seed);
     // Dorp
-    this.build(fountain(S(1)), ...VILLAGE.fountain, 0);
+    this.village = new Village(this);
     VILLAGE.houses.forEach((h, i) => { if (h) this.build(HOUSES[h[4]](S(i * 7 + 11), h[2], h[3]), h[0], h[1], h[5]); });
     this.build(ownHouse(S(4)), ...VILLAGE.own);
     this.home = new Home(this, ...VILLAGE.own);
@@ -154,7 +155,7 @@ export class Overworld {
     }
     for (const [x, z, q] of [[0, 36, 0], [0, -36, 0], [36, 0, 1], [-36, 0, 1]]) this.build(gate(S(5)), x, z, q);
     for (const [x, z, q] of [[4.4, 6, 0], [-4.4, -6, 2], [6, -4.4, 1], [-6.4, 7, 3], [4, 17, 0], [-4, 17, 2], [4, -27, 0], [-4, -27, 2], [17, 3.6, 0], [-17, 3.6, 0], [29, -3.6, 0], [-28, -3.6, 0], [4, 29, 0]]) this.lampAt(x, z, q);
-    for (const [ty, x, z] of [['ton', 11.6, 4], ['krat', 12.4, 4.6], ['krat', -11, -12], ['hooibaal', 27, 20], ['struik', -26, 8], ['struik', 26, -20], ['struik', 6, 28], ['eik', -27, -14], ['berk', 28, 6], ['eik', 14, 30], ['berk', -14, 31], ['eik', -30, 15], ['berk', 24, -24], ['wegwijzer', -3.6, 30], ['wegwijzer', 30, 3.8], ['wegwijzer', -30, -3.8], ['wegwijzer', 3.8, -30]]) this.plant(ty, x, z, { v: Math.abs(x | 0) });
+    for (const [ty, x, z] of [['ton', 11.6, 4], ['krat', 12.4, 4.6], ['krat', -11, -12], ['hooibaal', 27, 20], ['struik', -26, 8], ['struik', 26, -20], ['struik', 6, 28], ['eik', -30.6, -14.8], ['berk', 28, 6], ['eik', 14, 30], ['berk', -4.6, 32.6], ['eik', -29.4, 9.6], ['berk', 24, -24], ['wegwijzer', -3.6, 30], ['wegwijzer', 30, 3.8], ['wegwijzer', -30, -3.8], ['wegwijzer', 3.8, -30]]) this.plant(ty, x, z, { v: Math.abs(x | 0) });
 
     this.build(bridge(S(6)), BRIDGE.x, BRIDGE.z, 0, { y: BRIDGE.y - 0.12 });
     {
@@ -432,7 +433,7 @@ export class Overworld {
   /** Gras, bloemen, varens en riet. */
   decor(b, k, x, y, z, s, c) {
     const zone = ZONE_IDS[this.terrain.zone[k]], a = hash(x, z, 151), px = x + 0.25 + hash(x, z, 152) * 0.5, pz = z + 0.25 + hash(x, z, 153) * 0.5, v = hash(x, z, 154);
-    if (this.terrain.road[k] > 0.94 || Math.hypot(x, z) < 11 || this.home.bare(px, pz)) return;
+    if (this.terrain.road[k] > 0.94 || Math.hypot(x, z) < 11 || this.home.bare(px, pz) || this.village.bare(px, pz)) return;
     if (y < WATER) { if (y > -1.1 && zone !== 'schaduw' && zone !== 'vulkaan' && zone !== 'sneeuw' && a < (zone === 'moeras' ? 0.3 : 0.07)) b.cross(1.1, 1.5 + v * 0.5, px, y, pz, zone === 'moeras' ? '#a8b058' : '#b8c870', T.REED, 0.8); return; }
     if (s === T.GRASS) {
       const flowers = noise(x * 0.06, z * 0.06, 155);
@@ -524,6 +525,7 @@ export class Overworld {
     for (const m of this.moving) if (Math.abs(m.position.x - cam.x) + Math.abs(m.position.z - cam.z) < 190) m.userData.tick?.(dt, t, night);
     for (const o of this.interact) if (o.mesh?.userData.lid) o.mesh.userData.tick(dt);
     this.home.update(dt, t, cam);
+    this.village.update(dt, t, cam);
     // Vlammen en rook in de buurt
     this.fireT -= dt;
     if (this.fireT > 0) return;

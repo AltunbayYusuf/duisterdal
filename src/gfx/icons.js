@@ -14,6 +14,7 @@ import { PETS } from '../data/quests.js';
 import { ZONES } from '../data/zones.js';
 import { FURNITURE } from '../world/home.js';
 import { Site, ownHouse } from '../world/buildings.js';
+import { KEEPS, PIECES } from '../world/projects.js';
 import { herbModel } from '../world/objects.js';
 
 const SIZE = 56;
@@ -157,6 +158,16 @@ export function homeIcon(id) {
 }
 /** Het huis zelf, voor op het bordje. */
 export const houseIcon = () => shot('huis', ownHouse(new Site(4)).parts, [0.32, -0.6], 300, 220);
+const LOT_VIEW = { tuin: [0.55, -0.5], markt: [0.3, -0.5], huizen: [0.32, -0.6], oven: [0.2, -0.6], kapel: [0.25, -0.65], toren: [0.12, -0.6], school: [0.28, -0.6], muur: [0.3, -KEEPS[0] + 0.3], beeld: [0.15, -0.4] };
+/** Een bouwwerk van het dorp zoals het eruitziet als het klaar is. */
+export function projectIcon(id) {
+  const s = new Site(7), more = [];
+  PIECES[id][0][0](s);
+  // Van de muur alleen een toren met een stuk aan elke kant
+  if (id === 'muur') { const x = Math.sin(KEEPS[0]) * 36, z = Math.cos(KEEPS[0]) * 36; s.parts = s.parts.filter((b) => Math.hypot(b[3] - x, b[5] - z) < 8.5); }
+  if (id === 'beeld') { s.parts = [[1.8, 1.5, 1.8, 0, 0.75, 0, '#c4c0b8', T.STONE], [2.6, 0.3, 2.6, 0, 0.15, 0, '#a8a49c', T.STONE]]; const m = statue({ kind: 'humanoid', skin: '#f0c090', cloth: '#808080', weapon: 'zwaard' }, '#ffc23a', 3.3); m.position.y = 1.5; more.push(m); }
+  return shot(`dorp${id}`, s.parts, LOT_VIEW[id], 116, 76, more);
+}
 /** Een kommetje met wat erin zit. */
 export const dishIcon = (id) => { const c = RECIPES[id].color; return shot(`eten${id}`, [[1.1, 0.14, 1.1, 0, 0.16, 0, '#c9a070', T.BARK], [1, 0.3, 1, 0, -0.04, 0, '#a8784a', T.BARK], [0.76, 0.2, 0.76, 0, -0.26, 0, '#8a5a34', T.BARK], [0.9, 0.12, 0.9, 0, 0.2, 0, c, T.MUD], [0.4, 0.34, 0.4, -0.18, 0.36, 0.1, shade(c, 1.3), T.SKIN, { r: [0.3, 0.5, 0.2] }], [0.36, 0.3, 0.36, 0.22, 0.32, -0.08, shade(c, 0.7), T.SKIN, { r: [0.1, 1, 0.3] }], [0.22, 0.1, 0.3, 0.16, 0.42, 0.26, '#6fb84a', T.LEAVES, { r: [0.5, 0.6, 0.3] }], [0.12, 0.12, 0.12, -0.3, 0.46, 0.3, '#ffe0a0', T.PLAIN, { r: [0.4, 0.4, 0] }]], [0.5, 0.55, 0]); };
 

@@ -7,6 +7,7 @@ import { HARD } from '../data/hard.js';
 import { FISH } from '../data/fish.js';
 import { cleared, countHard } from './hard.js';
 import { bondRank } from './hire.js';
+import { count as built } from './village.js';
 import { GIANT_SPOTS, VILLAGE } from '../world/layout.js';
 import { fmt, pick, polar, randInt } from '../core/util.js';
 
@@ -28,6 +29,7 @@ export function goalLabel(goal) {
     case 'rooms': return 'Zet nieuwe dingen in je huis';
     case 'riddles': return 'Los elk soort raadsel op';
     case 'pages': return 'Vind de bladzijden van het dagboek';
+    case 'village': return goal.n > 1 ? 'Laat bouwwerken zetten in het dorp' : 'Laat iets bouwen in het dorp';
     case 'routes': return goal.n > 1 ? 'Vlieg verschillende routes uit' : 'Vlieg een route uit';
     case 'abyss': return `Bereik verdieping ${goal.n} van de Afgrond`;
     default: return goal.label;
@@ -37,7 +39,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
+  const have = { village: () => built(p), bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -89,6 +91,7 @@ export function questGoal(g, id) {
     if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1); return z ? door(z) : null; }
     if (['fish', 'species', 'oldfish'].includes(goal.type)) { const n = g.npcs.find((e) => e.id === 'teun'); return n && { x: n.x, z: n.z, label: n.def.poi }; }
     if (goal.type === 'cook') { const c = g.world.interact.filter((o) => o.kind === 'kook').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return { x: c.x, z: c.z, label: 'Kookvuur' }; }
+    if (goal.type === 'village') { const n = g.npcs.find((e) => e.id === 'alva'); return n && { x: n.x, z: n.z, label: n.def.name }; }
     if (goal.type === 'house' || goal.type === 'rooms') return { ...g.world.home.front, label: p.house ? 'Jouw huis' : 'Huis te koop' };
     if (goal.type === 'abyss') return { x: 27, z: -52, label: 'De Afgrond' };
     if (goal.type === 'kill' && goal.mobs) {
@@ -116,7 +119,7 @@ export function accept(g, id) {
 export function finish(g, id) {
   const { p } = g, q = questDef(p, id);
   if (!p.quests.active[id] || !isReady(p, id)) return null;
-  const r = R.questReward(q.grow ? { ...q, level: Math.max(q.level, p.level) } : q);
+  const r = R.questReward(q.grow ? { ...q, level: Math.max(q.level, p.level) } : q, p);
   delete p.quests.active[id];
   g.told.delete(id);
   if (q.bounty) { delete p.quests.offers[id]; p.quests.bounties++; } else p.quests.done.push(id);

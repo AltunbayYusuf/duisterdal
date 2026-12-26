@@ -47,7 +47,7 @@ export class Site {
 const WALLS = ['#e8dcc0', '#d8c8a8', '#ece4d4', '#d0b890'], ROOFS = ['#a8442e', '#3f6fa8', '#6b7a3a', '#8a4a6a', '#b5702e'];
 
 /** Dak in treden; geeft het aantal treden terug. */
-function roofOf(s, w, d, top, roof, wall, tex, beam) {
+export function roofOf(s, w, d, top, roof, wall, tex, beam) {
   const n = Math.ceil(w / 2 / 0.55), st = (w / 2 + 0.5) / n;
   for (let i = 0; i < n; i++) {
     const rw = w + 1 - i * st * 2;
@@ -59,7 +59,7 @@ function roofOf(s, w, d, top, roof, wall, tex, beam) {
 }
 
 /** Vakwerkhuis met trapdak. Voorkant is +z. */
-function house(s, { w, d, h = 3, floors = 1, wall, roof, tex = T.PLAIN, beam = '#5a3a22', chimney = true, door = 0, sign }) {
+export function house(s, { w, d, h = 3, floors = 1, wall, roof, tex = T.PLAIN, beam = '#5a3a22', chimney = true, door = 0, sign }) {
   const f = 0.4, H = h * floors, top = f + H;
   s.box(w + 0.4, f + 0.6, d + 0.4, 0, f / 2 - 0.3, 0, '#8f8b84', T.COBBLE).box(w, H, d, 0, f + H / 2, 0, wall, tex);
   for (const x of [-1, 1]) for (const z of [-1, 1]) s.box(0.28, H, 0.28, x * (w / 2), f + H / 2, z * (d / 2), beam, T.BARK, { c: 0 });
@@ -89,10 +89,10 @@ function window_(s, x, y, z, side, beam) {
   s.box(flip ? 0.12 : 0.9, 0.9, flip ? 0.9 : 0.12, x + out[0], y, z + out[1], '#ffffff', T.WINDOW, o);
   s.box(flip ? 0.24 : 1.1, 0.1, flip ? 1.1 : 0.24, x + out[0] * 2, y - 0.5, z + out[1] * 2, beam, T.PLANK, { c: 0 });
 }
-const flowerbox = (s, x, z, w) => { s.box(w, 0.3, 0.4, x, 0.6, z, '#7a5228', T.PLANK, { c: 0 }); for (let i = 0; i < w / 0.3; i++) s.box(0.16, 0.16, 0.16, x - w / 2 + 0.15 + i * 0.3, 0.86, z, pick(['#ff5a6a', '#ffd23e', '#ff9ad0', '#ffffff'], s.rng), T.PLAIN, { c: 0 }); };
+export const flowerbox = (s, x, z, w) => { s.box(w, 0.3, 0.4, x, 0.6, z, '#7a5228', T.PLANK, { c: 0 }); for (let i = 0; i < w / 0.3; i++) s.box(0.16, 0.16, 0.16, x - w / 2 + 0.15 + i * 0.3, 0.86, z, pick(['#ff5a6a', '#ffd23e', '#ff9ad0', '#ffffff'], s.rng), T.PLAIN, { c: 0 }); };
 
 /** Muur met openingen. along = 'x' of 'z', at = plaats op de andere as, holes = [midden, breedte, onderkant, bovenkant]. */
-function wallWith(s, along, at, len, y0, h, c, holes, frame) {
+export function wallWith(s, along, at, len, y0, h, c, holes, frame) {
   const box = (a, b, lo, hi, thick, color, tex, o) => { if (b - a > 0.02 && hi - lo > 0.02) s.box(along === 'x' ? b - a : thick, hi - lo, along === 'x' ? thick : b - a, along === 'x' ? (a + b) / 2 : at, y0 + (lo + hi) / 2, along === 'x' ? at : (a + b) / 2, color, tex, o); };
   let x = -len / 2;
   for (const [m, b, lo, hi] of holes) {
@@ -179,7 +179,7 @@ export const HOUSES = {
   witch: (s, w, d) => {
     house(s, { w, d, h: 3.2, wall: '#8a78a8', roof: '#4a2f7a', beam: '#3a2a4a', sign: '#c56bff' });
     s.all(crystals(s.rng, '#b05cff', 0.8, 0.8).map((p) => { p[3] -= w / 2 + 1; p[5] += d / 2 + 0.6; return p; })).light(-w / 2 - 1, 1.4, d / 2 + 0.8, '#b05cff', 12, 9);
-    return s.box(0.8, 0.7, 0.8, w / 2 + 0.8, 0.45, d / 2 + 0.8, '#2a2a32', T.METAL).box(0.62, 0.08, 0.62, w / 2 + 0.8, 0.82, d / 2 + 0.8, '#7affb0', T.CRYSTAL, { glow: 1.4, c: 0 }).put('gloeipaddo', -w / 2 - 1.4, -1, { s: 0.6 });
+    return s.box(0.8, 0.7, 0.8, w / 2 + 0.8, 0.45, d / 2 + 0.8, '#2a2a32', T.METAL).box(0.62, 0.08, 0.62, w / 2 + 0.8, 0.82, d / 2 + 0.8, '#7affb0', T.CRYSTAL, { glow: 1.4, c: 0 }).put('gloeipaddo', -w / 2 - 0.5, -1, { s: 0.5 });
   },
 };
 
@@ -399,8 +399,11 @@ export function bridge(s) {
 }
 export function fountain(s) {
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; s.box(2.7, 0.8, 0.6, sin(a) * 3, 0.4, cos(a) * 3, '#b0aca4', T.STONE, { r: [0, a, 0], c: 1 }); }
-  s.box(5.4, 0.36, 5.4, 0, 0.3, 0, '#3f9ad0', T.ICE, { c: 0, glow: 0.12 }).box(1.4, 1.4, 1.4, 0, 0.7, 0, '#a09c94', T.STONE).box(1.8, 0.2, 1.8, 0, 1.4, 0, '#b8b4ac', T.STONE, { c: 0 });
-  // Standbeeld van de eerste held
+  for (const k of [-1, 1]) s.box(0.46, 0.36, 2.5, k * 2.53, 0.3, 0, '#3f9ad0', T.ICE, { c: 0, glow: 0.12 }).box(2.5, 0.36, 0.46, 0, 0.3, k * 2.53, '#3f9ad0', T.ICE, { c: 0, glow: 0.12 });
+  return s.box(4.6, 0.36, 4.6, 0, 0.3, 0, '#3f9ad0', T.ICE, { c: 0, glow: 0.12 }).box(1.4, 1.4, 1.4, 0, 0.7, 0, '#a09c94', T.STONE).box(1.8, 0.2, 1.8, 0, 1.4, 0, '#b8b4ac', T.STONE, { c: 0 });
+}
+/** Standbeeld van de eerste held, midden op de fontein. */
+export function firstHero(s) {
   const c = '#c4c0b8', t = T.STONE;
   s.box(0.26, 0.9, 0.3, -0.16, 1.9, 0, c, t, { c: 0 }).box(0.26, 0.9, 0.3, 0.16, 1.9, 0, c, t, { c: 0 }).box(0.7, 0.8, 0.4, 0, 2.7, 0, c, t, { c: 0 }).box(0.5, 0.5, 0.5, 0, 3.4, 0, c, t, { c: 0 }).box(0.22, 0.9, 0.26, 0.46, 3.2, 0.06, c, t, { c: 0 }).box(0.12, 1.7, 0.06, 0.46, 4.3, 0.06, '#ffd86a', T.METAL, { c: 0, glow: 0.2 }).box(0.44, 0.1, 0.12, 0.46, 3.6, 0.06, '#c9a04a', T.METAL, { c: 0 }).box(0.7, 0.8, 0.12, -0.46, 2.6, 0.2, c, t, { c: 0 });
   return s;
@@ -409,16 +412,16 @@ export function board(s) { s.box(0.2, 2.4, 0.2, -1.1, 1.2, 0, '#5a3a22', T.BARK)
 /** Het vuur van de huurlingen: tenten, boomstammen, een rek met wapens en een stropop om op te slaan. */
 export function mercCamp(s) {
   s.fire(0, 0, 1.15).put('boomstam', 0, 2, { s: 0.8 }).put('boomstam', -2.1, 0.7, { q: 1, s: 0.75 }).put('boomstam', 2.2, 0.9, { q: 1, s: 0.75 });
-  tent(s, 4.6, -4.4, '#8a3f4a', 3, 1); tent(s, -0.4, -6.2, '#4a5f8a', 0, 1.05);
+  tent(s, 5, 4.8, '#8a3f4a', 3, 1); tent(s, -3.5, -4.2, '#4a5f8a', 0, 0.9);
   // Wapenrek
   s.box(0.16, 1.5, 0.16, -4.9, 0.75, -2.4, '#5a3a22', T.BARK).box(0.16, 1.5, 0.16, -4.9, 0.75, 0, '#5a3a22', T.BARK).box(0.14, 0.14, 2.6, -4.9, 1.32, -1.2, '#7a5230', T.PLANK, { c: 0 }).box(0.14, 0.14, 2.6, -4.9, 0.5, -1.2, '#7a5230', T.PLANK, { c: 0 });
   for (const [z, c, h] of [[-2, '#b8c4d4', 1.5], [-1.45, '#d8b45a', 1.7], [-0.85, '#b8c4d4', 1.35], [-0.35, '#8fa8c8', 1.6]]) s.box(0.07, h, 0.12, -4.76, h / 2 + 0.1, z, '#6b4526', T.BARK, { c: 0, r: [0, 0, 0.14] }).box(0.06, 0.42, 0.22, -4.86, h + 0.12, z, c, T.METAL, { c: 0, r: [0, 0, 0.14] });
   // Stropop met een emmer op zijn hoofd
   s.box(0.16, 2, 0.16, 5, 1, 2, '#5a3a22', T.BARK).box(0.62, 0.8, 0.42, 5, 1.2, 2, '#d8b450', T.THATCH, { c: 0 }).box(1.5, 0.16, 0.16, 5, 1.45, 2, '#6b4526', T.BARK, { c: 0 }).box(0.42, 0.4, 0.42, 5, 1.82, 2, '#e0c060', T.THATCH, { c: 0 }).box(0.5, 0.26, 0.5, 5, 2.08, 2, '#8a8f9a', T.METAL, { c: 0 }).box(0.3, 0.3, 0.05, 5, 1.24, 1.78, '#c8402e', T.CLOTH, { c: 0 });
-  s.put('krat', 2.6, -6.6).put('ton', 3.6, -7.2).put('ton', -3.4, -5.6);
+  s.put('krat', 0.6, -4.6).put('ton', 1.6, -3.7).put('ton', -1.2, -4.9);
   // Vaandel met een gouden munt: hier wordt betaald
   s.box(0.22, 4.4, 0.22, -4, 2.2, 3.4, '#5a3a22', T.BARK).banner(-4, 3.56, 4.1, '#7a2f3f', 1, 1.9);
-  return s.torch(5.4, -1.4);
+  return s.torch(3.9, -1);
 }
 /** Put zonder bodem achter het dorp. */
 export function abyss(s) {
