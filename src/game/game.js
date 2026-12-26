@@ -19,6 +19,8 @@ import { updateShots, updateDangers, clearShots, danger, fallingRock } from './s
 import { updateSpawns, updateCritters, hitCritter, removeCritter, campWait, giantWait } from './spawn.js';
 import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
+import { gain, useFeather } from './trade.js';
+import { digUp, placeHunt } from './hunt.js';
 import { updateWeather } from './mood.js';
 import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
 import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
@@ -61,6 +63,7 @@ export class Game {
     this.world.home.creak = () => this.sound('creak', this.world.home.front);
     this.slow = 0;
     this.zone = this.world.zoneAt(this.me.x, this.me.z);
+    placeHunt(this);
     checkReady(this);
   }
 
@@ -97,7 +100,7 @@ export class Game {
 
   // ---------- Buit ----------
   give(item) {
-    if (this.p.bag.length < R.BAG_SIZE) this.p.bag.push(item);
+    if (!R.bagFull(this.p)) this.p.bag.push(item);
     else { const { me } = this; drop(this, me.x, me.y + 1, me.z, { type: 'item', item }); }
   }
   pickup(e) {
@@ -108,8 +111,9 @@ export class Game {
       case 'meat': this.heal(this.d.maxHp * 0.18); this.sound('eat'); this.stock('vlees', 1, 'Vlees'); this.tip('vlees', 'Vlees geneest je meteen, en er blijft een stuk over om te koken. Dat kan bij het kookvuur in het dorp en in elk kamp.'); break;
       case 'essence': p.essence += e.n; this.sound('essence'); this.ui.got(`${e.n} essentie`, '#7affe0'); break;
       case 'key': break;
+      case 'spoil': gain(this, e.id, e.n); break;
       default: {
-        if (p.bag.length >= R.BAG_SIZE) return false;
+        if (R.bagFull(p)) return false;
         const better = R.isUpgrade(p, e.item);
         p.bag.push(e.item);
         if (['legendarisch', 'mythisch'].includes(e.item.rarity)) { this.tally('legendary'); this.sound('legend'); } else this.sound('bag');
@@ -399,7 +403,7 @@ export class Game {
   // ---------- Dood ----------
   die(from) {
     const { me, p } = this;
-    if (me.dead) return;
+    if (me.dead || useFeather(this)) return;
     me.dead = true;
     me.hp = 0;
     me.block = me.glide = me.plunge = false;
@@ -489,6 +493,7 @@ export class Game {
       case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); this.put(b.x, b.z); this.load(); }); this.sound('portal'); break; }
       case 'gate': if (this.key) { this.dungeon.opened = true; this.dungeon.setGate(true); this.sound('gate'); } else { this.sound('locked'); this.ui.msg('Het hek zit op slot. De sleutelbewaarder heeft de sleutel.', '#ffcf3e'); } break;
       case 'chest': this.openChest(o); break;
+      case 'schat': digUp(this); break;
       case 'wind': startRoute(this, o.wind); break;
       case 'water': startFish(this); break;
       case 'kook': this.sound('talk'); this.ui.open('koken', o.home ? 'thuis' : ''); break;
@@ -544,7 +549,16 @@ export class Game {
     this.tally('chests');
     onEvent(this, 'chest');
     // Soms zit er iets heel anders in
-    if (!c.big && Math.random() < 0.05 && this.p.level > 3) { this.ui.msg('Een hinderlaag!', '#ff6a5a'); for (let i = 0; i < 3; i++) { const a = rand(0, TAU), x = c.x + Math.sin(a) * 4, z = c.z + Math.cos(a) * 4; if (this.area.space.free(x, z, 0.6, c.y)) makeMob(this, weighted(ZONES[c.zone].mobs), x, z, { level: c.level, awake: true, zone: c.zone }); } }
+    if (!c.big && Math.random() < 0.05 && this.p.level > 3) this.ambush(c, 'Een hinderlaag!');
+  }
+  /** Drie vijanden rond een kist, met hoogstens één elite. */
+  ambush(c, text, elite = false) {
+    this.ui.msg(text, '#ff6a5a');
+    this.sound('growl', c);
+    for (let i = 0; i < 3; i++) {
+      const a = rand(0, TAU), x = c.x + Math.sin(a) * 4, z = c.z + Math.cos(a) * 4;
+      if (this.area.space.free(x, z, 0.6, c.y)) makeMob(this, weighted(ZONES[c.zone].mobs), x, z, { level: c.level, awake: true, zone: c.zone, elite: elite && !i });
+    }
   }
   skill(i) { return useSkill(this, i); }
 

@@ -8,7 +8,10 @@ import { mesh, sharedGeo } from '../gfx/build.js';
 import { itemParts } from '../gfx/gear.js';
 import { solid } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
-import { rand } from '../core/util.js';
+import { spoilParts } from '../gfx/spoils.js';
+import { DROPS, SPOILS, TREASURES, TROPHY, spoilValue } from '../data/spoils.js';
+import { STORY, ZONES } from '../data/zones.js';
+import { pick, rand, randInt, weighted } from '../core/util.js';
 
 const COIN = [[0.22, 0.22, 0.05, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.5 }], [0.1, 0.12, 0.07, 0, 0, 0, '#ffe98a', T.METAL, { glow: 0.5 }]];
 const FLASK = (c) => [[0.2, 0.2, 0.2, 0, 0, 0, c, T.CRYSTAL, { glow: 0.7 }], [0.1, 0.1, 0.1, 0, 0.14, 0, '#d8e8f0', T.ICE], [0.12, 0.05, 0.12, 0, 0.21, 0, '#8a5a30', T.BARK]];
@@ -19,18 +22,19 @@ const PARTS = { gold: COIN, hp: FLASK('#ff3a4a'), mana: FLASK('#4f7aff'), meat: 
 
 export const itemColor = (i) => (i.set ? SET_COLOR : RARITIES[i.rarity].color);
 
-/** Laat iets op de grond vallen: { type: gold|hp|mana|meat|essence|key|item, n, item }. */
+/** Laat iets op de grond vallen: { type: gold|hp|mana|meat|essence|key|spoil|item, n, item, id }. */
 export function drop(g, x, y, z, o) {
-  const grp = new THREE.Group(), m = o.type === 'item' ? mesh(itemParts(o.item), false) : new THREE.Mesh(sharedGeo(PARTS[o.type]), solid);
+  const grp = new THREE.Group(), m = o.type === 'item' ? mesh(itemParts(o.item), false) : new THREE.Mesh(sharedGeo(PARTS[o.type] || spoilParts(o.id)), solid);
   if (o.type === 'item') m.scale.setScalar(o.item.slot === 'weapon' ? 0.62 : 0.55);
   if (o.type === 'gold') m.scale.setScalar(o.n > 40 ? 1.5 : 1);
+  if (o.type === 'spoil') m.scale.setScalar(0.46);
   grp.add(m);
   const a = Math.random() * 6.28, s = o.still ? 0 : rand(1, 2.6);
   const e = { ...o, x, y: y + 0.2, z, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: o.still ? 0 : rand(3, 5), t: 0, mesh: grp, spin: m, r: 0.2, h: 0.4, okX: x, okZ: z };
-  if (o.type === 'item') {
-    const c = itemColor(o.item), rank = RARITY_ORDER.indexOf(o.item.rarity);
-    if (rank > 0 || o.item.set) { e.beam = g.fx.pillar(c, 1.2 + rank * 0.9 + (o.item.set ? 1 : 0), 0.08 + rank * 0.02); grp.add(e.beam); e.beam.visible = false; }
-    if (rank >= 3 || o.item.set) e.light = g.lights.add({ x, y: y + 1, z, color: c, power: 6 + rank * 3, range: 8 });
+  if (o.type === 'item' || o.type === 'spoil') {
+    const spoil = o.type === 'spoil', what = o.item || { rarity: SPOILS[o.id].rare }, c = itemColor(what), rank = RARITY_ORDER.indexOf(what.rarity);
+    if (rank > (spoil ? 1 : 0) || what.set) { e.beam = g.fx.pillar(c, (spoil ? 0.4 : 1.2) + rank * 0.9 + (what.set ? 1 : 0), 0.08 + rank * 0.02); grp.add(e.beam); e.beam.visible = false; }
+    if (rank >= 3 || what.set) e.light = g.lights.add({ x, y: y + 1, z, color: c, power: 6 + rank * 3, range: 8 });
     if (rank >= 4) g.after(0.3, () => g.sound('legend'));
   }
   grp.position.set(x, y, z);
@@ -53,13 +57,13 @@ export function updateDrops(g, dt) {
   for (let i = g.drops.length - 1; i >= 0; i--) {
     const e = g.drops[i], dx = me.x - e.x, dz = me.z - e.z, dy = me.y + 0.8 - e.y, D = Math.hypot(dx, dz);
     e.t += dt;
-    const small = e.type !== 'item', reach = Math.max(pull, small ? 4.2 : 1.9), full = e.type === 'item' && g.p.bag.length >= R.BAG_SIZE;
+    const small = e.type !== 'item', reach = Math.max(pull, small ? 4.2 : 1.9), full = e.type === 'item' && R.bagFull(g.p);
     if (e.t > 0.55 && D < reach && Math.abs(dy) < 4 && !me.dead && !full) {
       const s = 9 + e.t * 2;
       e.x += (dx / (D || 1)) * s * dt; e.z += (dz / (D || 1)) * s * dt; e.y += dy * Math.min(1, dt * 7);
       if (D < 0.7) { if (g.pickup(e) !== false) { removeDrop(g, e); continue; } }
     } else {
-      if (full && D < 2 && !(g.fullMsg > g.t)) { g.fullMsg = g.t + 4; g.ui.msg('Je tas is vol. Verkoop iets of breek het af bij de smid.', '#ff9a6a'); }
+      if (full && D < 2 && !(g.fullMsg > g.t)) { g.fullMsg = g.t + 4; g.ui.msg('Je tas is vol. Verkoop iets in een winkel of breek het af bij de smid.', '#ff9a6a'); }
       let f = g.area.floor(e.x, e.z, e.y + 0.4) + 0.34;
       if (f > e.y + 1.5) { e.x = e.okX; e.z = e.okZ; e.vx = e.vz = 0; f = g.area.floor(e.x, e.z, e.y + 0.4) + 0.34; } else { e.okX = e.x; e.okZ = e.z; } // onderweg in een muur blijven steken: terug naar de laatste vrije plek
       e.vy -= 14 * dt;
@@ -75,10 +79,39 @@ export function updateDrops(g, dt) {
   }
 }
 
+const tier = (own) => ZONES[SPOILS[own[0]].zone].levels;
+/** Wat een soort vijand laat vallen. In de Afgrond is die soms veel zwakker dan in zijn eigen gebied; dan is de buit dat ook. */
+export function spoilsOf(kind, level) {
+  const own = DROPS[kind];
+  if (!own || level >= tier(own)[0] - 2) return own;
+  return DROPS[pick(Object.keys(ZONES[STORY.filter((z) => ZONES[z].levels[0] <= Math.max(1, level)).at(-1)].mobs))];
+}
+/** Buit van het beest zelf: meestal een gewoon stuk, soms een zeldzaam, en van reuzen en bazen een trofee. */
+function dropSpoils(g, m, at, luck) {
+  const own = spoilsOf(m.kind, m.level), lucky = 1 + luck / 160, put = (id, n = 1) => id && drop(g, ...at, { type: 'spoil', id, n });
+  if (m.boss) {
+    put(TROPHY[m.giant || m.kind], m.giant ? 1 : 1 + g.hard);
+    const near = Object.keys(m.giant ? ZONES[m.zone].mobs : ZONES[m.zone].dungeon.mobs);
+    for (let i = 0; i < 2; i++) put(spoilsOf(pick(near), m.level)?.[i ? 1 : 0], i ? 1 : 3);
+    return;
+  }
+  if (!own) return;
+  if (m.elite) put(own[0], randInt(2, 3)); else if (Math.random() < 0.62) put(own[0]);
+  if (Math.random() < (m.elite ? 0.4 : SPOILS[own[1]].rare === 'episch' ? 0.05 : 0.08) * lucky) put(own[1]);
+  // Een zwakke soort op een hoog level heeft wel eens iets beters op zak
+  if (m.level > tier(own)[1] + 6 && Math.random() < 0.14) put(treasure(m.level * 5, luck));
+}
+/** Een schat die ongeveer `gold` waard is, met af en toe een uitschieter. */
+export function treasure(gold, luck = 0, rng = Math.random) {
+  const more = 1 + luck / 120, goal = gold * Number(weighted({ 0.8: 60, 1.8: 27 * more, 4: 10 * more, 10: 2.4 * more, 40: 0.35 * more }, rng));
+  return TREASURES.filter((id) => spoilValue(id) <= goal).at(-1) || TREASURES[0];
+}
+
 /** Wat een verslagen vijand laat vallen. */
 export function dropLoot(g, m) {
   const { p, d } = g, H = HARD[g.hard], luck = d.magic + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), at = [m.x, m.y + 0.5, m.z], ctx = { cls: p.cls, luck, zone: m.zone, hard: g.hard };
   const item = (table, lvl, c = ctx) => drop(g, ...at, { type: 'item', item: R.lootItem(table, Math.min(lvl, p.level + 3) + (H.ilvl || 0), c) });
+  dropSpoils(g, m, at, luck);
   if (m.boss) {
     const table = m.giant ? 'elite' : m.kind === 'schaduwkoning' ? 'final' : 'boss';
     for (let i = 0; i < (m.giant ? 2 : 3); i++) item(table === 'elite' ? (i ? 'elite' : 'boss') : i === 0 && H.loot ? H.loot : table, m.level, { ...ctx, boss: true });
@@ -88,7 +121,7 @@ export function dropLoot(g, m) {
     if (!m.giant && pet && !p.pets.includes(pet) && (Math.random() < 0.3 || (p.kills[m.kind] || 0) >= 3)) g.gainPet(pet);
     return;
   }
-  if (m.kind === 'schatgoblin') { for (let i = 0; i < 2; i++) item('elite', m.level + 1); for (let i = 0; i < 8; i++) g.gold(...at, Math.round(m.gold / 5)); drop(g, ...at, { type: 'essence', n: 4 + Math.round(m.level / 3) }); return; }
+  if (m.kind === 'schatgoblin') { for (let i = 0; i < 3; i++) drop(g, ...at, { type: 'spoil', id: treasure(20 + m.level * 9, luck), n: 1 }); for (let i = 0; i < 2; i++) item('elite', m.level + 1); for (let i = 0; i < 8; i++) g.gold(...at, Math.round(m.gold / 5)); drop(g, ...at, { type: 'essence', n: 4 + Math.round(m.level / 3) }); return; }
   if (m.elite) { item('elite', m.level + 1); if (Math.random() < 0.6) drop(g, ...at, { type: 'essence', n: 2 + Math.round(m.level / 6) }); }
   else if (Math.random() < 0.13 * (1 + luck / 260)) item('mob', m.level);
   if (Math.random() < 0.09) drop(g, ...at, { type: 'hp', n: 1 });
@@ -103,6 +136,10 @@ export function chestLoot(g, c) {
   for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? (i === 0 && H.loot) || 'boss' : 'chest', lvl, ctx) }));
   const gold = Math.round((14 + lvl * 7) * (c.big ? 3 : 1) * (1 + d.gold / 100));
   for (let i = 0; i < 6; i++) g.after(i * 0.07, () => g.gold(c.x, y, c.z, Math.ceil(gold / 6)));
+  // Schatten om te verkopen, en soms wat de vijanden hier in de buurt verstopt hebben
+  for (let i = 0; i < (c.big ? 2 : 1); i++) g.after(0.1 + i * 0.2, () => drop(g, c.x, y, c.z, { type: 'spoil', id: treasure((14 + lvl * 7) * (c.big ? 2 : 1), ctx.luck), n: 1 }));
+  const local = spoilsOf(pick(Object.keys(c.dungeon ? ZONES[c.zone].dungeon.mobs : ZONES[c.zone].mobs)), c.level);
+  if (local && c.level <= p.level + 5 && Math.random() < (c.big ? 1 : 0.5)) { const rare = Math.random() < (c.big ? 0.4 : 0.15); drop(g, c.x, y, c.z, { type: 'spoil', id: local[+rare], n: rare ? 1 : randInt(2, 3) }); }
   drop(g, c.x, y, c.z, { type: Math.random() < 0.6 ? 'hp' : 'mana', n: 1 });
   if (c.big || Math.random() < 0.5) drop(g, c.x, y, c.z, { type: 'essence', n: (c.big ? 6 : 1) + Math.round(lvl / 5) });
 }

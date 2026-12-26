@@ -10,10 +10,11 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **Zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
 - **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen.
 - **Gear**: acht soorten wapens, 32 unieke voorwerpen, zes sets, smeden en betoveren.
+- **Handel**: 110 soorten buit van vijanden en uit schatkisten. Verkoop ze in de winkel, hoe zeldzamer hoe meer goud, of laat de smid er gear van maken. Met je goud koop je topstukken, elixers, een grotere tas, feniksveren en schatkaarten.
 - **Zweefvleugels**: spring van een berg of stijg op in warme lucht. Er zijn acht vliegroutes met ringen, elk met brons, zilver en goud.
 - **Vissen en koken**: dertig vissoorten in meren, zee en lava, drie hengels, een visboek en twaalf recepten met vis, vlees en geurkruid.
 - **Een eigen huis** in het dorp waar je echt naar binnen kunt, met negen dingen om erbij te zetten: van een trofeeënkast tot een aquarium met je eigen vissen.
-- **41 opdrachten**, premies op het prikbord, 38 prestaties, huisdieren en een paard.
+- **43 opdrachten**, premies op het prikbord, 45 prestaties, huisdieren en een paard.
 - **Heldhaftig en Mythisch**: speel elke kerker opnieuw met vijanden van jouw level, wisselende vloeken en buit die je nergens anders vindt.
 - **De Afgrond**: verdieping na verdieping, steeds zwaarder.
 
@@ -51,4 +52,4 @@ Je voortgang wordt in de browser bewaard, op drie plekken.
 - `src/ui/`: het startscherm, de HUD en alle vensters.
 - `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is en of elke class eerlijk is.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elke class eerlijk is en of handelen loont zonder dat je oneindig goud kunt maken.

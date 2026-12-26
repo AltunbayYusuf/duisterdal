@@ -76,7 +76,8 @@ export function questGoal(g, id) {
     if (goal.type === 'boss') { const d = ZONES[goal.zone].dungeon; return { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name }; }
     if (goal.type === 'visit') return { ...pickXZ(OUTPOSTS[goal.zone]), label: OUTPOSTS[goal.zone].name };
     if (goal.type === 'giant') return { ...pickXZ(GIANT_SPOTS[goal.id]), label: GIANTS[goal.id].name };
-    if (goal.type === 'upgrade') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }
+    if (goal.type === 'upgrade' || goal.type === 'craft') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }
+    if (goal.type === 'sell') { const n = g.npcs.filter((e) => e.def.does === 'shop').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return n && { x: n.x, z: n.z, label: n.def.name }; }
     if (goal.type === 'routes') { const w = g.world.winds.filter((o) => !p.routes[o.id]).sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return w ? { x: w.x, z: w.z, label: w.name } : null; }
     if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1), d = z && ZONES[z].dungeon; return d ? { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name } : null; }
     if (['fish', 'species', 'oldfish'].includes(goal.type)) { const n = g.npcs.find((e) => e.id === 'teun'); return n && { x: n.x, z: n.z, label: n.def.poi }; }
@@ -156,8 +157,8 @@ export function checkReady(g) {
 }
 
 export function onKill(g, m) { bump(g, (goal) => goal.type === 'kill' && (goal.mobs ? goal.mobs.includes(m.kind) : m.elite && (!goal.zone || goal.zone === m.zone))); }
-/** type: 'chest', 'upgrade', 'fish' of 'cook'; andere doelen worden afgelezen van de speler. */
-export const onEvent = (g, type) => bump(g, (goal) => goal.type === type);
+/** type: 'chest', 'upgrade', 'fish', 'cook', 'sell' of 'craft'; andere doelen worden afgelezen van de speler. */
+export const onEvent = (g, type, n = 1) => bump(g, (goal) => goal.type === type, n);
 
 // ---------- Prikbord ----------
 const BOUNTY_TEXT = ['De beloning is echt. De vijanden helaas ook.', 'Vraag niet waarom. Doe het gewoon.', 'Vorige held is niet teruggekomen. Succes!', 'Spoed! En graag met bewijs.', 'Betaald door de gezamenlijke boeren.'];

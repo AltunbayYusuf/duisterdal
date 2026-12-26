@@ -3,13 +3,14 @@ import { T } from './textures.js';
 import { shade, blend } from './build.js';
 import { RARITY_ORDER, SETS, TIERS, UNIQUES } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
+import { CRAFTS } from '../data/spoils.js';
 import { tierOf } from '../game/rules.js';
 
 const WOOD = '#6b4526', GRIP = '#4a2f1c';
 
 /** Kleuren en versiering van een voorwerp: hoe zeldzamer, hoe mooier. */
 export function itemLook(item) {
-  const tier = tierOf(item.ilvl), u = UNIQUES[item.unique], s = SETS[item.set], fancy = RARITY_ORDER.indexOf(item.rarity);
+  const tier = tierOf(item.ilvl), u = UNIQUES[item.unique], s = SETS[item.set] || CRAFTS[item.craft], fancy = RARITY_ORDER.indexOf(item.rarity);
   const color = u?.color || s?.color || tier.color;
   return { color, trim: u ? shade(u.color, 0.45) : s?.trim || tier.trim, orb: u?.color || s?.trim || ['#d8c8a8', '#7ae86a', '#5fa8ff', '#c56bff', '#ff9a2e', '#ff4668'][fancy], glow: u ? 0.55 : fancy >= 3 ? 0.16 : 0, fancy, tier: TIERS.indexOf(tier), plus: item.plus || 0 };
 }

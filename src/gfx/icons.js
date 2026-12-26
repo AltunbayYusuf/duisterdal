@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { mesh, dispose, shade, sharedGeo } from './build.js';
 import { itemLook, itemParts } from './gear.js';
 import { fishParts, rodParts } from './fishes.js';
+import { SPOIL_TURN, spoilParts } from './spoils.js';
 import { makeModel, statue } from './models.js';
 import { solid } from './material.js';
 import { T } from './textures.js';
 import { FISH, RECIPES, RODS } from '../data/fish.js';
+import { ELIXIRS, SPOILS } from '../data/spoils.js';
 import { BOSSES } from '../data/mobs.js';
 import { PETS } from '../data/quests.js';
 import { ZONES } from '../data/zones.js';
@@ -106,6 +108,9 @@ const THINGS = {
   vlees: [[0.7, 0.56, 0.4, -0.1, 0.08, 0, '#b8462e', T.SKIN, { r: [0, 0.2, 0.5] }], [0.4, 0.3, 0.42, -0.16, 0.14, 0.02, '#e88a6a', T.SKIN, { r: [0, 0.2, 0.5] }], [0.5, 0.14, 0.14, 0.4, -0.34, 0, '#f4ecd8', T.BONE, { r: [0, 0, -0.7] }], [0.2, 0.2, 0.18, 0.6, -0.48, 0, '#f4ecd8', T.BONE, { r: [0, 0, 0.1] }]],
   kruid: [[0.08, 0.7, 0.08, 0, -0.2, 0, '#4f8a3a', T.BARK], [0.4, 0.08, 0.24, -0.2, -0.2, 0, '#6fb84a', T.LEAVES, { r: [0, 0, -0.5] }], [0.4, 0.08, 0.24, 0.2, -0.06, 0, '#6fb84a', T.LEAVES, { r: [0, 0, 0.5] }], ...[0, 1, 2, 3, 4].map((i) => [0.26, 0.26, 0.14, Math.sin(i * 1.257) * 0.24, 0.3 + Math.cos(i * 1.257) * 0.24, 0, '#ff9ad8', T.PLAIN, { glow: 0.6 }]), [0.22, 0.22, 0.2, 0, 0.3, 0.04, '#fff0a8', T.PLAIN, { glow: 1.2 }]],
   vis: fishParts(FISH.baars.look),
+  veer: [[0.07, 1.5, 0.07, 0, -0.06, 0, '#fff0b0', T.PLAIN, { r: [0, 0, -0.4], glow: 0.6 }], ...[0, 1, 2, 3, 4, 5].map((i) => { const y = -0.24 + i * 0.17; return [0.5 - Math.abs(i - 2) * 0.09, 0.2, 0.08, y * 0.42, y, 0, ['#d8301a', '#ff5a1f', '#ff7a1f', '#ff9a2e', '#ffc02e', '#ffe95a'][i], T.FEATHER, { r: [0, 0, -0.4], glow: 0.5 }]; })],
+  tas: [[0.86, 0.72, 0.42, 0, -0.12, 0, '#8a5a34', T.CLOTH], [0.9, 0.34, 0.48, 0, 0.18, 0, '#a8703f', T.CLOTH], [0.14, 0.2, 0.06, 0, 0, 0.25, '#e8bd4a', T.METAL], ...[-1, 1].flatMap((k) => [[0.26, 0.3, 0.16, k * 0.26, -0.24, 0.24, '#7a4a28', T.CLOTH], [0.1, 0.5, 0.08, k * 0.3, 0.08, 0.25, '#5a3a22', T.BARK]]), [0.4, 0.1, 0.1, 0, 0.44, 0, '#5a3a22', T.BARK], [1, 0.22, 0.26, 0, 0.52, -0.06, '#c23a2e', T.CLOTH]],
+  kaart: [[1.24, 0.9, 0.05, 0, 0, 0, '#e8d4a0', T.CLOTH], [0.12, 0.98, 0.12, -0.62, 0, 0.02, '#c8a870', T.CLOTH], [0.12, 0.98, 0.12, 0.62, 0, 0.02, '#c8a870', T.CLOTH], [0.46, 0.12, 0.04, 0.24, 0.12, 0.04, '#e0302a', T.PLAIN, { r: [0, 0, 0.785], glow: 0.3 }], [0.46, 0.12, 0.04, 0.24, 0.12, 0.05, '#e0302a', T.PLAIN, { r: [0, 0, -0.785], glow: 0.3 }], ...[[-0.42, -0.28], [-0.24, -0.22], [-0.1, -0.1], [0.02, -0.18]].map(([x, y]) => [0.1, 0.08, 0.04, x, y, 0.04, '#7a5a34', T.PLAIN])],
   sleutel: [[0.5, 0.5, 0.14, 0, 0.4, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.2, 0.2, 0.16, 0, 0.4, 0.01, '#6a4a1c'], [0.14, 0.9, 0.14, 0, -0.2, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.3, 0.12, 0.14, 0.16, -0.56, 0, '#ffcf3e', T.METAL, { glow: 0.4 }], [0.22, 0.12, 0.14, 0.14, -0.34, 0, '#ffcf3e', T.METAL, { glow: 0.4 }]],
 };
 export function thingIcon(id) {
@@ -133,6 +138,10 @@ function shot(key, parts, turn, w = SIZE, h = SIZE, more = []) {
   return url;
 }
 export const fishIcon = (id) => shot(`vis${id}`, fishParts(FISH[id].look), [0.12, -0.35, 0.06], 112);
+/** Een elixer: een rond flesje in de kleur van de eigenschap. */
+export const elixirIcon = (k) => { const c = ELIXIRS[k].color; return shot(`elixer${k}`, [[0.66, 0.44, 0.6, 0, -0.18, 0, c, T.CRYSTAL, { glow: 0.45 }], [0.46, 0.66, 0.46, 0, -0.16, 0, c, T.CRYSTAL, { glow: 0.45 }], [0.2, 0.36, 0.2, 0, 0.3, 0, '#d8e8f0', T.ICE], [0.3, 0.1, 0.3, 0, 0.44, 0, '#e8bd4a', T.METAL], [0.22, 0.2, 0.22, 0, 0.56, 0, '#b8834a', T.BARK], [0.26, 0.26, 0.05, 0, -0.16, 0.31, '#ffffff', T.PLAIN, { r: [0, 0, 0.785], glow: 0.5 }]], [0.15, -0.35]); };
+/** Een stuk buit: vacht, tand, schat of trofee. */
+export const spoilIcon = (id) => shot(`buit${id}`, spoilParts(id), SPOIL_TURN[SPOILS[id].look] || [0.15, -0.4]);
 /** Voor een plaatje is een echte hengel te lang en te dun. */
 export const rodIcon = (n) => shot(`hengel${n}`, rodParts(RODS[n].color).map(([w, h, d, x, y, z, ...rest]) => [w * 2.4, h * 2.4, d * 0.55, x * 2.4, y * 2.4, z * 0.55, ...rest]), [0.75, -0.9, 0.2]);
 const VIEW = { boekenkast: [0.2, -1.15], haard: [0.2, 1.05], keuken: [0.4, 2.45], aquarium: [0.2, 2.75], werkbank: [0.35, -0.5], tuin: [0.6, -0.7], mand: [0.6, -0.5], standbeeld: [0.15, -0.4], trofeeen: [0.15, -0.35] };

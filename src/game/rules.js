@@ -1,9 +1,14 @@
 // Pure spelregels, zonder 3D of scherm. Hierop draaien de tests.
 import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TYPES, TYPE_NAMES, LOOT, AFFIXES, SUFFIX, UNIQUES, SETS, SET_TYPES } from '../data/items.js';
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
+import { BAG_STEP, CRAFTS, ELIXIR_POINTS } from '../data/spoils.js';
+import { ZONES } from '../data/zones.js';
 import { pick, weighted, clamp } from '../core/util.js';
 
 export const BAG_SIZE = 40;
+/** Zoveel vakjes heeft je tas nu; je kunt haar in de winkel laten vergroten. */
+export const bagSize = (p) => BAG_SIZE + (p.bagUps || 0) * BAG_STEP;
+export const bagFull = (p) => p.bag.length >= bagSize(p);
 export const STASH_SIZE = 60;
 export const MAX_PLUS = 10;
 export const POINTS_PER_LEVEL = 3;
@@ -18,7 +23,7 @@ export function mobStats(def, level, { elite = false } = {}) {
     maxHp: Math.round((22 + 6 * level + 6.2 * level * level) * def.hp * (1 + e * 1.6)),
     dmg: (5 + 2.5 * level + 0.4 * level * level) * def.dmg * (1 + e * 0.3),
     xp: Math.round((8 + 4 * level + 0.06 * level * level) * (0.6 + 0.4 * def.hp) * (1 + e * 2)),
-    gold: Math.round((3 + 1.5 * level) * (0.6 + 0.4 * def.hp) * (1 + e * 3)),
+    gold: Math.round(0.75 * (3 + 1.5 * level) * (0.6 + 0.4 * def.hp) * (1 + e * 3)), // de rest van de opbrengst zit in de buit
   };
 }
 export const BOSS_REWARD = 11; // zoveel keer de xp en het goud van een gewone mob
@@ -100,17 +105,23 @@ export function rollRarity(table, luck = 0, rng = Math.random) {
   return weighted(w, rng);
 }
 
+/** Welk uniek voorwerp er kan vallen op dit level, of null. ctx: { cls, zone, hard, rng } */
+export function uniqueFor(ilvl, rarity, ctx = {}) {
+  const pool = {};
+  for (const [id, u] of Object.entries(UNIQUES)) {
+    if (u.min > ilvl + 2 || (u.mythic && rarity !== 'mythisch') || (u.hard && !(ctx.hard && u.from === ctx.zone))) continue;
+    pool[id] = (u.hard ? 12 : u.from && u.from === ctx.zone ? 4 : 1) * (u.kind && CLASSES[ctx.cls]?.affinity.includes(u.kind) ? 2 : 1);
+  }
+  return Object.keys(pool).length ? weighted(pool, ctx.rng || Math.random) : null;
+}
+
 /** Maakt buit: soms een uniek voorwerp of een setdeel. ctx: { cls, luck, zone, boss, rng } */
 export function lootItem(table, ilvl, ctx = {}) {
   const rng = ctx.rng || Math.random;
   const rarity = rollRarity(table, ctx.luck, rng);
   if (rarity === 'legendarisch' || rarity === 'mythisch') {
-    const pool = {};
-    for (const [id, u] of Object.entries(UNIQUES)) {
-      if (u.min > ilvl + 2 || (u.mythic && rarity !== 'mythisch') || (u.hard && !(ctx.hard && u.from === ctx.zone))) continue;
-      pool[id] = (u.hard ? 12 : u.from && u.from === ctx.zone ? 4 : 1) * (u.kind && CLASSES[ctx.cls]?.affinity.includes(u.kind) ? 2 : 1);
-    }
-    if (Object.keys(pool).length && rng() < 0.75) return makeItem(ilvl, rarity, { unique: weighted(pool, rng), rng });
+    const unique = rng() < 0.75 && uniqueFor(ilvl, rarity, ctx);
+    if (unique) return makeItem(ilvl, rarity, { unique, rng });
   }
   if (rarity === 'episch' || rarity === 'legendarisch') {
     const set = Object.keys(SETS).find((s) => SETS[s].zone === ctx.zone);
@@ -118,6 +129,27 @@ export function lootItem(table, ilvl, ctx = {}) {
   }
   return makeItem(ilvl, rarity, { cls: ctx.cls, rng });
 }
+
+// ---------- Gemaakt van buit ----------
+const SET_AFFIX = { helm: ['crit', 1.2], armor: ['regen', 1.3], gloves: ['haste', 1.2], pants: ['def', 1.3], boots: ['speed', 1.3] };
+/** Van buit gemaakte gear hoort bij het zwaarste stuk van haar gebied. */
+export const craftLevel = (id) => ZONES[CRAFTS[id].zone].levels[1] + 1;
+/** Een setrecept maakt het deel dat je nog mist; heb je alles, dan het oudste. */
+export function craftSlot(p, id) {
+  const c = CRAFTS[id];
+  if (!c.set) return c.slot;
+  const own = [...Object.values(p.gear), ...p.bag, ...p.stash].filter((i) => i?.set === c.set), level = (t) => Math.max(0, ...own.filter((i) => i.slot === t).map((i) => i.ilvl));
+  return SET_TYPES.reduce((a, b) => (level(b) < level(a) ? b : a));
+}
+/** Precies wat smid Bram voor deze speler van zijn buit maakt. Er zit geen toeval in. */
+export function craftItem(p, id) {
+  const c = CRAFTS[id], cls = CLASSES[p.cls], slot = craftSlot(p, id), ilvl = craftLevel(id), worn = p.gear.weapon?.kind;
+  const kind = slot === 'weapon' ? (cls.affinity.includes(worn) ? worn : cls.weapon) : slot === 'offhand' ? cls.offhand || 'koker' : undefined;
+  const base = (WEAPONS[kind] || OFFHANDS[kind])?.name || TYPE_NAMES[slot], affixes = {};
+  for (const [k, roll] of c.set ? [['main', 1.2], ['vit', 1.2], SET_AFFIX[slot]] : Object.entries(c.affixes)) { const key = k === 'main' ? cls.main : k; affixes[key] = affixValue(key, ilvl, roll); }
+  return { id: newId(), slot, kind, ilvl, rarity: c.rare, affixes, plus: 0, name: c.set ? `${base} ${SETS[c.set].of}` : c.of ? `${base} ${c.of}` : c.name, craft: id, ...(c.set ? { set: c.set } : {}) };
+}
+export const craftPrice = (id) => Math.round(((4 + 2.6 * craftLevel(id)) * RARITIES[CRAFTS[id].rare].price * 0.9) / 5) * 5;
 
 /** De basiswaarden van een voorwerp, inclusief zeldzaamheid en smid-upgrades. */
 export function itemStats(item) {
@@ -160,8 +192,9 @@ export function itemPower(item, cls) {
   return Math.max(1, Math.round(v));
 }
 
-export const sellPrice = (i) => Math.round((4 + i.ilvl * 2.6) * RARITIES[i.rarity].price * (1 + i.plus * 0.2));
-export const buyPrice = (i) => sellPrice(i) * 4;
+/** Wat Bram van je buit maakte, brengt half zoveel op: je maakt het om te dragen. */
+export const sellPrice = (i) => Math.round((6 + i.ilvl * 3.9) * RARITIES[i.rarity].price * (1 + i.plus * 0.2) * (i.craft ? 0.5 : 1));
+export const buyPrice = (i) => Math.round(sellPrice(i) * 2.7);
 export const salvageValue = (i) => Math.round(RARITIES[i.rarity].essence * (1 + i.ilvl * 0.03) + i.plus * 2);
 export const upgradePrice = (i) => ({
   gold: Math.round((12 + i.ilvl * 7) * (1 + i.plus * 0.9) * (0.8 + RARITIES[i.rarity].price * 0.12)),
@@ -196,6 +229,7 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
     bag: [], stash: [], potions: { hp: 3, mana: 2 }, food: null,
     bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
     rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
+    spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null,
     quests: { active: {}, done: [], bounties: 0, offers: {}, track: null }, abyss: 0, clock: 0.3, time: 0, home: 'dorp', seen: {}, tips: {}, bonusSkill: 0,
   };
 }
@@ -264,7 +298,7 @@ export function derive(p) {
   const c = CLASSES[p.cls];
   const t = { armorPct: 0, dmgPct: 0, takenPct: 0, critdmg: 0, crit: 0, haste: 0, spell: 0, leech: 0, cdr: 0, mana: 0, manaPct: 0, regen: 0, thorns: 0, fire: 0, ice: 0, poison: 0, shock: 0, speed: 0, gold: 0, magic: 0, xp: 0, pierce: 0, pet: 0, elite: 0, burn: 0, chill: 0, manashield: 0, back: 0, venom: 0, dodge: 0 };
   const total = { ...c.base };
-  for (const k of Object.keys(STATS)) total[k] += p.stats[k];
+  for (const k of Object.keys(STATS)) total[k] += p.stats[k] + (p.elixirs?.[k] || 0) * ELIXIR_POINTS;
   const add = (key, v) => { if (key in STATS) total[key] += v; else if (key in t) t[key] += v; };
 
   let armor = 0, hp = 0, weaponDmg = 5;
@@ -363,7 +397,7 @@ export function equip(p, id) {
   return true;
 }
 export function unequip(p, slot) {
-  if (!p.gear[slot] || p.bag.length >= BAG_SIZE) return false;
+  if (!p.gear[slot] || bagFull(p)) return false;
   p.bag.push(p.gear[slot]);
   p.gear[slot] = null;
   return true;

@@ -1,6 +1,6 @@
 // Personages, opdrachten en prestaties.
 // Doelen: kill (mobs, n), boss (zone), visit (kamp), chest (n), giant (id), rune (n), level (n),
-// upgrade (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n). Beloning: xp en goud schalen met het level van de opdracht.
+// upgrade (n), sell (n), craft (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n). Beloning: xp en goud schalen met het level van de opdracht.
 
 export const NPCS = {
   alva: { name: 'Burgemeester Alva', role: 'Burgemeester', lines: ['Duisterdal rekent op jou.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
@@ -43,6 +43,8 @@ export const QUESTS = {
   s_olle: { giver: 'olle', level: 3, name: 'Wolven bij de herberg', text: 'Mijn gasten worden gebeten nog voor ze betaald hebben. Dat is slecht voor de zaken. Zes wolven, graag.', done: 'Mooi zo. Deze is van het huis!', goals: [{ type: 'kill', mobs: ['wolf'], n: 6, label: 'Dood wolven' }], reward: { xp: 0.6, gold: 3, potions: 3 } },
   s_mira: { giver: 'mira', level: 3, name: 'Verloren kisten', text: 'Mijn karren zijn overvallen en de kisten liggen overal. Maak er een paar open. Wat erin zit, mag je houden.', done: 'Je hebt ze gevonden! Neem dit als dank.', goals: [{ type: 'chest', n: 4, label: 'Open schatkisten' }], reward: { xp: 0.6, gold: 3, item: { type: 'ring', rarity: 'zeldzaam' } } },
   s_bram: { giver: 'bram', level: 4, name: 'Smeed het ijzer', text: 'Gear die je niet verzorgt, laat je in de steek. Laat me iets van jou verbeteren, dan leer je het verschil.', done: 'Voel je dat? Dat is vakwerk.', goals: [{ type: 'upgrade', n: 3, label: 'Verbeter gear bij de smid' }], reward: { xp: 0.5, gold: 4, essence: 20 } },
+  d1: { giver: 'mira', level: 2, name: 'Handel is handel', text: 'Zeg, al dat spul dat die beesten laten vallen, dat laat je toch niet liggen? Vachten, tanden, slijm, ik koop alles. Hoe zeldzamer, hoe meer ik betaal. Breng me eens acht stuks.', done: 'Zie je wel? Rommel voor jou, een winterjas voor een ander. En kijk vooral even bij mijn bijzondere waren, nu je geld hebt.', goals: [{ type: 'sell', n: 8, label: 'Verkoop buit in een winkel' }], reward: { xp: 0.5, gold: 3, potions: 2 } },
+  d2: { giver: 'bram', level: 3, name: 'Van vel tot mantel', text: 'Verkoop niet alles aan Mira! Van een goede vacht maak ik een mantel, van een hoorn een helm. Bekijk mijn tekeningen, zoek bij elkaar wat ik nodig heb, en ik maak iets dat nergens te koop is.', done: 'Jouw vangst, mijn hamer. Zo hoort het.', goals: [{ type: 'craft', n: 1, label: 'Laat Bram iets maken van je buit' }], reward: { xp: 0.6, gold: 4, essence: 15 } },
   p1: { giver: 'pip', level: 4, name: 'Vleugels voor een held', text: 'Psst! Kun jij goed vallen? Mooi zo. Ik heb vleugels gebouwd, maar de wespen prikken steeds gaten in mijn doek. Jaag er een paar weg, dan mag jij als eerste vliegen. Ik heb namelijk hoogtevrees.', done: 'Het doek is weer heel. Hier, trek ze aan! Spring ergens vanaf en houd spatie vast. En vertel me daarna of het werkt.', goals: [{ type: 'kill', mobs: ['wesp'], n: 5, label: 'Dood reuzenwespen' }], reward: { xp: 0.5, gold: 3, glider: true } },
   p2: { giver: 'pip', after: 'p1', level: 5, name: 'De proefvlucht', text: 'Overal op het eiland stijgt warme lucht op, ook hier vlak bij de molen. Ernaast heb ik een windmolentje gezet. Raak het aan, spring in de warme lucht, houd spatie vast en vlieg door mijn ringen.', done: 'Het werkt! Ik bedoel: natuurlijk werkt het. Ik heb nog meer routes uitgezet, over het hele eiland.', goals: [{ type: 'routes', n: 1 }], reward: { xp: 0.5, gold: 4, essence: 15 } },
   p3: { giver: 'pip', after: 'p2', level: 13, name: 'Vogelvrij', text: 'Acht routes heb ik uitgezet, van het moeras tot de vulkaan. Vlieg er vier uit, dan weet ik zeker dat mijn vleugels overal werken.', done: 'Zelfs de meeuwen zijn jaloers. Deze cape heb ik voor je genaaid.', goals: [{ type: 'routes', n: 4 }], reward: { xp: 0.7, gold: 6, item: { type: 'cape', rarity: 'episch' }, skill: 1 } },
@@ -111,6 +113,13 @@ export const ACHIEVEMENTS = {
   vis100: { name: 'Vol net', text: 'Vang 100 vissen', stat: 'fish', n: 100 },
   visboek: { name: 'Alles wat zwemt', text: 'Vang alle dertig vissoorten', check: (p) => Object.keys(p.fishBook).length, n: 30 },
   kok: { name: 'Chef-kok', text: 'Maak alle twaalf gerechten', check: (p) => Object.keys(p.cooked).length, n: 12 },
+  handel: { name: 'Handelsgeest', text: 'Verdien 2.500 goud met verkopen', stat: 'sold', n: 2500 },
+  koopman: { name: 'Rijke koopman', text: 'Verdien 50.000 goud met verkopen', stat: 'sold', n: 50000 },
+  buit50: { name: 'Van alles wat', text: 'Vind 50 soorten buit', check: (p) => Object.keys(p.found).length, n: 50 },
+  buit100: { name: 'Niets blijft liggen', text: 'Vind 100 soorten buit', check: (p) => Object.keys(p.found).length, n: 100 },
+  maker: { name: 'Zelf gemaakt', text: 'Laat 10 verschillende dingen maken van je buit', check: (p) => Object.keys(p.crafted).length, n: 10 },
+  graver: { name: 'Schatgraver', text: 'Graaf 5 schatten op', stat: 'dug', n: 5 },
+  ster: { name: 'Ster van Duisterdal', text: 'Vind de zeldzaamste schat van het eiland', check: (p) => p.found.ster || 0, n: 1 },
   thuis: { name: 'Thuis', text: 'Koop een eigen huis', check: (p) => +!!p.house, n: 1 },
   droomhuis: { name: 'Droomhuis', text: 'Zet alles wat er te koop is in je huis', check: (p) => Object.keys(p.house?.items || {}).length, n: 9 },
   helper: { name: 'Behulpzaam', text: 'Voltooi 12 opdrachten', check: (p) => p.quests.done.length, n: 12 },

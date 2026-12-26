@@ -123,6 +123,10 @@ export function pinwheel() {
 const HERB = [[0.05, 0.5, 0.05, 0, 0.25, 0, '#4f8a3a', T.BARK], ...[0, 1, 2, 3, 4].flatMap((i) => { const a = i * 1.257, s = Math.sin(a), c = Math.cos(a), h = 0.4 + (i % 3) * 0.12; return [[0.05, h, 0.05, s * 0.16, h / 2, c * 0.16, '#5fa048', T.BARK, { r: [c * 0.35, 0, -s * 0.35] }], [0.3, 0.05, 0.16, s * 0.24, 0.12, c * 0.24, '#6fb84a', T.LEAVES, { r: [0, a + 1.57, 0.4] }], [0.15, 0.15, 0.15, s * 0.3, h + 0.02, c * 0.3, i % 2 ? '#ffd7f0' : '#ff9ad8', T.PLAIN, { glow: 0.9, r: [0.4, a, 0.3] }]]; }), [0.18, 0.18, 0.18, 0, 0.56, 0, '#fff0a8', T.PLAIN, { glow: 1.6, r: [0.5, 0.6, 0.3] }]];
 export const herbModel = () => { const m = new THREE.Mesh(sharedGeo(HERB), solid); m.castShadow = false; m.visible = false; return m; };
 
+/** Het kruis van een schatkaart: omgewoelde aarde, twee rode planken en een schop. */
+const CROSS = [[1.7, 0.2, 1.5, 0, 0.02, 0, '#6f4c30', T.DIRT], [1.2, 0.16, 1, 0.1, 0.16, -0.05, '#855d3a', T.DIRT], [1.5, 0.08, 0.26, 0, 0.29, 0, '#e8281e', T.PLANK, { r: [0, 0.785, 0], glow: 0.16 }], [1.5, 0.08, 0.26, 0, 0.3, 0, '#e8281e', T.PLANK, { r: [0, -0.785, 0], glow: 0.16 }], [0.08, 1.1, 0.08, 0.86, 0.78, -0.3, '#a06a38', T.BARK, { r: [0, 0, -0.2] }], [0.34, 0.08, 0.1, 0.97, 1.33, -0.3, '#a06a38', T.BARK, { r: [0, 0, -0.2] }], [0.3, 0.4, 0.06, 0.74, 0.24, -0.3, '#b8bcc8', T.METAL, { r: [0, 0, -0.2] }]];
+export const crossMark = () => new THREE.Mesh(sharedGeo(CROSS), solid);
+
 /** Ring van blokjes om doorheen te vliegen. */
 export function flyRing(r = 2.8) {
   const n = 18, m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), glowing('#bfeaff', 1, 0.45), n), mat = new THREE.Matrix4(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion(), at = new THREE.Vector3();

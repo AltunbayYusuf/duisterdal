@@ -1,6 +1,7 @@
 // Alles wat je tijdens het spelen in beeld ziet: balken, vaardigheden, kompas, schadegetallen en meldingen.
 import * as THREE from 'three';
-import { RARITIES } from '../data/items.js';
+import { RARITIES, RARITY_ORDER } from '../data/items.js';
+import { SPOILS, spoilValue } from '../data/spoils.js';
 import { CLASSES } from '../data/classes.js';
 import { ZONES } from '../data/zones.js';
 import { ELITE } from '../data/mobs.js';
@@ -10,7 +11,7 @@ import { aim, DASHES } from '../game/player.js';
 import { itemColor } from '../game/loot.js';
 import { medalOf, MEDALS, title } from '../game/glide.js';
 import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
-import { itemIcon, skillIcon, skillColor, thingIcon } from '../gfx/icons.js';
+import { itemIcon, skillIcon, skillColor, spoilIcon, thingIcon } from '../gfx/icons.js';
 import { MiniMap, drawCompass, label } from './map.js';
 import { TAU, clamp, escapeHtml, fmt } from '../core/util.js';
 
@@ -83,7 +84,16 @@ export class Hud {
   popup(text, color) { add($('popups'), 'popup', `<span style="color:${color}">${escapeHtml(text)}</span>`, 1300, 4); }
   progress(text) { add($('log'), 'line goal', `<span>${escapeHtml(text)}</span>`, 2600, 4); }
   streak(n) { const el = $('streak'); put(el, 'html', `<b>${n}</b> op rij!<small>+${Math.min(50, (n - 1) * 5)}% XP</small>`); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-  loot(item, better) { add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}${better ? ' <em>beter dan je huidige</em>' : ''}</small></span>`, better ? 7000 : 4600); }
+  loot(item, better) { add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}, ${fmt(R.sellPrice(item))} goud waard${better ? ' <em>beter dan je huidige</em>' : ''}</small></span>`, better ? 7000 : 4600); }
+  /** Buit: gelijke stukken tellen op in één melding. */
+  spoil(id, n, fresh) {
+    const now = performance.now(), s = SPOILS[id], old = (this.spoils ||= {})[id];
+    const e = old?.el.isConnected && now - old.at < 2600 ? old : (this.spoils[id] = { n: 0, el: add($('toasts'), 'toast small loot', '', RARITY_ORDER.indexOf(s.rare) > 1 ? 6000 : 4200) });
+    e.at = now;
+    e.n += n;
+    e.fresh ||= fresh;
+    e.el.innerHTML = `<img src="${spoilIcon(id)}" alt=""><span style="color:${RARITIES[s.rare].color}">${escapeHtml(s.name)}${e.n > 1 ? ` x${e.n}` : ''} <b class="worth">${fmt(e.n * spoilValue(id))} goud</b>${e.fresh ? ' <em>nieuw</em>' : ''}</span>`;
+  }
   got(text, color) { add($('toasts'), 'toast small', `<span style="color:${color}">${escapeHtml(text)}</span>`, 3000); }
   gold(n) {
     // Losse munten tellen op in één melding.

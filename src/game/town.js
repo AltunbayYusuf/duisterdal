@@ -6,6 +6,7 @@ import { RARITY_ORDER } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { HOME_PRICE, REST, ROOMS } from '../data/home.js';
 import { checkReady, onEvent } from './quests.js';
+import { fmt } from '../core/util.js';
 
 /** Betaal goud en eventueel essentie; false als het niet kan. */
 export function pay(g, gold, essence = 0) {
@@ -28,7 +29,7 @@ export function shopStock(g, npc) {
 export function buy(g, npc, id) {
   const list = shopStock(g, npc), i = list.findIndex((x) => x.id === id);
   if (i < 0) return;
-  if (g.p.bag.length >= R.BAG_SIZE) return g.ui.msg('Je tas is vol.', '#ff8a6a');
+  if (R.bagFull(g.p)) return g.ui.msg('Je tas is vol.', '#ff8a6a');
   if (!pay(g, R.buyPrice(list[i]))) return;
   g.give(list.splice(i, 1)[0]);
   g.sound('buy');
@@ -44,28 +45,42 @@ const take = (p, id) => { const i = p.bag.findIndex((x) => x.id === id); return 
 export function sell(g, id) {
   const item = take(g.p, id);
   if (!item) return;
-  g.p.gold += R.sellPrice(item);
-  g.sold.unshift(item);
-  g.sold.length = Math.min(g.sold.length, 8);
+  earn(g, R.sellPrice(item));
+  remember(g, item);
   g.sound('coin');
   g.changed();
 }
+/** Goud uit de verkoop telt mee voor je prestaties. */
+export function earn(g, gold) {
+  g.p.gold += gold;
+  g.tally('gold', gold);
+  g.tally('sold', gold);
+}
+/** Wat je net verkocht hebt, kun je nog terugkopen: gear, of { spoil, n, id } voor buit. */
+export function remember(g, what) {
+  const old = what.spoil && g.sold.find((x) => x.spoil === what.spoil);
+  if (old) { old.n += what.n; return; }
+  g.sold.unshift(what);
+  g.sold.length = Math.min(g.sold.length, 16);
+}
 export function buyBack(g, id) {
   const i = g.sold.findIndex((x) => x.id === id);
-  if (i < 0 || g.p.bag.length >= R.BAG_SIZE || !pay(g, R.sellPrice(g.sold[i]))) return;
+  if (i < 0 || g.sold[i].spoil) return;
+  if (R.bagFull(g.p)) return g.ui.msg('Je tas is vol.', '#ff8a6a');
+  if (!pay(g, R.sellPrice(g.sold[i]))) return;
   g.p.bag.push(g.sold.splice(i, 1)[0]);
   g.sound('buy');
   g.changed();
 }
 /** Spul dat je niet mist: niet op slot, geen verbetering en hoogstens zo zeldzaam. */
 export const junk = (p, upTo = 'ongewoon') => p.bag.filter((i) => !i.lock && !i.unique && !i.set && RARITY_ORDER.indexOf(i.rarity) <= RARITY_ORDER.indexOf(upTo) && !R.isUpgrade(p, i));
-export function sellJunk(g) {
-  const list = junk(g.p);
+export function sellJunk(g, upTo) {
+  const list = junk(g.p, upTo);
   if (!list.length) return;
   let sum = 0;
-  for (const i of list) { sum += R.sellPrice(i); take(g.p, i.id); }
-  g.p.gold += sum;
-  g.ui.msg(`${list.length} voorwerpen verkocht voor ${sum} goud.`, '#ffcf3e');
+  for (const i of list) { sum += R.sellPrice(i); take(g.p, i.id); remember(g, i); }
+  earn(g, sum);
+  g.ui.msg(`${list.length} ${list.length > 1 ? 'voorwerpen' : 'voorwerp'} verkocht voor ${fmt(sum)} goud.`, '#ffcf3e');
   g.sound('coin');
   g.changed();
 }
@@ -200,7 +215,7 @@ export function store(g, id) {
 export function fetch(g, id) {
   const { p } = g, i = p.stash.findIndex((x) => x.id === id);
   if (i < 0) return;
-  if (p.bag.length >= R.BAG_SIZE) return g.ui.msg('Je tas is vol.', '#ff8a6a');
+  if (R.bagFull(p)) return g.ui.msg('Je tas is vol.', '#ff8a6a');
   p.bag.push(p.stash.splice(i, 1)[0]);
   g.sound('bag');
   g.changed();

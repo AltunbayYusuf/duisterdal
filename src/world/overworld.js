@@ -10,7 +10,7 @@ import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
-import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel } from './objects.js';
+import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel, crossMark } from './objects.js';
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
@@ -255,20 +255,46 @@ export class Overworld {
     return (x, z) => !!seen[at(x, z)];
   }
 
-  /** Geurkruid: tien plantjes per gebied, op vlakke en vrije plekken. */
-  addHerbs() {
-    const t = this.terrain, r = mulberry(77), near = this.onFoot();
-    for (const zone of STORY) for (let i = 0, made = 0; i < 4000 && made < 10; i++) {
+  /** Een vlakke, vrije plek in een gebied waar je te voet kunt komen; r geeft toevalsgetallen. */
+  spot(zone, r) {
+    const t = this.terrain, near = (this.foot ||= this.onFoot());
+    for (let i = 0; i < 4000; i++) {
       const a = r() * 6.283, q = 46 + r() * 260, x = Math.cos(a) * q, z = Math.sin(a) * q;
       if (t.zoneAt(x, z) !== zone || !near(x, z) || dist(VOLCANO, { x, z }) < VOLCANO.r || !this.clear(x, z, 1.5) || t.depth(x, z) > 0 || t.surface(x, z) === T.LAVA || this.interact.some((o) => dist(o, { x, z }) < 15)) continue;
       const y = t.height(x, z);
       if (Math.abs(t.height(x + 1, z) - y) > 0.6 || Math.abs(t.height(x, z + 1) - y) > 0.6 || !this.space.free(x, z, 0.7, y)) continue;
-      const m = herbModel();
-      m.position.set(x, y, z);
+      return { x, y, z };
+    }
+    return null;
+  }
+  /** Geurkruid: tien plantjes per gebied. */
+  addHerbs() {
+    const r = mulberry(77);
+    for (const zone of STORY) for (let i = 0; i < 10; i++) {
+      const at = this.spot(zone, r), m = herbModel();
+      if (!at) break;
+      m.position.set(at.x, at.y, at.z);
       m.rotation.y = r() * 6;
       this.group.add(m);
-      this.thing({ kind: 'kruid', id: `g${zone}${made++}`, x, y, z, r: 2.4, mesh: m, label: 'Pluk het geurkruid' });
+      this.thing({ kind: 'kruid', id: `g${zone}${i}`, ...at, r: 2.4, mesh: m, label: 'Pluk het geurkruid' });
     }
+  }
+  /** Het kruis van je schatkaart. */
+  addCross(x, z) {
+    const y = this.terrain.height(x, z), mesh = crossMark(), light = { x, y: y + 1.2, z, color: '#ff6a4a', power: 3, range: 6 };
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = Math.atan2(-x, -z);
+    this.group.add(mesh);
+    this.lights.push(light);
+    return this.thing({ kind: 'schat', x, y, z, r: 3.2, mesh, light, label: 'Graaf de schat op' });
+  }
+  /** De kist die je opgraaft; zij hoort bij geen vaste plek en verdwijnt weer. */
+  addTreasure(x, z, zone) {
+    const y = this.terrain.height(x, z), mesh = chestModel('goud');
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = Math.atan2(-x, -z);
+    this.group.add(mesh);
+    return this.thing({ kind: 'leeg', x, y, z, r: 0, mesh, level: this.levelAt(x, z), zone, big: true, label: '' });
   }
 
   addRune(id, x, z) {

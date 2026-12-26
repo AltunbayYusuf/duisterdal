@@ -75,7 +75,7 @@ kbd { font: inherit; display: inline-block; background: #3a3150; color: #fff; pa
 @keyframes pop { from { scale: 1.9; opacity: 0; } }
 #toasts { position: absolute; right: 16px; bottom: 34px; display: grid; justify-items: end; gap: 5px; }
 .toast { display: flex; gap: 10px; align-items: center; background: #0d0a14c8; padding: 4px 14px 5px 7px; clip-path: var(--notch); font-size: 22px; animation: in .2s; } .toast img { width: 40px; height: 40px; } .toast small { display: block; color: #cfc6da; font-size: 17px; } .toast em { font-style: normal; color: var(--ok); }
-.toast.small { font-size: 20px; padding: 2px 14px 3px 10px; } .toast.small img { width: 22px; height: 22px; } .toast.quick { background: #2f5a24; padding-left: 12px; }
+.toast.small { font-size: 20px; padding: 2px 14px 3px 10px; } .toast.small img { width: 22px; height: 22px; } .toast.loot { padding-left: 5px; } .toast.loot img { width: 32px; height: 32px; } .toast .worth { font-weight: normal; color: var(--gold); font-size: 17px; margin-left: 4px; } .toast.quick { background: #2f5a24; padding-left: 12px; }
 @keyframes in { from { opacity: 0; translate: 14px 0; } } .out { opacity: 0; transition: opacity .35s; }
 #tip { position: absolute; left: 16px; top: 38%; width: 290px; background: #1a2a44e8; padding: 10px 16px 13px; clip-path: var(--notch); border-left: 5px solid #5fb0ff; animation: in .3s; } #tip b { display: block; color: #8fd0ff; font-size: 23px; }
 #banner { position: fixed; top: 25%; left: 0; right: 0; text-align: center; pointer-events: none; opacity: 0; transition: opacity .4s; text-shadow: 0 3px #0d0a14, 0 0 14px #0d0a14; } #banner.show { opacity: 1; }
@@ -136,6 +136,7 @@ dl.mini { display: grid; grid-template-columns: 1fr auto; gap: 1px 14px; margin:
 .got { display: flex; gap: 14px; align-items: center; margin: 12px 0; font-size: 22px; }
 .card.fish { justify-items: center; text-align: center; } .card.fish img { width: 112px; height: 56px; } .card.fish.off img { filter: brightness(0) opacity(.7); } .card .rod { width: 84px; height: 84px; justify-self: center; }
 .card.recipe { grid-template-columns: 64px 1fr auto; align-items: center; column-gap: 12px; } .recipe > img { width: 60px; height: 60px; } .recipe b, .recipe div > small { display: block; } .recipe ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 18px; color: var(--bad); } .recipe li { display: flex; align-items: center; gap: 5px; } .recipe li.ok { color: var(--ok); } .recipe li img { width: 22px; height: 22px; } .recipe li img.wide { width: 34px; height: 18px; }
+.card.fish.loot img { width: 60px; height: 60px; } .card.fish.loot b { font-size: 20px; line-height: 1; }
 .ware.fish img { width: 80px; height: 40px; }
 .rooms { gap: 10px; } .card.room { grid-template-rows: auto 1fr auto; justify-items: stretch; } .card.room > img { width: 174px; height: 114px; justify-self: center; } .card.room b, .card.room div > small { display: block; line-height: 1.05; }
 .offer { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: center; } .offer > img { width: 300px; height: 220px; background: linear-gradient(#7ab0d8, #a8d08a); clip-path: var(--notch); } .offer ul { padding-left: 22px; margin: 10px 0; line-height: 1.15; }
