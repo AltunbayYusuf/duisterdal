@@ -8,7 +8,8 @@ Een first-person 3D action-RPG in pixelstijl voor de browser: een open eiland, v
 
 | Toets | Actie |
 | --- | --- |
-| ZQSD / WASD / pijltjes | Lopen |
+| ZQSD / WASD | Lopen |
+| Pijltjes links en rechts | Draaien (kan ook met de muis) |
 | Muis, linkermuisknop | Rondkijken, aanvallen |
 | Spatie | Wegduiken (even onraakbaar) |
 | E | Praten, openen, binnengaan |

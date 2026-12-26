@@ -92,14 +92,14 @@ ui.bind(game, {
     if (v) { sens = v; try { localStorage.setItem('duisterdal-sens', v); } catch { /* opslag geblokkeerd */ } }
     return sens;
   },
-  reset: () => { resetting = true; localStorage.removeItem(SAVE); location.reload(); },
+  reset: () => { resetting = true; try { localStorage.removeItem(SAVE); } catch { /* opslag geblokkeerd */ } location.reload(); },
 });
 
 // ---------- Besturing ----------
 // Lopen gaat op de plaats van de toets (WASD = ZQSD op azerty), de rest op de letter.
 const held = new Set();
 const queue = { dodge: false, attack: false };
-let attacking = false, sens = 1;
+let attacking = false, sens = 1, edge = 0;
 try { sens = Number(localStorage.getItem('duisterdal-sens')) || 1; } catch { /* opslag geblokkeerd */ }
 
 const canvas = $('game');
@@ -136,18 +136,23 @@ canvas.addEventListener('mousedown', (e) => {
 });
 addEventListener('mouseup', (e) => { if (e.button === 0) attacking = false; });
 addEventListener('mousemove', (e) => {
-  if (!locked() || ui.panel) return;
+  if (!started || ui.panel) return;
+  // Zonder vastgezette muis draait het beeld ook door zolang de muis aan de zijkant staat.
+  const side = (e.clientX / innerWidth) * 2 - 1;
+  edge = locked() || e.target !== canvas || Math.abs(side) < 0.7 ? 0 : Math.sign(side) * (Math.abs(side) - 0.7) / 0.3;
   cam.yaw -= e.movementX * 0.0024 * sens;
   cam.pitch = clamp(cam.pitch - e.movementY * 0.0024 * sens, -1.4, 1.4);
 });
+document.addEventListener('mouseleave', () => { edge = 0; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 $('btn-bag').onclick = () => ui.toggle('inventory');
 $('btn-map').onclick = () => ui.toggle('map');
 $('btn-help').onclick = () => ui.toggle('help');
 
-function readInput() {
+function readInput(dt) {
   const on = (...c) => c.some((k) => held.has(k));
-  const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), r = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+  const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), r = on('KeyD') - on('KeyA');
+  cam.yaw -= (on('ArrowRight') - on('ArrowLeft') + (locked() ? 0 : edge)) * 2.6 * sens * dt;
   const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
   const input = { x: r * c - f * s, z: -r * s - f * c, attack: attacking || queue.attack, aim: cam.yaw + Math.PI, dodge: queue.dodge };
   queue.dodge = queue.attack = false;
@@ -209,7 +214,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0);
   last = now;
   if (!started) cam.yaw += dt * 0.08;
-  else if (!ui.panel) game.update(dt, readInput());
+  else if (!ui.panel) game.update(dt, readInput(dt));
   draw(dt);
 }
 
@@ -219,6 +224,7 @@ function start() {
   started = true;
   cam.yaw = 0;
   lock();
+  setTimeout(() => { if (!locked() && !ui.panel) ui.toast('Draaien: beweeg de muis naar de zijkant, of gebruik de pijltjes'); }, 1200);
   $('title').hidden = true;
   $('hud').hidden = false;
   document.activeElement?.blur();
