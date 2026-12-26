@@ -193,9 +193,12 @@ test('een schatkaart wijst naar een plek waar je kunt komen, en graven loont', (
       play(h, 0.1, () => ({ yaw }));
       return h.target?.kind === 'schat';
     }), `het kruis op ${hunt.x}, ${hunt.z} is niet op te graven`);
+    // Soms wordt de schat bewaakt; met kale gear overleef je dat niet altijd, en hier gaat het om wat erin zit
+    h.me.inv = 1e9;
     h.interact();
     play(h, 2);
     assert.equal(h.p.hunt, null);
+    assert.ok(!h.me.dead);
     assert.ok(h.drops.filter((d) => d.type === 'item').length + h.p.bag.length >= 3 && Object.keys(h.p.spoils).length, 'de kist is leeg');
     play(h, 26);
     assert.ok(!world.interact.some((o) => o.kind === 'leeg' || o.kind === 'schat'), 'het kruis of de kist blijft liggen');
