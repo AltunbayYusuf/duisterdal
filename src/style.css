@@ -78,3 +78,4 @@ button.slot:hover { filter: brightness(1.35); }
 #tip h4 { margin: 0; font-size: 19px; font-weight: 400; } #tip small { color: var(--dim); }
 #tip .affix { color: #8fc0ff; } .up { color: #6dff7a; } .down { color: #ff6a5a; }
 .sens { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; } .sens input { flex: 1; accent-color: var(--gold); }
+#resume { position: fixed; inset: 0; display: grid; place-content: center; font-size: 38px; color: var(--gold); background: #0e0c1488; text-shadow: 0 3px #000; pointer-events: none; }

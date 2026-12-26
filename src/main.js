@@ -8,7 +8,7 @@ import { newPlayer } from './rules.js';
 import { zoneAt } from './world.js';
 import { unlock, toggleMute } from './audio.js';
 import { clamp } from './util.js';
-import { turn, MAX_PITCH, YAW_SPEED, PITCH_SPEED } from './look.js';
+import { steady, MAX_PITCH } from './look.js';
 import { handModel, dispose } from './models.js';
 
 const SAVE = 'duisterdal-save-1';
@@ -89,6 +89,8 @@ const game = new Game(scene, saved || newPlayer(), {
 ui.bind(game, {
   mute: toggleMute,
   panel: (name) => { if (name) document.exitPointerLock?.(); else if (started) lock(); },
+  fullscreen: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); },
+  report: () => `Muis vast: ${couldLock ? 'ja' : 'nee'}. Sprongen tegengehouden: ${turnX.jumps + turnY.jumps} (grootste ${Math.max(turnX.biggest, turnY.biggest)}). Traagste beeldje: ${Math.round(slowest)} ms.`,
   sens: (v) => {
     if (v) { sens = v; try { localStorage.setItem('duisterdal-sens', v); } catch { /* opslag geblokkeerd */ } }
     return sens;
@@ -113,9 +115,11 @@ const lock = async () => {
   }
 };
 const moved = { x: 0, y: 0 }; // muisbeweging sinds het vorige beeldje
+const turnX = steady(), turnY = steady();
+let couldLock = false, slowest = 0;
 document.addEventListener('pointerlockchange', () => {
   moved.x = moved.y = 0;
-  if (locked()) return;
+  if (locked()) { couldLock = true; return; }
   attacking = false;
   if (started && !ui.panel) ui.open('help'); // Esc geeft de muis vrij en pauzeert
 });
@@ -139,12 +143,15 @@ addEventListener('blur', () => { held.clear(); attacking = false; });
 canvas.addEventListener('mousedown', (e) => {
   if (!started) return;
   if (ui.panel) return ui.open(null);
-  if (!locked()) lock();
+  if (!locked()) {
+    lock();
+    if (couldLock) return; // deze klik dient alleen om verder te spelen
+  }
   if (e.button === 0) attacking = queue.attack = true;
 });
 addEventListener('mouseup', (e) => { if (e.button === 0) attacking = false; });
 addEventListener('mousemove', (e) => {
-  if (!started || ui.panel) return;
+  if (!started || ui.panel || (couldLock && !locked())) return;
   // Zonder vastgezette muis draait het beeld ook door zolang de muis aan de zijkant staat.
   const side = (e.clientX / innerWidth) * 2 - 1;
   edge = locked() || e.target !== canvas || Math.abs(side) < 0.7 ? 0 : Math.sign(side) * (Math.abs(side) - 0.7) / 0.3;
@@ -157,9 +164,9 @@ $('btn-bag').onclick = () => ui.toggle('inventory');
 $('btn-map').onclick = () => ui.toggle('map');
 $('btn-help').onclick = () => ui.toggle('help');
 
-function readInput(dt) {
-  cam.yaw -= turn(moved.x, sens, YAW_SPEED, dt);
-  cam.pitch = clamp(cam.pitch - turn(moved.y, sens, PITCH_SPEED, dt), -MAX_PITCH, MAX_PITCH);
+function readInput(dt, ms) {
+  cam.yaw -= turnX(moved.x, ms, sens);
+  cam.pitch = clamp(cam.pitch - turnY(moved.y, ms, sens), -MAX_PITCH, MAX_PITCH);
   moved.x = moved.y = 0;
   const on = (...c) => c.some((k) => held.has(k));
   const f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), r = on('KeyD') - on('KeyA');
@@ -219,13 +226,19 @@ function draw(dt) {
   ui.overlay(camera);
 }
 
-let last = 0;
+let last = 0, warm = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  const ms = now - last || 0, dt = Math.min(0.05, ms / 1000);
   last = now;
+  // Kan de muis vastgezet worden maar is hij even los, dan staat het spel stil tot je klikt.
+  const loose = started && !ui.panel && couldLock && !locked();
+  $('resume').hidden = !loose;
   if (!started) cam.yaw += dt * 0.08;
-  else if (!ui.panel) game.update(dt, readInput(dt));
+  else if (ui.panel || loose) { moved.x = moved.y = 0; warm = 0; } else {
+    if (++warm > 60) slowest = Math.max(slowest, ms);
+    game.update(dt, readInput(dt, ms));
+  }
   draw(dt);
 }
 
@@ -249,4 +262,9 @@ setInterval(save, 10000);
 addEventListener('pagehide', save);
 
 if (new URLSearchParams(location.search).has('debug')) window.duisterdal = { game, ui, cam, draw, start, renderer };
+// Eén keer alles tekenen, zodat het spel later niet hapert als je je omdraait.
+const culled = [];
+scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+draw(0);
+for (const o of culled) o.frustumCulled = true;
 requestAnimationFrame(frame);
