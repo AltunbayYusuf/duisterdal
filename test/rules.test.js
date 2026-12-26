@@ -168,7 +168,8 @@ test('alle inhoud verwijst naar dingen die bestaan', () => {
 
 test('elke kerkerkamer is bereikbaar vanaf de start', () => {
   for (let seed = 0; seed < 200; seed++) {
-    const m = dungeonMap(seed);
+    const m = dungeonMap(seed, 6, 2, seed % 2, seed % 3 ? 1 : 0);
+    assert.deepEqual(['raadsel', 'geheim'].map((t) => m.rooms.filter((r) => r.type === t).length), [seed % 2, seed % 3 ? 1 : 0]);
     const start = m.rooms.find((r) => r.type === 'start');
     const seen = new Uint8Array(m.w * m.h);
     const stack = [start.y * m.w + start.x];

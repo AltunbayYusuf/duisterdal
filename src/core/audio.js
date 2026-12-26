@@ -4,6 +4,8 @@ import { clamp, pick, rand } from './util.js';
 
 const seq = (s, notes, step, dur, o) => notes.forEach((f, i) => s.tone(f, f, dur, { ...o, at: (o?.at || 0) + i * step }));
 const SHARP = { type: 'highpass' };
+/** Een helder kristal. Altijd precies op toon, anders klopt het lied niet. */
+const bell = (f) => (s) => { s.k = 1; s.tone(f, f, 0.9, { type: 'triangle', v: 0.2 }); s.tone(f * 2, f * 2, 0.6, { type: 'sine', v: 0.1 }); s.tone(f * 3.01, f * 3, 0.25, { type: 'sine', v: 0.05 }); };
 
 /** Elk geluid is een klein recept van tonen en ruis. */
 const SOUNDS = {
@@ -91,6 +93,13 @@ const SOUNDS = {
   open: (s) => { s.noise(0.1, { type: 'bandpass', f: 900, to: 1800, v: 0.2 }); s.tone(392, 523, 0.08, { type: 'triangle', v: 0.09 }); },
   close: (s) => { s.noise(0.09, { type: 'bandpass', f: 1600, to: 800, v: 0.18 }); s.tone(440, 330, 0.07, { type: 'triangle', v: 0.08 }); },
   dig: (s) => { for (const at of [0, 0.14, 0.27]) s.noise(0.16, { f: 480, to: 140, v: 0.65, at }); },
+  // Geheimen in de kerkers
+  toon0: bell(523.3), toon1: bell(659.3), toon2: bell(784), toon3: bell(1046.5),
+  gruis: (s) => { for (let i = 0; i < 7; i++) s.noise(0.03, { type: 'bandpass', f: rand(900, 2600), q: 2, v: rand(0.15, 0.4), at: i * rand(0.05, 0.09) }); },
+  instort: (s) => { s.noise(1.1, { f: 900, to: 70, v: 0.9 }); s.tone(90, 28, 0.6, { type: 'sine', v: 0.6 }); for (let i = 0; i < 9; i++) s.noise(0.06, { type: 'bandpass', f: rand(300, 1400), q: 1.6, v: 0.5, at: 0.15 + i * 0.09 }); },
+  draai: (s) => { s.noise(0.28, { f: 520, to: 300, v: 0.6, a: 0.04 }); s.tone(70, 60, 0.24, { type: 'sawtooth', v: 0.12, lp: 240 }); s.tone(1320, 1320, 0.3, { type: 'triangle', v: 0.06, at: 0.24 }); },
+  plaat: (s) => { s.noise(0.05, { f: 700, to: 200, v: 0.5 }); s.tone(392, 588, 0.14, { type: 'triangle', v: 0.13, at: 0.02 }); },
+  blad: (s) => { s.noise(0.16, { ...SHARP, f: 3200, v: 0.3, a: 0.04 }); s.noise(0.12, { ...SHARP, f: 4400, v: 0.22, at: 0.2, a: 0.03 }); },
   // Stemmen
   blub: (s) => { s.tone(150, 330, 0.09, { type: 'sine', v: 0.26 }); s.tone(120, 260, 0.1, { type: 'sine', v: 0.2, at: 0.11 }); },
   growl: (s) => s.tone(120, 74, 0.45, { type: 'sawtooth', v: 0.2, lp: 620, vib: 28, a: 0.05 }),
@@ -124,6 +133,7 @@ const SOUNDS = {
 const BOOST = {
   swing: 2.8, hit: 3, heavy: 2.6, crit: 2.3, hurt: 2.8, block: 2.8, parry: 1.6, raise: 1.6, bow: 2.6, draw: 2, crossbow: 2.3, cast: 2.6, throw: 2.4, thunk: 2.4, die: 1.8, grunt: 2.3, gob: 1.5, whoosh: 1.6, ice: 1.6, blink: 1.7, spikes: 2.2, zap: 1.4,
   step: 2.2, jump: 1.7, land: 1.5, dash: 2.8, wade: 2, splash: 1.3, coin: 2, buy: 1.8, bag: 2.4, eat: 2.2, equip: 2.8, crate: 2.6, pot: 1.6, salvage: 2.2, key: 1.3, screech: 2.3, metal: 2.4, rattle: 1.6, creak: 1.6, buzz: 1.4, click: 2.2, open: 2.4, close: 2.4, nope: 1.6,
+  gruis: 2.2, plaat: 2.4, draai: 1.6, toon0: 1.4, toon1: 1.4, toon2: 1.4, toon3: 1.4,
   drip: 2, whisper: 1.4, cricket: 1.4, gate: 0.55, death: 0.8, roar: 0.9, ghost: 0.6, moan: 0.75, owl: 0.6, shrine: 0.8, anvil: 0.7, howl: 0.7, frog: 0.7, hiss: 0.8, charge: 0.8,
 };
 /** Wat je af en toe hoort per gebied: [overdag], [’s nachts]. */

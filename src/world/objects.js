@@ -5,7 +5,7 @@ import { mesh, shade, sharedGeo } from '../gfx/build.js';
 import { glowing, shared, solid } from '../gfx/material.js';
 import { makeModel } from '../gfx/models.js';
 
-const CHEST = { hout: ['#a8703a', '#5a5f68'], goud: ['#8a3a2a', '#ffcf3e'], baas: ['#4a2f7a', '#ffcf3e'], donker: ['#3a3452', '#c56bff'] };
+const CHEST = { hout: ['#a8703a', '#5a5f68'], goud: ['#8a3a2a', '#ffcf3e'], baas: ['#4a2f7a', '#ffcf3e'], donker: ['#3a3452', '#c56bff'], geheim: ['#1f5f62', '#ffcf3e'] };
 
 /** Schatkist; open(true) klapt het deksel open. */
 export function chestModel(kind = 'hout') {

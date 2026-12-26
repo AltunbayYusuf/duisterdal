@@ -1,4 +1,5 @@
-// Kerkers: gangen en kamers op een raster, aangekleed per thema, met vallen, vaten, een sleutel en een bazenkamer.
+// Kerkers: gangen en kamers op een raster, aangekleed per thema, met vallen, vaten, een sleutel en een bazenkamer,
+// een kamer met een raadsel en een geheim kamertje achter een muur met barsten.
 import * as THREE from 'three';
 import { dungeonMap } from './dungeonmap.js';
 import { Space } from './space.js';
@@ -7,6 +8,8 @@ import { solid, foliage } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
 import { prop } from './props.js';
 import { chestModel, portal, shrineOrb } from './objects.js';
+import { RiddleRoom } from './riddleroom.js';
+import { makeRiddle } from '../game/riddles.js';
 import { hash, mulberry, pick, rand, randInt } from '../core/util.js';
 
 export const TS = 1.5; // meter per tegel
@@ -21,13 +24,22 @@ const THEMES = {
 };
 const BREAK = new Set(['krat', 'ton', 'pot']);
 
+const PX = 1 / 16; // één beeldpunt van een muur
+/** Barsten in drie stappen, als beeldpunten [kolom, rij, stap, licht] van een muur van 24 bij 54. */
+function crackPixels(rng) {
+  const seen = new Map(), walk = (x, y, a, n, step) => { for (let i = 0; i < n; i++) { const c = Math.floor(x), r = Math.floor(y), k = r * 24 + c; if (c > 0 && c < 23 && r > 0 && r < 52 && !seen.has(k)) seen.set(k, [c, r, step, step < 1 && i > 2 && rng() < 0.16]); a += (rng() - 0.5) * 1.2; x += Math.cos(a); y += Math.sin(a) * 1.15; if (i === n >> 1 && rng() < 0.65) walk(x, y, a + (rng() < 0.5 ? 1 : -1) * rand(0.5, 1.1, rng), n * 0.55, step); } };
+  const x = rand(9, 15, rng), y = rand(18, 27, rng);
+  [[4, 20, 0], [4, 15, 1], [7, 22, 2]].forEach(([n, len, step]) => { for (let i = 0; i < n; i++) walk(x, y, ((i + rand(0.1, 0.9, rng)) / n) * 6.28, len, step); });
+  return [...seen.values()];
+}
+
 export class Dungeon {
-  /** def: { theme, wall, floor, light, name, levels, mobs, boss, bossLevel }, o: { seed, length, sides, zone, abyss, level } */
-  constructor({ scene, lights, particles, def, seed, zone, length = 6, sides = 2, abyss = 0, bossKind = def.boss }) {
-    Object.assign(this, { kind: 'dungeon', def, zone, abyss, bossKind, scene, particles, name: def.name });
+  /** def: { theme, wall, floor, light, name, levels, mobs, boss, bossLevel }, riddle: soort raadsel, rank: hoe moeilijk dat is, page: ligt er een bladzijde */
+  constructor({ scene, lights, particles, def, seed, zone, length = 6, sides = 2, abyss = 0, bossKind = def.boss, riddle = null, rank = 0, secrets = 0, page = false }) {
+    Object.assign(this, { kind: 'dungeon', def, zone, abyss, bossKind, scene, particles, name: def.name, riddleKind: riddle, rank, page });
     this.theme = THEMES[def.theme];
     this.rng = mulberry(seed);
-    this.map = dungeonMap(seed, length, sides);
+    this.map = dungeonMap(seed, length, sides, riddle ? 1 : 0, secrets);
     const m = this.map, s = m.rooms.find((r) => r.type === 'start');
     this.ox = s.x;
     this.oy = s.y;
@@ -74,11 +86,11 @@ export class Dungeon {
     let id = 0;
     for (const r of m.rooms) {
       r.id = id++;
-      const cx = this.X(r.x), cz = this.Z(r.y), hw = r.hw * TS, hh = r.hh * TS, h = r.type === 'boss' ? 9.5 : r.type === 'mobs' ? 5.4 : 4.2;
+      const cx = this.X(r.x), cz = this.Z(r.y), hw = r.hw * TS, hh = r.hh * TS, h = { boss: 9.5, mobs: 5.4, raadsel: 5.4, geheim: 3.4 }[r.type] || 4.2, away = r.from ? [Math.sign(r.x - r.from.x), Math.sign(r.y - r.from.y)] : [0, -1];
       for (let y = r.y - r.hh; y <= r.y + r.hh; y++) for (let x = r.x - r.hw; x <= r.x + r.hw; x++) this.ceil[y * m.w + x] = h;
 
       // Fakkels aan de muren
-      const n = r.type === 'boss' ? 8 : r.type === 'mobs' ? 4 : 2;
+      const n = { boss: 8, mobs: 4, raadsel: 0, geheim: 0 }[r.type] ?? 2;
       for (let i = 0; i < n; i++) {
         const side = i % 4, t = r.type === 'boss' ? (i < 4 ? -0.5 : 0.5) : rand(-0.6, 0.6, rng), horiz = side < 2, dir = side % 2 ? 1 : -1;
         const x = horiz ? cx + t * hw : cx + dir * (hw + TS / 2 - 0.12), z = horiz ? cz + dir * (hh + TS / 2 - 0.12) : cz + t * hh;
@@ -95,11 +107,12 @@ export class Dungeon {
       if (r.type === 'boss') this.boss = { x: cx, z: cz - (r.y < r.from.y ? 1 : -1) * hh * 0.4 * (r.x === r.from.x ? 1 : 0) + 0, room: r };
       if (r.type === 'treasure') {
         const shrineRoom = !this.shrine && !this.abyss;
-        const away = [Math.sign(r.x - r.from.x), Math.sign(r.y - r.from.y)];
         this.addChest(cx + away[0] * hw * 0.55, cz + away[1] * hh * 0.55, Math.atan2(-away[0], -away[1]), 'goud', r.id);
         taken.add([cx + away[0] * hw * 0.55, cz + away[1] * hh * 0.55]);
         if (shrineRoom && rng() < 0.8) { this.shrine = true; this.addShrine(cx - away[1] * hw * 0.5, cz + away[0] * hh * 0.5); taken.add([cx - away[1] * hw * 0.5, cz + away[0] * hh * 0.5]); }
       }
+      if (r.type === 'raadsel') { this.riddle = new RiddleRoom(this, r, this.riddleKind, makeRiddle(this.riddleKind, this.rank, rng), away); continue; }
+      if (r.type === 'geheim') { this.hide(r); continue; }
 
       // Rommel langs de kanten; vaten en potten kun je stukslaan.
       for (let i = 0, k = r.type === 'boss' ? 6 : r.type === 'start' ? 3 : randInt(4, 8, rng); i < k; i++) {
@@ -128,7 +141,7 @@ export class Dungeon {
 
     // Gangen: fakkels en stekelvallen
     for (const r of m.rooms) {
-      if (!r.from) continue;
+      if (!r.from || r.type === 'geheim') continue;
       const f = r.from, dx = Math.sign(r.x - f.x), dy = Math.sign(r.y - f.y), gap = 18 - (dx ? r.hw + f.hw : r.hh + f.hh), mx = dx ? f.x + dx * (f.hw + gap / 2) : f.x, my = dy ? f.y + dy * (f.hh + gap / 2) : f.y;
       const x = this.X(mx), z = this.Z(my), px = dy ? 1 : 0, pz = dx ? 1 : 0;
       if (gap > 3) for (const k of [-1, 1]) this.torch(b, x + px * k * (1.5 * TS - 0.12), z + pz * k * (1.5 * TS - 0.12), px * k, pz * k, 2);
@@ -150,15 +163,71 @@ export class Dungeon {
     this.fires.push(l);
   }
 
-  addChest(x, z, rot, look, id) {
+  /** Een geheim kamertje: spinnenwebben, goud, een kist en soms een bladzijde. Het licht gaat pas aan als de muur open is. */
+  hide(r) {
+    const { dx, dy } = r.door, { rng, deco: b } = this, cx = this.X(r.x), cz = this.Z(r.y), yaw = Math.atan2(-dx, -dy), at = (u, v) => [cx - u * dy + v * dx, cz + u * dx + v * dy], c = at(0, 2.1), stone = shade(this.def.wall, 1.1);
+    this.addChest(c[0], c[1], yaw, 'geheim', `s${r.id}`, { rich: 2.4, hidden: r, label: 'Open de verborgen schatkist' });
+    r.lamps = [this.lights.pop()];
+    for (const [u, v, s] of [[1.7, 2.4, 1], [-1.8, 2.5, 0.8], [2.6, 1.3, 0.6], [-1.1, 3, 0.55]]) { const [x, z] = at(u, v); for (let i = 0; i < 9; i++) { const k = rand(0, 0.5, rng) * s, a = rng() * 6.28, h = (0.62 - k) * 0.5 * s; b.box([rand(0.16, 0.3, rng), h, rand(0.16, 0.3, rng), x + Math.cos(a) * k, h / 2, z + Math.sin(a) * k, i % 3 ? '#ffcf3e' : '#ffe08a', T.METAL, { r: [0, rng() * 3, 0], glow: 0.22 }]); } }
+    for (const [u, v, type] of [[2.7, -0.7, 'pot'], [2.5, -1.6, 'pot'], [-2.7, -2.2, 'krat']]) this.addBreakable(type, randInt(0, 3, rng), ...at(u, v), rng() * 6);
+    b.add(prop('botten', randInt(0, 3, rng)), at(1.5, 0.2)[0], 0, at(1.5, 0.2)[1], randInt(0, 3, rng), 0.7);
+    for (const [u, v] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) b.cross(2.2, 2.2, at(u, v)[0], 1.25, at(u, v)[1], '#d8d8e8', T.WEB, 0);
+    for (const [u, v] of [[-3.1, 3.1], [3.1, 3.1]]) { const [x, z] = at(u, v); b.parts([[0.5, 0.9, 0.5, x, 0.45, z, stone, this.theme.wall], [0.14, 0.34, 0.14, x, 1.06, z, '#f0e6d0', T.BONE], [0.08, 0.14, 0.08, x, 1.3, z, '#ffd88a', T.PLAIN, { glow: 2.4 }]]); this.space.add({ x, z, r: 0.34, top: 1 }); r.lamps.push({ x, y: 1.7, z, color: '#ffcf8a', power: 13, range: 9, flicker: true }); }
+    if (!this.page) return;
+    const [x, z] = at(-2, 0.4), g = new THREE.Group();
+    g.add(mesh([[0.5, 0.12, 0.5, 0, 0.06, 0, '#4a3626', T.PLANK], [0.12, 1, 0.12, 0, 0.55, 0, '#5a4028', T.BARK], [0.78, 0.08, 0.6, 0, 1.12, 0, '#5a4028', T.PLANK, { r: [0.42, 0, 0] }]]), mesh([[0.5, 0.03, 0.42, 0, 1.19, 0.02, '#e8d8b0', T.CLOTH, { r: [0.42, 0, 0], glow: 0.08 }], ...[0, 1, 2, 3].map((i) => [0.36, 0.01, 0.025, 0, 1.24 - i * 0.034, -0.1 + i * 0.075, '#5a4a3a', T.PLAIN, { r: [0.42, 0, 0] }])]));
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw + 0.5;
+    this.group.add(g);
+    this.space.add({ x, z, r: 0.32, top: 1.2 });
+    r.lamps.push({ x, y: 1.9, z, color: '#fff0c8', power: 6, range: 5 });
+    this.interact.push({ kind: 'blad', x, y: 0, z, r: 2.2, mesh: g, label: 'Lees de oude bladzijde' });
+  }
+
+  /** De muur ervoor lijkt gewoon, op een paar barsten na. (ax, az) tot (bx, bz) is de onderkant, met n naar de kamer toe. */
+  addWall(r, look, ax, az, bx, bz, nx, nz) {
+    const x = (ax + bx) / 2, z = (az + bz) / 2, { rng, def, theme } = this, g = new THREE.Group(), ex = (bx - ax) / TS, ez = (bz - az) / TS, px = [new Builder(), new Builder(), new Builder()], dark = rgb('#0c080e'), warm = rgb('#ffd88a'), UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    for (const [c, y, step, light] of crackPixels(rng)) {
+      const q = (i, j) => [ax + ex * (c + i) * PX + nx * 0.014, (y + j) * PX, az + ez * (c + i) * PX + nz * 0.014], b = px[step];
+      b.quad(b.s, [q(0, 0), q(1, 0), q(1, 1), q(0, 1)], [nx, 0, nz], [light ? warm : dark], UV, T.PLAIN, light ? 1.5 : 0);
+    }
+    g.add(new THREE.Mesh(look.geometry(), solid), ...px.map((b) => new THREE.Mesh(b.geometry(), solid)));
+    g.children[2].visible = g.children[3].visible = false;
+    this.group.add(g);
+    const stones = (n, d0, d1, size, wide) => Array.from({ length: n }, () => { const k = rand(-1, 1, rng) * wide, d = rand(d0, d1, rng), s = rand(0.5, 1, rng) * size; return [s, s * 0.75, s * 0.9, x + ex * k + nx * d, s * 0.3, z + ez * k + nz * d, shade(def.wall, rand(0.85, 1.25, rng)), theme.wall, { r: [rng(), rng() * 6, rng()], c: 0 }]; });
+    this.deco.parts(stones(7, 0.08, 0.6, 0.2, 0.75)); // een beetje gruis verraadt de plek
+    const rubble = mesh([...stones(9, -0.8, 1.4, 0.34, 0.85), ...[-1, 1].flatMap((k) => stones(5, -0.5, 0.3, 0.46, 0.1).map((p) => [p[0], p[1], p[2], p[3] + ex * k * 0.68, p[4], p[5] + ez * k * 0.68, ...p.slice(6)]))]);
+    rubble.visible = false;
+    this.group.add(rubble);
+    const body = this.space.add({ x: x - nx * 0.25, z: z - nz * 0.25, hw: nx ? 0.25 : TS / 2 + 0.1, hd: nx ? TS / 2 + 0.1 : 0.25, top: 9 });
+    this.breakables.push((r.wall = { type: 'muur', x, y: 0, z, nx, nz, r: 0.95, h: 3.4, hp: 3, room: r, mesh: g, body, rubble }));
+  }
+  /** Een klap tegen de muur: nog meer barsten, en na de derde stort hij in. Geeft terug of hij open is. */
+  crack(w) {
+    const wall = this.def.wall, far = --w.hp > 0;
+    this.particles.burst(w.x + w.nx * 0.2, 1.4, w.z + w.nz * 0.2, { n: far ? 16 : 60, color: [shade(wall, 1.2), shade(wall, 0.8), '#b8b0a4'], speed: far ? 2 : 4.4, up: 2, size: far ? 0.13 : 0.24, life: 1, floor: 0.05, spread: far ? 0.4 : 0.9 });
+    if (far) { w.mesh.children[4 - w.hp].visible = true; return false; }
+    this.particles.burst(w.x, 1, w.z, { n: 26, color: ['#a8a098', '#c8c0b4'], speed: 1.4, up: 0.8, size: 0.34, life: 1.8, gravity: -0.3, spread: 1 });
+    this.breakables.splice(this.breakables.indexOf(w), 1);
+    this.group.remove(w.mesh);
+    dispose(w.mesh);
+    this.space.remove(w.body);
+    w.rubble.visible = w.room.found = true;
+    this.lights.push(...w.room.lamps);
+    return true;
+  }
+
+  addChest(x, z, rot, look, id, extra = {}) {
     const g = chestModel(look);
     g.position.set(x, 0, z);
     g.rotation.y = rot;
     this.group.add(g);
     this.space.add({ x, z, hw: 0.6, hd: 0.42, rot, top: 0.9 });
     this.lights.push({ x, y: 1.4, z, color: '#ffd86a', power: 7, range: 6 });
-    this.interact.push({ kind: 'chest', id: `d${id}`, dungeon: true, big: look === 'baas', x, y: 0, z, r: 2.4, mesh: g, level: this.level, zone: this.zone, label: look === 'baas' ? 'Open de schat van de baas' : 'Open de schatkist' });
+    const o = { kind: 'chest', id: `d${id}`, dungeon: true, big: look === 'baas', x, y: 0, z, r: 2.4, mesh: g, level: this.level, zone: this.zone, label: look === 'baas' ? 'Open de schat van de baas' : 'Open de schatkist', ...extra };
+    this.interact.push(o);
     this.moving.push(g);
+    return o;
   }
 
   addShrine(x, z) {
@@ -241,7 +310,7 @@ export class Dungeon {
     const { map: m, def, theme } = this, b = this.deco, l = b.s, wallC = rgb(def.wall), floorC = rgb(def.floor), ceilC = wallC.map((v) => v * 0.5);
     const at = (i, j) => i >= 0 && j >= 0 && i < m.w && j < m.h && m.open[j * m.w + i];
     const tone = (c, i, j, s, k = 1) => { const f = (0.86 + hash(i, j, s) * 0.24) * k; return [c[0] * f, c[1] * f, c[2] * f]; };
-    const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+    const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], hidden = m.rooms.filter((r) => r.type === 'geheim');
     for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) {
       if (!at(i, j)) continue;
       const k = j * m.w + i, x0 = this.X(i) - TS / 2, z0 = this.Z(j) - TS / 2, x1 = x0 + TS, z1 = z0 + TS, h = this.ceil[k];
@@ -259,17 +328,22 @@ export class Dungeon {
       }
       const cc = tone(ceilC, i, j, 9);
       b.quad(l, [[x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]], [0, -1, 0], [q[3], q[2], q[1], q[0]].map((v) => mul(cc, v)), [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], theme.ceil);
-      const wall = (ax, az, bx, bz, nx, nz, y0, salt) => {
-        const c = tone(wallC, i, j, salt), low = mul(c, 0.62), top = mul(c, 0.8), ua = nx ? az : ax, ub = nx ? bz : bx, mid = Math.min(y0 + 1.2, h);
+      const wall = (ax, az, bx, bz, nx, nz, y0, salt, own = null, h = this.ceil[k]) => {
+        const l = (own || b).s, c = tone(wallC, i, j, salt), low = mul(c, 0.62), top = mul(c, 0.8), ua = nx ? az : ax, ub = nx ? bz : bx, mid = Math.min(y0 + 1.2, h);
         const f = nx + nz > 0 ? 1 : -1;
         b.quad(l, [[ax, y0, az], [bx, y0, bz], [bx, mid, bz], [ax, mid, az]], [nx, 0, nz], [low, low, c, c], [[ua * f, y0], [ub * f, y0], [ub * f, mid], [ua * f, mid]], theme.wall);
         if (h > mid) b.quad(l, [[ax, mid, az], [bx, mid, bz], [bx, h, bz], [ax, h, az]], [nx, 0, nz], [c, c, top, top], [[ua * f, mid], [ub * f, mid], [ub * f, h], [ua * f, h]], theme.wall);
-        if (!y0 && hash(i, j, salt + 40) < 0.3) { // steunpilaar tegen de muur
+        if (!y0 && !own && hash(i, j, salt + 40) < 0.3) { // steunpilaar tegen de muur
           const mx = (ax + bx) / 2 + nx * 0.14, mz = (az + bz) / 2 + nz * 0.14;
           b.parts([[nx ? 0.3 : 0.5, h, nx ? 0.5 : 0.3, mx, h / 2, mz, theme.trim, theme.trimT], [nx ? 0.44 : 0.7, 0.4, nx ? 0.7 : 0.44, mx, 0.2, mz, theme.trim, theme.trimT], [nx ? 0.44 : 0.7, 0.3, nx ? 0.7 : 0.44, mx, h - 0.15, mz, theme.trim, theme.trimT]]);
         }
       };
-      const side = (closed, di, dj, ax, az, bx, bz, nx, nz, s) => { if (closed) wall(ax, az, bx, bz, nx, nz, 0, s); else { const o = this.ceil[(j + dj) * m.w + i + di]; if (o < h) wall(ax, az, bx, bz, nx, nz, o, s); } };
+      const side = (closed, di, dj, ax, az, bx, bz, nx, nz, s) => {
+        if (closed) return wall(ax, az, bx, bz, nx, nz, 0, s);
+        const o = this.ceil[(j + dj) * m.w + i + di], r = hidden.find(({ door: d }) => d.x === i + di && d.y === j + dj && d.dx === di && d.dy === dj);
+        if (o < h) wall(ax, az, bx, bz, nx, nz, o, s);
+        if (r) { const look = new Builder(); wall(ax, az, bx, bz, nx, nz, 0, s, look, o); this.addWall(r, look, ax, az, bx, bz, nx, nz); }
+      };
       side(N, 0, -1, x0, z0, x1, z0, 0, 1, 11);
       side(S, 0, 1, x1, z1, x0, z1, 0, -1, 12);
       side(W, -1, 0, x0, z1, x0, z0, 1, 0, 13);

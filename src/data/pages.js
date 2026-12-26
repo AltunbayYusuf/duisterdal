@@ -1,0 +1,10 @@
+// Het dagboek van de vorige eigenaar van het lege huis. In elke kerker ligt één bladzijde, achter een muur met barsten.
+export const PAGES = {
+  weide: { day: 'Dag 1', text: ['Het dorp vroeg of ik even in de Afgrond wilde kijken. Even kijken, zei ik. Ik ben voor het eten terug.', 'Voor de zekerheid verstop ik mijn spaargeld onderweg, achter een dun muurtje bij de goblins. Die slaan nooit ergens op. Behalve op mensen.'] },
+  bos: { day: 'Dag 9', text: ['De Afgrond praat. Niet hard. Meer zoals iemand die in de kamer hiernaast je naam zegt.', 'Ik slaap nu in het hol van een spin. Ik heb een kamertje dichtgemetseld om rust te hebben. De spin vindt het best.'] },
+  moeras: { day: 'Dag 23', text: ['Er komt iets omhoog uit de diepte. Het heeft geen vorm, maar wel honger. En het kijkt naar het dorp.', 'In de tempel hier staat hoe je het tegenhoudt. Met zes zegels op een poort, en met iemand die aan de binnenkant blijft staan.'] },
+  woestijn: { day: 'Dag 40', text: ['De zes zegels zijn klaar. Ik heb zes wachters gezocht die sterk genoeg zijn om ze te bewaren. Een koning. Een koningin. Een farao die toch al wakker was.', 'Ze deden het niet voor niets. Dat doen ze nooit. Ik heb beloofd dat ze mochten heersen waar ze wonen. Het spijt me.'] },
+  sneeuw: { day: 'Dag 61', text: ['Ik slaap niet meer. Mijn schaduw wel. Soms staat hij later op dan ik.', 'Alva schreef dat ze mijn huis vrijhoudt. Er staat een bed in, en een kist. Ik heb haar brief zo vaak gelezen dat hij uit elkaar valt.'] },
+  vulkaan: { day: 'Dag 88', text: ['Het laatste zegel hangt om de hals van de draak. Morgen loop ik naar het westen, ga ik door de poort en doe ik hem achter me dicht.', 'Zeg tegen Olle dat hij mijn rekening mag houden. Het was toch te veel voor die stoofpot.'] },
+  schaduw: { day: 'Ik weet niet meer welke dag het is', text: ['Ze noemen me hier koning. Ik kan de deur niet meer dichthouden, want ik ben de deur geworden.', 'Als iemand dit leest: wacht niet op mij. Maak er een einde aan. En zorg een beetje voor mijn huis.', 'Morvath'] },
+};

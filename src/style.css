@@ -158,3 +158,6 @@ dl.mini { display: grid; grid-template-columns: 1fr auto; gap: 1px 14px; margin:
 @media (max-width: 900px) { .cols, .bagcols, .beasts { grid-template-columns: 1fr; } .bag { grid-template-columns: repeat(auto-fill, 62px); } #right { scale: .8; transform-origin: 100% 0; } }
 @media (max-height: 760px) { .scroll { max-height: calc(100vh - 170px); } #title h1 { font-size: 72px; } .save { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; } }
+#panel.blad { width: min(640px, calc(100vw - 24px)); }
+.sheet { background: #e9dcb8; color: #33271a; padding: 16px 22px 14px; margin-bottom: 10px; clip-path: var(--nick); text-shadow: none; box-shadow: inset 0 0 40px #b89a5a66; } #panel .sheet h3 { color: #7a2f1c; margin: 0 0 6px; } .sheet p { font-size: 22px; line-height: 1.2; } .sheet small { color: #7a6a4a; }
+#panel.logboek .tabs button { padding: 5px 11px 7px; }

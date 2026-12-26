@@ -21,6 +21,7 @@ import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
 import { gain, useFeather } from './trade.js';
 import { digUp, placeHunt } from './hunt.js';
+import { explain, hidden, hitWall, readPage, senseWall, solved, stab } from './secrets.js';
 import { updateWeather } from './mood.js';
 import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
 import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
@@ -89,6 +90,7 @@ export class Game {
   hurtFlash(k, from) { this.hurt = Math.min(1, (this.hurt || 0) + 0.35 + k * 2); if (from && from.x !== undefined) this.ui.hurt(angleTo(this.me, from) - this.me.yaw - Math.PI); }
   gold(x, y, z, n) { drop(this, x, y, z, { type: 'gold', n }); }
   smash(b) {
+    if (b.type === 'muur') return this.dungeon && hitWall(this, b);
     if (!this.dungeon?.smash(b)) return;
     this.sound(b.type === 'pot' ? 'pot' : 'crate', b);
     this.tally('smashed');
@@ -97,6 +99,10 @@ export class Game {
   }
   breakAround(x, z, r) { for (const b of [...(this.dungeon?.breakables || [])]) if (Math.hypot(b.x - x, b.z - z) < r + b.r) this.smash(b); }
   hitCritter(c) { hitCritter(this, c); }
+  // De kamers met een raadsel praten zo met het spel
+  explain(kind) { explain(this, kind); }
+  solved(room) { solved(this, room); }
+  stab(o) { stab(this, o); }
 
   // ---------- Buit ----------
   give(item) {
@@ -342,7 +348,7 @@ export class Game {
     this.closeBack();
     const { stage } = this;
     this.world.show(false);
-    const D = (this.dungeon = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: randInt(1, 1e9), zone, ...o }));
+    const D = (this.dungeon = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: randInt(1, 1e9), zone, ...hidden(this.p, zone, o), ...o }));
     this.area = D;
     this.zone = zone;
     this.abyss = o.abyss || 0;
@@ -360,6 +366,7 @@ export class Game {
     if (!this.abyss || this.abyss % 5 === 0) D.master = makeMob(this, D.bossKind, b.x, b.z, { level: def.bossLevel, room: b.room.id, zone });
     else for (let i = 0; i < 4 + Math.min(4, Math.floor(this.abyss / 6)); i++) makeMob(this, weighted(def.mobs), b.x + rand(-4, 4), b.z + rand(-4, 4), { level: def.levels[1], elite: i < 2, room: b.room.id, zone });
     this.ui.banner(def.name, this.abyss ? (this.abyss % 5 === 0 ? 'Hier wacht een eindbaas' : 'Vind de sleutel en versla de wachters') : this.hard ? `${HARD[this.hard].name}, level ${def.levels[0]} tot ${def.bossLevel}. ${[...this.mods].map((k) => MODS[k].name).join(' en ')}: ${[...this.mods].map((k) => MODS[k].text).join(', ')}.` : `Level ${def.levels[0]} tot ${def.bossLevel}. Vind de sleutel en versla ${BOSSES[def.boss].name}.`, this.hard ? HARD[this.hard].color : def.light);
+    if (this.p.tips.vaten && !this.abyss) this.tip('geheimen', 'In elke kerker is een kamer met een raadsel, en ergens zit een geheime kamer achter een muur met barsten.');
     this.tip('vaten', 'Sla vaten en potten kapot, er zit vaak iets in.');
   }
   closeDungeon() {
@@ -455,6 +462,7 @@ export class Game {
     if (o.kind === 'shrine') return !(this.shrines[o.id] > this.t);
     if (o.kind === 'wind') return !!this.p.glider && !this.route;
     if (o.kind === 'gate') return !this.dungeon.gate.open && !this.boss;
+    if (o.kind === 'raadsel') return !this.dungeon.riddle.done && this.dungeon.riddle.logic.phase !== 'speelt';
     if (o.kind === 'leave' || o.kind === 'next') return !this.boss;
     return true;
   }
@@ -492,7 +500,9 @@ export class Game {
       case 'next': this.enterAbyss(this.abyss + 1); break;
       case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); this.put(b.x, b.z); this.load(); }); this.sound('portal'); break; }
       case 'gate': if (this.key) { this.dungeon.opened = true; this.dungeon.setGate(true); this.sound('gate'); } else { this.sound('locked'); this.ui.msg('Het hek zit op slot. De sleutelbewaarder heeft de sleutel.', '#ffcf3e'); } break;
-      case 'chest': this.openChest(o); break;
+      case 'chest': if (o.locked) { this.sound('locked'); explain(this, this.dungeon.riddle.kind); } else this.openChest(o); break;
+      case 'raadsel': this.dungeon.riddle.use(this, o); break;
+      case 'blad': readPage(this, o); break;
       case 'schat': digUp(this); break;
       case 'wind': startRoute(this, o.wind); break;
       case 'water': startFish(this); break;
@@ -549,7 +559,7 @@ export class Game {
     this.tally('chests');
     onEvent(this, 'chest');
     // Soms zit er iets heel anders in
-    if (!c.big && Math.random() < 0.05 && this.p.level > 3) this.ambush(c, 'Een hinderlaag!');
+    if (!c.big && !c.rich && Math.random() < 0.05 && this.p.level > 3) this.ambush(c, 'Een hinderlaag!');
   }
   /** Drie vijanden rond een kist, met hoogstens één elite. */
   ambush(c, text, elite = false) {
@@ -634,7 +644,7 @@ export class Game {
     updateDrops(this, dt);
     updateAllies(this, dt);
     updateRoute(this, dt);
-    if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.world.update(dt, this.t, me, this.night); }
+    if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.world.update(dt, this.t, me, this.night); }
     this.findTarget();
 
     for (let i = this.floats.length - 1; i >= 0; i--) if ((this.floats[i].t += dt) > 1.1) this.floats.splice(i, 1);

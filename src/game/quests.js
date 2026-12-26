@@ -25,6 +25,8 @@ export function goalLabel(goal) {
     case 'cook': return 'Maak gerechten boven een kookvuur';
     case 'house': return 'Koop een eigen huis';
     case 'rooms': return 'Zet nieuwe dingen in je huis';
+    case 'riddles': return 'Los elk soort raadsel op';
+    case 'pages': return 'Vind de bladzijden van het dagboek';
     case 'routes': return goal.n > 1 ? 'Vlieg verschillende routes uit' : 'Vlieg een route uit';
     case 'abyss': return `Bereik verdieping ${goal.n} van de Afgrond`;
     default: return goal.label;
@@ -34,7 +36,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
+  const have = { riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -43,7 +45,7 @@ export function questState(p, id) {
   const q = questDef(p, id);
   if (p.quests.done.includes(id)) return 'done';
   if (p.quests.active[id]) return isReady(p, id) ? 'ready' : 'active';
-  if (q.after && !p.quests.done.includes(q.after)) return 'locked';
+  if ((q.after && !p.quests.done.includes(q.after)) || (q.when && !q.when(p))) return 'locked';
   return p.level >= q.level - (q.main ? 4 : 3) || q.level <= 5 ? 'open' : 'locked';
 }
 /** Opdrachten van een personage, klare eerst. */
@@ -70,16 +72,19 @@ export function questGoal(g, id) {
   if (!id) return null;
   const q = questDef(p, id);
   if (isReady(p, id)) { const n = g.npcs.find((e) => e.id === q.giver); return n ? { x: n.x, z: n.z, label: n.def.name } : q.bounty ? { x: 5.6, z: -11, label: 'Prikbord' } : null; }
+  const door = (zone) => { const d = ZONES[zone].dungeon; return { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name }; };
   for (let i = 0; i < q.goals.length; i++) {
     const [a, b] = goalState(p, id, i), goal = q.goals[i];
     if (a >= b) continue;
-    if (goal.type === 'boss') { const d = ZONES[goal.zone].dungeon; return { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name }; }
+    if (goal.type === 'boss') return door(goal.zone);
+    if (goal.type === 'pages') return door(STORY.find((z) => !p.pages.includes(z)));
+    if (['secret', 'riddle', 'riddles'].includes(goal.type)) return door(STORY.filter((z) => p.level >= ZONES[z].dungeon.levels[0] - 1).at(-1) || 'weide');
     if (goal.type === 'visit') return { ...pickXZ(OUTPOSTS[goal.zone]), label: OUTPOSTS[goal.zone].name };
     if (goal.type === 'giant') return { ...pickXZ(GIANT_SPOTS[goal.id]), label: GIANTS[goal.id].name };
     if (goal.type === 'upgrade' || goal.type === 'craft') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }
     if (goal.type === 'sell') { const n = g.npcs.filter((e) => e.def.does === 'shop').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return n && { x: n.x, z: n.z, label: n.def.name }; }
     if (goal.type === 'routes') { const w = g.world.winds.filter((o) => !p.routes[o.id]).sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return w ? { x: w.x, z: w.z, label: w.name } : null; }
-    if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1), d = z && ZONES[z].dungeon; return d ? { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name } : null; }
+    if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1); return z ? door(z) : null; }
     if (['fish', 'species', 'oldfish'].includes(goal.type)) { const n = g.npcs.find((e) => e.id === 'teun'); return n && { x: n.x, z: n.z, label: n.def.poi }; }
     if (goal.type === 'cook') { const c = g.world.interact.filter((o) => o.kind === 'kook').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return { x: c.x, z: c.z, label: 'Kookvuur' }; }
     if (goal.type === 'house' || goal.type === 'rooms') return { ...g.world.home.front, label: p.house ? 'Jouw huis' : 'Huis te koop' };
@@ -109,7 +114,7 @@ export function accept(g, id) {
 export function finish(g, id) {
   const { p } = g, q = questDef(p, id);
   if (!p.quests.active[id] || !isReady(p, id)) return null;
-  const r = R.questReward(q);
+  const r = R.questReward(q.grow ? { ...q, level: Math.max(q.level, p.level) } : q);
   delete p.quests.active[id];
   g.told.delete(id);
   if (q.bounty) { delete p.quests.offers[id]; p.quests.bounties++; } else p.quests.done.push(id);
@@ -123,7 +128,7 @@ export function finish(g, id) {
   if (r.glider && !p.glider) { p.glider = '#c8402e'; g.ui.banner('Je hebt zweefvleugels!', 'Spring ergens vanaf en houd spatie vast', '#bff0ff'); }
   if (r.rod && p.rod < r.rod) { p.rod = r.rod; g.ui.banner('Je hebt een hengel!', 'Ga aan het water staan, kijk ernaar en druk op E', '#8fdcff'); }
   let item = null;
-  if (r.item) { item = R.makeItem(Math.max(q.level, Math.min(p.level, q.level + 3)), r.item.rarity, { type: r.item.type, cls: p.cls }); g.give(item); }
+  if (r.item) { item = R.makeItem(q.grow ? p.level : Math.max(q.level, Math.min(p.level, q.level + 3)), r.item.rarity, { type: r.item.type, cls: p.cls }); g.give(item); }
   g.gainXp(r.xp);
   g.sound('reward');
   g.changed();
@@ -157,7 +162,7 @@ export function checkReady(g) {
 }
 
 export function onKill(g, m) { bump(g, (goal) => goal.type === 'kill' && (goal.mobs ? goal.mobs.includes(m.kind) : m.elite && (!goal.zone || goal.zone === m.zone))); }
-/** type: 'chest', 'upgrade', 'fish', 'cook', 'sell' of 'craft'; andere doelen worden afgelezen van de speler. */
+/** type: 'chest', 'upgrade', 'fish', 'cook', 'sell', 'craft', 'secret' of 'riddle'; andere doelen worden afgelezen van de speler. */
 export const onEvent = (g, type, n = 1) => bump(g, (goal) => goal.type === type, n);
 
 // ---------- Prikbord ----------

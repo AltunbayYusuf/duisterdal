@@ -186,9 +186,13 @@ test('een schatkaart wijst naar een plek waar je kunt komen, en graven loont', (
     // Verder met een bewaard spel: het kruis staat er nog
     const h = new Game({ stage, player: JSON.parse(JSON.stringify(p)), ui: quiet, world });
     world.removeThing(g.cross);
-    h.put(hunt.x + 1.5, hunt.z);
-    play(h, 0.1, () => ({ yaw: Math.PI / 2 }));
-    assert.equal(h.target?.kind, 'schat');
+    // Van minstens een van de acht kanten kun je erbij; aan een kant kan een rots of een boom staan
+    assert.ok([0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
+      const yaw = k * Math.PI / 4;
+      h.put(hunt.x + Math.sin(yaw) * 1.5, hunt.z + Math.cos(yaw) * 1.5);
+      play(h, 0.1, () => ({ yaw }));
+      return h.target?.kind === 'schat';
+    }), `het kruis op ${hunt.x}, ${hunt.z} is niet op te graven`);
     h.interact();
     play(h, 2);
     assert.equal(h.p.hunt, null);

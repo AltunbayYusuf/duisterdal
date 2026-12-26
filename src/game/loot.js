@@ -129,15 +129,15 @@ export function dropLoot(g, m) {
   if (Math.random() < 0.05) drop(g, ...at, { type: 'essence', n: 1 + Math.round(m.level / 9) });
 }
 
-/** Inhoud van een schatkist. */
+/** Inhoud van een schatkist. rich = hoeveel keer zoveel waard als een gewone. */
 export function chestLoot(g, c) {
-  const { p, d } = g, H = HARD[c.dungeon ? g.hard : 0], ctx = { cls: p.cls, luck: d.magic + (c.big ? 40 : 0) + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), zone: c.zone, boss: c.big, hard: c.dungeon ? g.hard : 0 }, lvl = Math.min(c.level, p.level + 3) + (H.ilvl || 0), y = c.y + 0.9;
-  const n = c.big ? 3 : Math.random() < 0.35 ? 2 : 1;
-  for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? (i === 0 && H.loot) || 'boss' : 'chest', lvl, ctx) }));
-  const gold = Math.round((14 + lvl * 7) * (c.big ? 3 : 1) * (1 + d.gold / 100));
+  const { p, d } = g, k = c.big ? 2 : c.rich || 1, H = HARD[c.dungeon ? g.hard : 0], ctx = { cls: p.cls, luck: d.magic + (c.big ? 40 : c.rich ? 25 : 0) + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), zone: c.zone, boss: c.big, hard: c.dungeon ? g.hard : 0 }, lvl = Math.min(c.level, p.level + 3) + (H.ilvl || 0), y = c.y + 0.9;
+  const n = c.big ? 3 : c.rich || Math.random() < 0.35 ? 2 : 1;
+  for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? (i === 0 && H.loot) || 'boss' : c.rich && !i ? 'elite' : 'chest', lvl, ctx) }));
+  const gold = Math.round((14 + lvl * 7) * (c.big ? 3 : k) * (1 + d.gold / 100));
   for (let i = 0; i < 6; i++) g.after(i * 0.07, () => g.gold(c.x, y, c.z, Math.ceil(gold / 6)));
   // Schatten om te verkopen, en soms wat de vijanden hier in de buurt verstopt hebben
-  for (let i = 0; i < (c.big ? 2 : 1); i++) g.after(0.1 + i * 0.2, () => drop(g, c.x, y, c.z, { type: 'spoil', id: treasure((14 + lvl * 7) * (c.big ? 2 : 1), ctx.luck), n: 1 }));
+  for (let i = 0; i < (k > 1 ? 2 : 1); i++) g.after(0.1 + i * 0.2, () => drop(g, c.x, y, c.z, { type: 'spoil', id: treasure((14 + lvl * 7) * k, ctx.luck), n: 1 }));
   const local = spoilsOf(pick(Object.keys(c.dungeon ? ZONES[c.zone].dungeon.mobs : ZONES[c.zone].mobs)), c.level);
   if (local && c.level <= p.level + 5 && Math.random() < (c.big ? 1 : 0.5)) { const rare = Math.random() < (c.big ? 0.4 : 0.15); drop(g, c.x, y, c.z, { type: 'spoil', id: local[+rare], n: rare ? 1 : randInt(2, 3) }); }
   drop(g, c.x, y, c.z, { type: Math.random() < 0.6 ? 'hp' : 'mana', n: 1 });

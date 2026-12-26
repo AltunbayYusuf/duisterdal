@@ -137,7 +137,9 @@ export class MiniMap {
       if ((this.spotT -= dt) <= 0) { this.spotT = 1; this.spots = places(g).filter((o) => Math.hypot(o.x - me.x, o.z - me.z) < 85 && (o.always || known(g.p, o.x, o.z)) && o.icon !== 'punt' && o.icon !== 'roep'); }
       for (const o of this.spots) { const [a, b] = at(o.x, o.z); icon(x, o.icon, a, b, o.size * 0.75 * (W / 180), o.color); }
       for (const n of g.npcs) if (Math.hypot(n.x - me.x, n.z - me.z) < 70) { const [a, b] = at(n.x, n.z), m = npcMark(g.p, n.id); x.fillStyle = '#7ae07a'; x.fillRect(a - 2.5, b - 2.5, 5, 5); if (m && m !== '...') label(x, m[0], a, b - 3, 20 * (W / 180), '#ffe95a'); }
-    } else for (const o of g.dungeon.interact) { const [a, b] = at(o.x, o.z); if (this.seen?.has(g.dungeon.roomAt(o.x, o.z)?.id)) icon(x, o.kind === 'chest' ? 'kist' : o.kind === 'shrine' ? 'ster' : o.kind === 'gate' ? 'steen' : 'ruit', a, b, 6 * (W / 180), o.kind === 'chest' ? (o.used ? '#6a5a48' : '#ffcf3e') : '#8fe0ff'); }
+    } else for (const o of g.dungeon.interact) { if (o.kind === 'raadsel') continue; const [a, b] = at(o.x, o.z); if (this.seen?.has(g.dungeon.roomAt(o.x, o.z)?.id)) icon(x, o.kind === 'chest' ? 'kist' : o.kind === 'shrine' ? 'ster' : o.kind === 'gate' ? 'steen' : 'ruit', a, b, 6 * (W / 180), o.kind === 'chest' ? (o.used ? '#6a5a48' : '#ffcf3e') : '#8fe0ff'); }
+    const riddle = g.dungeon?.riddle;
+    if (riddle && !riddle.done) { const { room } = riddle, [a, b] = at(riddle.cx, riddle.cz); if (this.seen?.has(room.id) || this.seen?.has(room.from.id)) label(x, '?', a, b + 7 * (W / 180), 22 * (W / 180), '#8fe8ff'); }
     for (const m of g.mobs) {
       if (m.dead || m.buried) continue;
       const D = Math.hypot(m.x - me.x, m.z - me.z);
@@ -169,14 +171,15 @@ export class MiniMap {
     if (this.of !== D) { this.of = D; this.seen = new Set(); }
     const here = D.roomAt(g.me.x, g.me.z);
     if (here) this.seen.add(here.id);
-    for (const r of D.map.rooms) {
+    const rooms = D.map.rooms.filter((r) => r.type !== 'geheim' || r.found);
+    for (const r of rooms) {
       const know = this.seen.has(r.id), from = r.from;
       if (from && (know || this.seen.has(from.id))) { x.fillStyle = '#4a4260'; const a = D.X(r.x), b = D.Z(r.y), c = D.X(from.x), d = D.Z(from.y); x.fillRect(Math.min(a, c) - TS * 1.5, Math.min(b, d) - TS * 1.5, Math.abs(a - c) + TS * 3, Math.abs(b - d) + TS * 3); }
     }
-    for (const r of D.map.rooms) {
-      const know = this.seen.has(r.id), near = D.map.rooms.some((q) => (q.from === r || r.from === q) && this.seen.has(q.id));
+    for (const r of rooms) {
+      const know = this.seen.has(r.id), near = rooms.some((q) => (q.from === r || r.from === q) && this.seen.has(q.id));
       if (!know && !near) continue;
-      x.fillStyle = r.type === 'boss' ? (know ? '#8a3a3a' : '#5a2a34') : r.type === 'treasure' ? (know ? '#7a6a3a' : '#4a4460') : know ? '#7a7096' : '#3a3450';
+      x.fillStyle = r.type === 'boss' ? (know ? '#8a3a3a' : '#5a2a34') : r.type === 'treasure' || r.type === 'geheim' ? (know ? '#7a6a3a' : '#4a4460') : r.type === 'raadsel' ? (know ? '#3a6a86' : '#34406a') : know ? '#7a7096' : '#3a3450';
       x.fillRect(D.X(r.x) - (r.hw + 0.5) * TS, D.Z(r.y) - (r.hh + 0.5) * TS, (r.hw * 2 + 1) * TS, (r.hh * 2 + 1) * TS);
     }
   }
