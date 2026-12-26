@@ -46,6 +46,8 @@ const SOUNDS = {
   hoof: (s) => { s.tone(160, 62, 0.06, { type: 'triangle', v: 0.34 }); s.noise(0.03, { f: 1500, v: 0.2 }); s.tone(150, 60, 0.06, { type: 'triangle', v: 0.25, at: 0.11 }); },
   jump: (s) => { s.tone(170, 290, 0.1, { type: 'sine', v: 0.14 }); s.noise(0.07, { f: 700, v: 0.14 }); },
   land: (s) => { s.noise(0.1, { f: 480, to: 120, v: 0.45 }); s.tone(95, 44, 0.12, { type: 'sine', v: 0.35 }); },
+  glide: (s) => { s.noise(0.16, { type: 'bandpass', f: 300, to: 1100, q: 1, v: 0.6 }); s.noise(0.5, { type: 'bandpass', f: 500, to: 900, q: 0.8, v: 0.3, at: 0.1, a: 0.12 }); s.tone(140, 90, 0.1, { type: 'triangle', v: 0.2 }); },
+  ring: (s) => seq(s, [880, 1319, 1760], 0.055, 0.32, { type: 'triangle', v: 0.13 }),
   dash: (s) => s.noise(0.22, { type: 'bandpass', f: 500, to: 2500, q: 0.8, v: 0.42 }),
   // Spullen
   coin: (s) => { s.tone(988, 988, 0.06, { v: 0.05 }); s.tone(1319, 1319, 0.18, { v: 0.05, at: 0.06 }); },
@@ -256,12 +258,14 @@ export class Sound {
     this.place = place;
     if (!this.ctx || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime, set = (p, v, k = 0.8) => p.setTargetAtTime(v, t, k), w = place.weather;
-    if ((this.slow = (this.slow || 0) - dt) <= 0) {
+    const fly = place.fly || 0;
+    if ((this.slow = (this.slow || 0) - dt) <= 0 || Math.abs(fly - (this.flyWas || 0)) > 0.08) {
       this.slow = 0.4;
+      this.flyWas = fly;
       const indoor = !!place.dungeon, storm = w === 'zandstorm' || w === 'sneeuwstorm' || w === 'asregen';
       set(this.wet.gain, indoor ? 0.42 : 0.07);
-      set(this.wind.g.gain, indoor ? 0.03 : (WIND[place.zone] || 0.1) * (storm ? 2.6 : 1) * (0.6 + 0.5 * Math.sin(t * 0.37) + 0.3 * Math.sin(t * 0.83)));
-      set(this.wind.b.frequency, (indoor ? 190 : storm ? 620 : 400) * (1 + 0.35 * Math.sin(t * 0.29)));
+      set(this.wind.g.gain, indoor ? 0.03 : (WIND[place.zone] || 0.1) * (storm ? 2.6 : 1) * (0.6 + 0.5 * Math.sin(t * 0.37) + 0.3 * Math.sin(t * 0.83)) + fly * 0.5, fly ? 0.15 : 0.6);
+      set(this.wind.b.frequency, (indoor ? 190 : storm ? 620 : 400) * (1 + 0.35 * Math.sin(t * 0.29)) + fly * 700, fly ? 0.15 : 0.6);
       set(this.rain.g.gain, indoor ? 0 : w === 'onweer' ? 0.13 : w === 'regen' ? 0.09 : 0, 1.5);
       set(this.sea.g.gain, indoor ? 0 : (place.sea || 0) * 0.4 * (0.65 + 0.35 * Math.sin(t * 0.9)));
     }

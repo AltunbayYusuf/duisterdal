@@ -7,7 +7,7 @@ import { RARITIES } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { Overworld } from '../world/overworld.js';
 import { Dungeon } from '../world/dungeon.js';
-import { VILLAGE, ABYSS } from '../world/layout.js';
+import { VILLAGE, ABYSS, POIS } from '../world/layout.js';
 import { makeModel } from '../gfx/models.js';
 import { TAU, angleDiff, angleTo, clamp, dist, fmt, pick, rand, randInt, smooth, weighted } from '../core/util.js';
 import { newBody, move, fight, recover } from './player.js';
@@ -19,6 +19,7 @@ import { updateSpawns, updateCritters, hitCritter, removeCritter, campWait, gian
 import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
 import { updateWeather } from './mood.js';
+import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 
 export const DAY = 840; // tellen per etmaal
 const CHEST_WAIT = 720, SHRINE_WAIT = 300;
@@ -52,6 +53,7 @@ export class Game {
     this.world.seals?.userData.set(STORY.slice(0, 6).map((z) => player.bosses.includes(z)));
     refreshBounties(player);
     setPet(this);
+    for (const w of this.world.winds) { w.route ||= makeRoute(this.world, w); w.stone.label = windLabel(player, w); }
     this.slow = 0;
     this.zone = this.world.zoneAt(this.me.x, this.me.z);
     checkReady(this);
@@ -241,7 +243,7 @@ export class Game {
 
   put(x, z, yaw) {
     const { me } = this;
-    Object.assign(me, { x, z, vx: 0, vy: 0, vz: 0, px: 0, pz: 0, rush: null, dance: null, atk: null, grounded: true, air: 0 });
+    Object.assign(me, { x, z, vx: 0, vy: 0, vz: 0, px: 0, pz: 0, rush: null, dance: null, atk: null, grounded: true, air: 0, glide: false, plunge: false, high: 0 });
     me.y = me.camY = me.top = this.area.floor(x, z, 1e9);
     if (yaw !== undefined) this.look(yaw, 0);
     for (const a of this.allies) { a.x = x + 1; a.z = z + 1; a.y = me.y; }
@@ -259,6 +261,7 @@ export class Game {
     for (const e of [...this.drops]) removeDrop(this, e);
     for (const a of this.allies.filter((x) => x.wolf)) removeAlly(this, a);
     clearShots(this);
+    stopRoute(this);
     for (const c of this.world.camps) c.on = false;
     this.boss = null;
     this.floats.length = 0;
@@ -374,7 +377,7 @@ export class Game {
     if (me.dead) return;
     me.dead = true;
     me.hp = 0;
-    me.block = false;
+    me.block = me.glide = me.plunge = false;
     me.horse = false;
     me.st = {};
     this.casting = null;
@@ -420,6 +423,7 @@ export class Game {
     if (o.kind === 'chest') return !this.chestOpen(o);
     if (o.kind === 'rune') return !this.p.runes.includes(o.id);
     if (o.kind === 'shrine') return !(this.shrines[o.id] > this.t);
+    if (o.kind === 'wind') return !!this.p.glider && !this.route;
     if (o.kind === 'gate') return !this.dungeon.gate.open && !this.boss;
     if (o.kind === 'leave' || o.kind === 'next') return !this.boss;
     return true;
@@ -453,6 +457,7 @@ export class Game {
       case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); this.put(b.x, b.z); this.load(); }); this.sound('portal'); break; }
       case 'gate': if (this.key) { this.dungeon.opened = true; this.dungeon.setGate(true); this.sound('gate'); } else { this.sound('locked'); this.ui.msg('Het hek zit op slot. De sleutelbewaarder heeft de sleutel.', '#ffcf3e'); } break;
       case 'chest': this.openChest(o); break;
+      case 'wind': startRoute(this, o.wind); break;
       case 'rune': {
         p.runes.push(o.id);
         p.skillPoints++; p.bonusSkill++;
@@ -497,9 +502,15 @@ export class Game {
   skill(i) { return useSkill(this, i); }
 
   // ---------- Bewoners ----------
+  /** Vrije plek naast een bouwwerk, aan de kant van het dorp. */
+  beside(q) {
+    const { space, terrain } = this.world, a0 = Math.atan2(-q.x, -q.z), y = terrain.height(q.x, q.z);
+    for (let i = 0; i < 40; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16, x = q.x + Math.sin(a) * (q.r - 0.9), z = q.z + Math.cos(a) * (q.r - 0.9); if (space.free(x, z, 0.8, y)) return [x, z, a]; }
+    return null;
+  }
   placeNpcs() {
     for (const [id, def] of Object.entries(NPCS)) {
-      const at = def.zone ? OUTPOSTS[def.zone].npcAt : VILLAGE.npcs[id];
+      const at = def.poi ? this.beside(POIS.find((q) => q.name === def.poi)) : def.zone ? OUTPOSTS[def.zone].npcAt : VILLAGE.npcs[id];
       if (!at) continue;
       const [x, z] = at, rig = makeModel({ kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, 1e9), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
       rig.group.position.set(x, y, z);
@@ -557,6 +568,7 @@ export class Game {
     updateDangers(this, dt);
     updateDrops(this, dt);
     updateAllies(this, dt);
+    updateRoute(this, dt);
     if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.world.update(dt, this.t, me, this.night); }
     this.findTarget();
 
@@ -586,6 +598,8 @@ export class Game {
         else if (o.kind === 'way' && o.id !== 'dorp' && !p.visited.includes(o.id) && dist(o, me) < 9) this.useStoneFirst(o);
       }
       if (this.back && this.back.until < this.t) this.closeBack();
+      if (!p.glider && p.level >= 3 && !p.quests.active.p1) this.tip('pip', 'Uitvinder Pip staat bij de molen, ten zuidwesten van het dorp. Pip zoekt iemand die durft te vliegen.');
+      if (this.world.winds.some((w) => dist(w, me) < 12)) { if (p.glider) this.tip('wind', 'Dit is warme lucht. Spring erin en houd spatie vast, dan stijg je op. Druk op vooruit om weg te vliegen.'); else this.tip('wind0', 'Hier stijgt warme lucht op. Met zweefvleugels kun je je erdoor laten optillen.'); }
     } else for (const o of this.dungeon.interact) if (o.kind === 'shrine') o.mesh.userData.active(this.usable(o));
     checkAchievements(this);
   }

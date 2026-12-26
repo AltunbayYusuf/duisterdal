@@ -7,6 +7,7 @@ import { ELITE } from '../data/mobs.js';
 import * as R from '../game/rules.js';
 import { aim, DASHES } from '../game/player.js';
 import { itemColor } from '../game/loot.js';
+import { medalOf, MEDALS, title } from '../game/glide.js';
 import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
 import { itemIcon, skillIcon, skillColor, thingIcon } from '../gfx/icons.js';
 import { MiniMap, drawCompass, label } from './map.js';
@@ -190,10 +191,21 @@ export class Hud {
       const q = questDef(p, id), ready = isReady(p, id), goal = questGoal(g, id), D = goal && !g.dungeon ? Math.round(Math.hypot(goal.x - me.x, goal.z - me.z)) : 0;
       return `<div class="${q.main ? 'main' : ''}"><b>${escapeHtml(q.name)}</b>${ready ? `<span class="ok">Klaar! Ga naar ${escapeHtml(goal?.label || 'het prikbord')}${D ? ` (${D} m)` : ''}</span>` : q.goals.map((x, i) => { const [h2, n] = goalState(p, id, i); return `<span class="${h2 >= n ? 'ok' : ''}">${escapeHtml(goalLabel(x))}${n > 1 ? ` ${h2}/${n}` : ''}</span>`; }).join('') + (D > 40 ? `<small>${escapeHtml(goal.label)}, ${D} m</small>` : '')}</div>`;
     }).join('') || (p.quests.done.includes('m1') || g.dungeon ? '' : '<div class="main"><b>Welkom in Duisterdal</b><span>Praat met burgemeester Alva</span></div>'));
+    this.event();
     // Snel aantrekken
     const q = g.quick && g.quick.until > g.t && p.bag.find((i) => i.id === g.quick.id);
     if (q && !this.quickEl?.isConnected) { this.quickEl = add($('toasts'), 'toast quick', `<kbd>R</kbd><span>Trek ${escapeHtml(q.name)} aan</span>`, 9000); this.quickId = q.id; }
     if (this.quickEl?.isConnected && (!q || q.id !== this.quickId)) this.quickEl.remove();
+  }
+
+  /** Vakje voor iets dat nu bezig is, zoals een vliegroute. */
+  event() {
+    const { route: r } = this.g, el = $('event'), sec = (t) => t.toFixed(1).replace('.', ',');
+    put(el, 'hidden', !r);
+    if (!r) return;
+    const { gold, silver } = r.w.route, now = Math.max(1, medalOf(r.w, r.t || 0.1)), best = this.g.p.routes[r.w.id];
+    put(el, '--c', MEDALS[now][1]);
+    put(el, 'html', `<b>${escapeHtml(title(r.w))}</b><i>${sec(r.t)} s</i><span>Ring ${r.next + 1} van ${r.points.length}</span><small>${now === 3 ? `goud tot ${sec(gold)}` : now === 2 ? `zilver tot ${sec(silver)}` : 'brons'}${best ? `, jouw record ${sec(best)}` : ''}</small>`);
   }
 
   boss(dt) {

@@ -4,12 +4,12 @@ import { Terrain, WATER, HALF, SIZE } from './terrain.js';
 import { Space, solidsOf } from './space.js';
 import { Site, HOUSES, SITES, ENTRANCES, outpost, gate, bridge, fountain, board, abyss } from './buildings.js';
 import { prop, SOLID, FLORA } from './props.js';
-import { POIS, VILLAGE, BRIDGE, ABYSS } from './layout.js';
+import { POIS, VILLAGE, BRIDGE, ABYSS, WINDS } from './layout.js';
 import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
-import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel } from './objects.js';
+import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel } from './objects.js';
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
@@ -52,6 +52,7 @@ export class Overworld {
     this.fires = [];
     this.smoke = [];
     this.moving = [];
+    this.winds = [];
     this.radius = radius;
     this.rng = mulberry(2026);
     this.placeAll();
@@ -199,6 +200,7 @@ export class Overworld {
       this.addChest(x, z, this.rng() * 6, undefined, {});
       made++;
     }
+    for (const w of WINDS) this.addWind(...w);
     this.scatter();
   }
 
@@ -213,6 +215,30 @@ export class Overworld {
     this.lights.push({ x, y: y + 3.7, z, color: '#5fb8ff', power: 12, range: 11 });
     this.thing({ kind: 'way', id, x, y, z, r: 2.8, name, label: 'Gebruik de reissteen' });
   }
+
+  /** Warme lucht op de dichtstbijzijnde vrije, vlakke plek, met een windmolentje ernaast. */
+  addWind(id, name, x0, z0, high) {
+    const t = this.terrain, r = 3.2;
+    for (let i = 0; i < 900; i++) {
+      const a = i * 2.4, q = Math.sqrt(i) * 1.5, x = Math.round(x0 + Math.sin(a) * q) + 0.5, z = Math.round(z0 + Math.cos(a) * q) + 0.5, y = t.height(x, z);
+      if (!this.clear(x, z, 4) || this.interact.some((o) => dist(o, { x, z }) < 9)) continue;
+      let ok = true;
+      for (let k = 0; k < 24 && ok; k++) { const b = k * 0.785, d = 1.8 * (1 + (k >> 3)), px = x + Math.sin(b) * d, pz = z + Math.cos(b) * d; ok = Math.abs(t.height(px, pz) - y) < 0.6 && t.depth(px, pz) <= 0 && t.surface(px, pz) !== T.LAVA; }
+      if (!ok) continue;
+      const home = Math.atan2(-x, -z), sx = x + Math.sin(home) * (r + 1.3), sz = z + Math.cos(home) * (r + 1.3), sy = t.height(sx, sz), m = pinwheel(), c = windColumn(r, high);
+      m.position.set(sx, sy, sz);
+      m.rotation.y = home;
+      c.position.set(x, y, z);
+      this.group.add(m, c);
+      this.moving.push(m, c);
+      this.space.add({ x: sx, z: sz, r: 0.4, top: sy + 2.8, bottom: sy });
+      const w = { id, name, x, y, z, r, high };
+      w.stone = this.thing({ kind: 'wind', id, x: sx, y: sy, z: sz, r: 2.6, wind: w, label: `Vlieg ${name}` });
+      this.winds.push(w);
+      return;
+    }
+  }
+  windAt(x, y, z) { return this.winds.find((w) => Math.hypot(x - w.x, z - w.z) < w.r && y < w.y + w.high + 3) || null; }
 
   addRune(id, x, z) {
     const y = this.terrain.height(x, z), g = runeStone();
@@ -246,7 +272,7 @@ export class Overworld {
     if (Math.hypot(x, z) < 44 + pad) return false;
     for (const [a, b] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) { const i = t.idx(x + a, z + b); if (i < 0 || t.road[i] > 0.86) return false; }
     if (Object.values(OUTPOSTS).some((o) => Math.hypot(x - o.x, z - o.z) < 16 + pad) || STORY.some((s) => Math.hypot(x - ZONES[s].dungeon.x, z - ZONES[s].dungeon.z) < 10 + pad)) return false;
-    if (Math.hypot(x - ABYSS.x, z - ABYSS.z) < 9 + pad) return false;
+    if (Math.hypot(x - ABYSS.x, z - ABYSS.z) < 9 + pad || this.winds.some((w) => Math.hypot(x - w.x, z - w.z) < 6 + pad)) return false;
     return !POIS.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + 2 + pad);
   }
 

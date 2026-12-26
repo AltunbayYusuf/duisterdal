@@ -9,6 +9,7 @@ import { Game } from '../src/game/game.js';
 import { makeMob, removeMob } from '../src/game/mobs.js';
 import { drop, updateDrops } from '../src/game/loot.js';
 import { moodFor } from '../src/game/mood.js';
+import { lift } from '../src/game/glide.js';
 import { ZONES, STORY, OUTPOSTS } from '../src/data/zones.js';
 import { GIANT_SPOTS } from '../src/world/layout.js';
 import { CLASSES } from '../src/data/classes.js';
@@ -152,4 +153,41 @@ test('een sleutelbewaarder die zichzelf opblaast laat de sleutel achter', () => 
   makeMob(g, 'bomgoblin', g.me.x + 1, g.me.z, { level: 4, key: true, awake: true });
   play(g, 8);
   assert.equal(g.key, true);
+});
+
+test('elke vliegroute is te vliegen met de zweefvleugels', () => {
+  const g = start('krijger', 30);
+  g.p.glider = '#c8402e';
+  assert.equal(world.winds.length, 8);
+  for (const w of world.winds) {
+    assert.ok(w.route, `${w.name} heeft geen ringen`);
+    g.clearArea();
+    g.put(w.x, w.z, 0);
+    g.target = w.stone;
+    g.interact();
+    for (let t = 0; t < 60 && g.route; t += 1 / 30) {
+      const { me, route: r } = g, q = r.points[r.next], dx = q.x - me.x, dz = q.z - me.z, slope = (q.y - 1.1 - me.y) / Math.hypot(dx, dz), yaw = Math.atan2(-dx, -dz);
+      const up = !r.next && me.y < q.y - 1.2 && Math.hypot(me.x - w.x, me.z - w.z) < w.r, f = up ? 0 : 1;
+      // De kijkhoek die precies genoeg daalt om de volgende ring te halen.
+      let pitch = 0, best = 9;
+      for (let a = -0.9; a < 0.5; a += 0.04) { const l = lift(a, me.gs), e = Math.abs(l.vy / me.gs - slope); if (e < best) { best = e; pitch = a; } }
+      me.hp = g.d.maxHp;
+      g.update(1 / 30, { mx: -Math.sin(yaw) * f, mz: -Math.cos(yaw) * f, yaw, pitch, skill: -1, jump: me.grounded, glide: true });
+    }
+    assert.ok(g.p.routes[w.id] > 0, `${w.name} niet uitgevlogen`);
+  }
+});
+
+test('zweven breekt je val en een duikaanval raakt vijanden', () => {
+  const fall = (input) => { const g = start('krijger', 12); g.p.glider = '#c8402e'; g.put(60, -100, 0); const { me } = g, y = me.y; me.y = me.camY = me.top = y + 24; me.grounded = false; me.high = 24; let low = me.hp; for (let t = 0; t < 40 && !(me.grounded && t > 0.5); t += 1 / 30) { for (const m of [...g.mobs]) if (!m.test) removeMob(g, m); input(g, y); low = Math.min(low, me.hp); } return [g, low]; };
+  const step = (g, o) => g.update(1 / 30, { mx: 0, mz: 0, yaw: 0, pitch: 0, skill: -1, ...o });
+  const [a, hurt] = fall((g) => step(g, {}));
+  assert.ok(hurt < a.d.maxHp * 0.5, 'een val van 24 meter doet pijn');
+  const [b, soft] = fall((g) => step(g, { glide: true }));
+  assert.equal(soft, b.d.maxHp);
+  const mob = (g) => { const m = makeMob(g, 'golem', g.me.x + 1.5, g.me.z, { level: 12 }); m.test = true; return m; };
+  let m;
+  const [c, safe] = fall((g) => { m ||= mob(g); step(g, { attack: true }); });
+  assert.equal(safe, c.d.maxHp);
+  assert.ok(m.hp < m.maxHp, 'de duikaanval mist');
 });

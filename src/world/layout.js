@@ -62,6 +62,12 @@ export const POIS = [
   poi('camp', 134, 268, { r: 8, chest: 1, mobs: 4, name: 'Schaduwkamp' }), poi('shrine', 149, 306, { r: 6, name: 'Laatste Licht' }), poi('gianttree', 172, 246, { r: 8, chest: 1, name: 'De Dode Eik', dead: true }),
 ];
 
+/** Warme lucht waar je met zweefvleugels in opstijgt: [id, naam van de route, x, z, hoogte]. */
+export const WINDS = [
+  ['molen', 'de Molenroute', -74, 64, 36], ['klaver', 'het Klaverrondje', 84, 38, 36], ['bos', 'de Boomtoppen', -204, 104, 38], ['moeras', 'de Mistbaan', 22, 238, 36],
+  ['woestijn', 'de Zandbaan', 214, 108, 38], ['sneeuw', 'de IJspieken', 214, -104, 34], ['vulkaan', 'de Vulkaanring', 22, -268, 44], ['schaduw', 'de Schaduwvlucht', -214, -100, 38],
+];
+
 /** Vaste plekken in het dorp. rot = kijkrichting in radialen. */
 export const VILLAGE = {
   radius: 36,

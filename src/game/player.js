@@ -3,6 +3,7 @@ import { angleDiff, angleTo, clamp, dist, lerp, rand } from '../core/util.js';
 import { hurtMob, hurtPlayer, afflict, tickPlayerStatus, ELEMENT } from './combat.js';
 import { fire } from './shots.js';
 import { updateSkills } from './abilities.js';
+import { wings, soar, boost, plunge, crash } from './glide.js';
 import { WATER } from '../world/terrain.js';
 
 export const EYE = 1.62;
@@ -11,7 +12,7 @@ export const DASHES = 2, DASH_CD = 1.7, RIDE = 1.85;
 /** Moment in de zwaai waarop de klap valt. */
 const STRIKE = { slash: 0.36, smash: 0.5, thrust: 0.34, stab: 0.32, bow: 0.34, crossbow: 0.1, staff: 0.32 };
 
-export const newBody = () => ({ x: 0, y: 0, z: 0, r: 0.36, h: 1.75, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 1, mana: 1, st: {}, inv: 0, hidden: 0, dashes: DASHES, dashT: 0, dashCd: 0, guard: 1, cd: 0, combo: 0, comboT: 0, walk: 0, camY: 0, air: 0, zoom: 0, potCd: 0 });
+export const newBody = () => ({ x: 0, y: 0, z: 0, r: 0.36, h: 1.75, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 1, mana: 1, st: {}, inv: 0, hidden: 0, dashes: DASHES, dashT: 0, dashCd: 0, guard: 1, cd: 0, combo: 0, comboT: 0, walk: 0, camY: 0, air: 0, zoom: 0, potCd: 0, glide: false, gs: 0, high: 0, lean: 0, plunge: false });
 
 /** Kijkrichting als eenheidsvector. */
 export function view(me) {
@@ -39,10 +40,13 @@ export function move(g, dt, inp) {
   const { me, d, area } = g, { space } = area;
   me.yaw = inp.yaw;
   me.pitch = inp.pitch;
+  const wind = area.windAt?.(me.x, me.y, me.z);
+  wings(g, inp, wind);
 
   // Wegduiken
   if (me.dashes < DASHES && (me.dashCd += dt) >= DASH_CD) { me.dashCd = 0; me.dashes++; }
-  if (inp.dash && me.dashes > 0 && me.dashT <= 0 && !me.rush && !me.dead) {
+  if (inp.dash && me.dashes > 0 && me.glide) boost(g);
+  else if (inp.dash && me.dashes > 0 && me.dashT <= 0 && !me.rush && !me.dead && !me.plunge) {
     const l = Math.hypot(inp.mx, inp.mz), f = view({ ...me, pitch: 0 });
     me.dx = l > 0.1 ? inp.mx / l : f[0];
     me.dz = l > 0.1 ? inp.mz / l : f[2];
@@ -79,6 +83,7 @@ export function move(g, dt, inp) {
     me.vz = me.dz * DASH_SPEED;
     if (me.dashT <= 0) { me.vx *= 0.35; me.vz *= 0.35; }
   } else if (me.rush) rush(g, dt);
+  else if (me.glide) soar(g, dt, inp, wind);
   else {
     const acc = me.grounded || me.swim ? 14 : 4;
     me.vx += (wx - me.vx) * Math.min(1, acc * dt);
@@ -101,13 +106,14 @@ export function move(g, dt, inp) {
   }
   if (me.grounded && me.vy <= 0 && floor > me.y - 0.62) me.y = Math.max(floor, me.y - 9 * dt); // trappen af zonder te zweven
   if (me.y > floor + 0.02 || me.vy > 0) {
-    me.vy -= GRAVITY * dt;
+    if (me.plunge) me.vy = Math.max(-28, me.vy - 90 * dt); else if (!me.glide) me.vy -= GRAVITY * dt;
     me.y += me.vy * dt;
     me.air += dt;
-    me.top = Math.max(me.top ?? me.y, me.y);
+    me.top = me.glide ? me.y : Math.max(me.top ?? me.y, me.y);
     if (me.y <= floor) land(g, floor, depth);
     else me.grounded = me.air < 0.08 && me.vy <= 0;
   } else { me.y = floor; me.vy = 0; me.grounded = true; me.air = 0; me.top = me.y; }
+  me.high = me.y - floor;
   me.camY = me.grounded ? lerp(me.camY, me.y, Math.min(1, dt * 16)) : me.y > me.camY ? lerp(me.camY, me.y, Math.min(1, dt * 26)) : me.y;
   if (Math.abs(me.camY - me.y) > 1.4) me.camY = me.y;
 
@@ -138,6 +144,8 @@ function land(g, floor, depth) {
   me.air = 0;
   me.top = floor;
   me.bump = clamp(fell * 0.06, 0, 0.28);
+  me.glide = false;
+  if (me.plunge) { me.plunge = false; if (depth <= 0.8) return crash(g, fell); }
   if (depth > 0.8) { if (fell > 1) { g.sound('splash'); g.particles.burst(me.x, WATER, me.z, { n: 20, color: ['#bfe8ff', '#ffffff'], speed: 3, up: 4, size: 0.1, life: 0.8, spread: 0.4 }); } return; }
   if (fell > 1) g.sound('land');
   if (fell > 8 && !me.dead) { const h = Math.round(g.d.maxHp * (fell - 8) * 0.05); if (h > 0) hurtPlayer(g, h, 1, { kind: 'fall', from: { x: me.x, z: me.z, name: 'een diepe val' } }); }
@@ -166,7 +174,7 @@ export function fight(g, dt, inp) {
 
   // Blokken of richten met de rechtermuisknop
   const can = !me.dead && !me.horse && !me.swim;
-  const block = inp.block && can && d.block > 0 && !me.guardBroken && me.dashT <= 0 && !(me.atk && !me.atk.hit);
+  const block = inp.block && can && !me.glide && d.block > 0 && !me.guardBroken && me.dashT <= 0 && !(me.atk && !me.atk.hit);
   if (block && !me.block) { me.blockAt = g.t; g.sound('raise'); }
   me.block = block;
   me.guard = Math.min(1, me.guard + dt * (me.block ? 0.05 : me.guardBroken ? 0.35 : 0.28));
@@ -180,7 +188,10 @@ export function fight(g, dt, inp) {
     if (!a.hit && a.k >= a.at) { a.hit = true; if (w.ranged) shoot(g); else strike(g, a); }
     if (a.k >= 1) me.atk = null;
   }
+  if (me.plunge) return;
+  if (inp.attack && can && !w.ranged && !me.grounded && me.high > 3 && me.vy < 3 && !me.rush && me.dashT <= 0 && !g.locked) return plunge(g);
   if (inp.attack && can && me.cd <= 0 && !me.atk && me.dashT <= 0 && !g.casting && !g.locked) {
+    if (me.glide && !w.ranged) { me.glide = false; me.folded = g.t + 0.7; }
     if (me.block && me.guard < 0.99 && w.ranged) return;
     const dur = attackTime(g);
     me.combo = me.comboT > 0 ? (me.combo + 1) % 3 : 0;

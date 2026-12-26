@@ -61,8 +61,9 @@ function drawGame(dt, paused) {
   const step = me.walk * (me.horse ? 0.9 : 2.1), shake = game.shakeV * game.shakeV * 0.5 * options.shake, t = game.t * 34, sh = (k) => (Math.sin(t * k + k * 9) + Math.sin(t * k * 1.7)) * shake * 0.5;
   const y = me.camY + EYE + cam.up - cam.fall * 1.25 - (me.bump || 0) - (me.dashT > 0 ? 0.28 : 0) + Math.abs(Math.sin(step)) * (me.horse ? 0.11 : 0.055) * cam.bob + (me.swim ? Math.sin(game.t * 2) * 0.05 : 0);
   c.position.set(me.x + sh(1), y + sh(1.3), me.z + sh(0.8));
-  c.rotation.set(input.pitch * (1 - cam.fall) + sh(0.5) * 0.12, input.yaw, cam.fall * 1.15 + sh(0.7) * 0.1);
-  const fov = (options.fov + (me.dashT > 0 || me.rush ? 11 : 0) + (me.horse && me.moving ? 7 : 0)) * (1 - me.zoom * 0.34);
+  cam.lean = lerp(cam.lean || 0, me.glide ? -(me.lean || 0) * 0.06 : 0, Math.min(1, dt * 4));
+  c.rotation.set(input.pitch * (1 - cam.fall) + sh(0.5) * 0.12, input.yaw, cam.fall * 1.15 + sh(0.7) * 0.1 + cam.lean);
+  const fov = (options.fov + (me.dashT > 0 || me.rush ? 11 : 0) + (me.glide ? clamp(me.gs - 8, 0, 12) * 0.8 : me.plunge ? 9 : 0) + (me.horse && me.moving ? 7 : 0)) * (1 - me.zoom * 0.34);
   cam.fov = lerp(cam.fov, fov, Math.min(1, dt * 13));
   if (Math.abs(c.fov - cam.fov) > 0.02) { c.fov = cam.fov; c.updateProjectionMatrix(); }
   c.updateMatrixWorld();
@@ -107,7 +108,7 @@ function drawTitle(dt) {
 function sounds(dt, paused) {
   const { me, zone, dungeon } = game, fight = game.mobs.some((m) => m.awake && !m.dead && Math.hypot(m.x - me.x, m.z - me.z) < 24);
   const sea = clamp((Math.hypot(me.x, me.z) - 270) / 60, 0, 1);
-  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].indexOf(zone) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : world.terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
+  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].indexOf(zone) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, fly: me.glide ? clamp((me.gs - 3) / 16, 0.1, 1) : me.plunge ? 1 : 0, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : world.terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
 }
 
 let last = 0;

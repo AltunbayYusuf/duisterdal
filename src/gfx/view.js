@@ -67,7 +67,7 @@ export class View {
 
   /** Bouwt handen en wapens opnieuw als je uitrusting verandert. */
   equip(p) {
-    const w = p.gear.weapon, o = p.gear.offhand, key = [w && `${w.kind}${w.ilvl}${w.rarity}${w.unique}${w.set}`, o && `${o.kind}${o.ilvl}${o.rarity}${o.unique}${o.set}`, p.gear.gloves?.ilvl, p.gear.gloves?.set, p.gear.armor?.ilvl, p.cls, p.horse].join();
+    const w = p.gear.weapon, o = p.gear.offhand, key = [w && `${w.kind}${w.ilvl}${w.rarity}${w.unique}${w.set}`, o && `${o.kind}${o.ilvl}${o.rarity}${o.unique}${o.set}`, p.gear.gloves?.ilvl, p.gear.gloves?.set, p.gear.armor?.ilvl, p.cls, p.horse, p.glider].join();
     if (key === this.key) return;
     this.key = key;
     for (const g of [this.right, this.left]) for (const c of [...g.children]) if (c !== this.weapon && c !== this.off) { g.remove(c); dispose(c); }
@@ -99,6 +99,20 @@ export class View {
     if (p.cls === 'schurk' && !o && w?.kind === 'dolk') { this.off.add(mesh(weaponParts('dolk', itemLook(w)), false)); this.offKind = 'dolk'; }
     if (this.horse) { this.root.remove(this.horse); dispose(this.horse); this.horse = null; }
     if (p.horse) this.makeHorse(typeof p.horse === 'string' ? p.horse : '#8a5a34');
+    if (this.wing) { this.root.remove(this.wing); dispose(this.wing); this.wing = null; }
+    if (p.glider) this.makeWing(p.glider);
+  }
+
+  /** Zweefvleugel boven je hoofd: een stang om aan te hangen en doek in banen. */
+  makeWing(c) {
+    const g = new THREE.Group(), wood = '#7a5230', q = [[1.04, 0.03, 0.03, 0, 0, 0, wood, T.BARK], [0.035, 0.035, 1.7, 0, 0.84, 0, wood, T.BARK]];
+    for (const k of [-1, 1]) {
+      q.push([0.02, 1.04, 0.02, k * 0.45, 0.42, -0.26, wood, T.BARK, { r: [-0.52, 0, k * 0.07] }], [1.66, 0.035, 0.035, k * 0.82, 0.79, -0.63, wood, T.BARK, { r: [0, k * 0.1, -k * 0.09] }]);
+      for (let i = 0; i < 4; i++) q.push([0.4, 0.02, 1.5 - i * 0.16, k * (0.2 + i * 0.4), 0.87 - i * 0.036, 0.1 - i * 0.02, (i % 2 ? '#efe6d0' : c), T.CLOTH, { r: [0.1, 0, -k * 0.09] }]);
+    }
+    g.add(mesh(q, false));
+    this.wing = g;
+    this.root.add(g);
   }
 
   makeHorse(c) {
@@ -155,10 +169,14 @@ export class View {
       this.pullX = px;
     } else if (st === 'crossbow') { x = lerp(x, 0.02, zoom); y = lerp(y, -0.22, zoom) + this.kick * 0.04; z += this.kick * 0.16; rx += this.kick * 0.18; } else if (st === 'staff') { y += zoom * 0.05; z -= cast * 0.2; rx -= cast * 0.5; }
     if (me.block && this.offKind !== 'schild') { const k = (this.bl = lerp(this.bl || 0, 1, Math.min(1, dt * 16))); [x, y, z, rx, ry, rz] = mix([x, y, z, rx, ry, rz], [0.16, -0.16, -0.62, -0.2, 0.2, 1.15], k); } else this.bl = 0;
+    // Aan de vleugel: beide handen aan de stang, behalve als je schiet.
+    const fly = (this.fly = lerp(this.fly || 0, me.glide ? 1 : 0, Math.min(1, dt * 9))), hang = (this.hang = lerp(this.hang || 0, me.glide && !a && !(me.cast > 0) && !me.zoom ? 1 : 0, Math.min(1, dt * 12)));
+    if (me.plunge) [x, y, z, rx, ry, rz] = [0.3, -0.3, -0.62, -1.62, 0.12, 0.1];
+    x = lerp(x, 0.36, hang); y = lerp(y, -0.25, hang); z = lerp(z, -0.7, hang);
     y -= this.low * 0.16;
     this.right.position.set(x, y, z);
     this.weapon.rotation.set(rx, ry, rz);
-    this.weapon.visible = this.low < 0.5;
+    this.weapon.visible = this.low < 0.5 && hang < 0.5;
     this.armR.rotation.set(0, clamp(-x * 0.5, -0.4, 0.4), 0);
 
     // Linkerhand: schild, boek, tweede dolk, of de pees van de boog
@@ -170,11 +188,18 @@ export class View {
     if (st === 'bow') { this.weapon.updateMatrix(); const q = (this.tmp ||= new THREE.Vector3()).set(this.pullX + (a && a.k > a.at ? Math.sin(((a.k - a.at) / (1 - a.at)) * Math.PI) * 0.3 : 0), 0, 0).applyMatrix4(this.weapon.matrix); L = [x + q.x + 0.03, y + q.y - 0.03, z + q.z + 0.05, 0, 0, 0]; } else if (!this.offKind || this.offKind === 'koker') L[1] -= 0.3;
     if (me.cast > 0 && !shield && st !== 'bow') { L[1] = lerp(L[1], -0.24, cast); L[2] -= cast * 0.16; }
     if (me.drink > 0) { me.drink -= dt; const k = Math.sin((1 - Math.max(0, me.drink) / 0.5) * Math.PI); L = [(0.26 - k * 0.14) * (st === 'bow' ? 1 : -1), -0.62 + k * 0.42, -0.5, 0, 0, 0]; this.flask ||= this.makeFlask(); this.flask.visible = true; } else if (this.flask) this.flask.visible = false;
+    L = [lerp(L[0], -0.36, hang), lerp(L[1], -0.25, hang), lerp(L[2], -0.7, hang), L[3], L[4], L[5]];
     L[1] -= this.low * 0.1;
     this.left.position.set(L[0], L[1], L[2]);
     this.off.rotation.set(L[3], L[4], L[5]);
     this.off.position.set(shield ? 0.02 : 0, shield ? 0.06 : this.offKind === 'boek' ? 0.2 : 0, shield ? -0.08 : 0);
-    this.off.visible = !(me.drink > 0) && this.low < 0.5;
+    this.off.visible = !(me.drink > 0) && this.low < 0.5 && hang < 0.5;
+    if (this.wing) {
+      this.wing.visible = fly > 0.02;
+      const v = clamp((me.gs - 6) / 14, 0, 1);
+      this.wing.position.set(0, -0.25 + (1 - fly) * 0.9 + Math.sin(t * (9 + v * 14)) * 0.004 * (1 + v * 2), -0.71 + (1 - fly) * 0.5);
+      this.wing.rotation.set(-0.02 + Math.sin(t * 2.1) * 0.012, 0, (this.tilt = lerp(this.tilt || 0, -(me.lean || 0) * 0.16 + this.sway[0] * 0.5, Math.min(1, dt * 5))));
+    }
     this.armL.rotation.set(0, clamp(-L[0] * 0.5, -0.4, 0.4), 0);
 
     if (this.horse) { this.horse.visible = this.low > 0.02; this.horse.position.set(-bx * 1.5, -1.5 + this.low * 0.78 + Math.sin(w * 1) * 0.03 * mv, -0.95); this.horse.rotation.set(Math.sin(w) * 0.05 * mv - cam.pitch * 0.35, 0, 0); }

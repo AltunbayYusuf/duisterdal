@@ -24,6 +24,7 @@ kbd { font: inherit; display: inline-block; background: #3a3150; color: #fff; pa
 #clock { position: absolute; left: 50%; bottom: -15px; translate: -50%; background: #0d0a14; padding: 1px 12px 2px; clip-path: var(--nick); display: flex; gap: 6px; align-items: center; font-size: 18px; }
 #clock i { width: 12px; height: 12px; background: #ffd24a; clip-path: var(--nick); } #clock .moon { background: #a8c0ff; }
 #place { font-size: 23px; } #place small { font-size: 17px; color: #cfe6bf; } #place small.bad { color: var(--bad); }
+#event { display: grid; gap: 1px; background: #0d0a14b8; padding: 5px 14px 8px; clip-path: var(--notch); border-right: 4px solid var(--c, #bff0ff); font-size: 19px; } #event b { color: var(--c, #bff0ff); font-size: 22px; } #event i { font-style: normal; font-size: 30px; line-height: 1; } #event small { color: #cfd8e4; font-size: 17px; }
 #quests { display: grid; gap: 8px; margin-top: 6px; }
 #quests div { display: grid; border-right: 4px solid #8a7a5a; padding-right: 10px; } #quests .main { border-color: var(--gold); }
 #quests b { color: #ffe9b0; font-size: 21px; } #quests span { font-size: 18px; } #quests small { color: #a8d0ff; font-size: 17px; }

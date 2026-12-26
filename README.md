@@ -10,7 +10,8 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **Zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
 - **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen.
 - **Gear**: acht soorten wapens, 25 unieke voorwerpen, zes sets, smeden en betoveren.
-- **28 opdrachten**, premies op het prikbord, 25 prestaties, huisdieren en een paard.
+- **Zweefvleugels**: spring van een berg of stijg op in warme lucht. Er zijn acht vliegroutes met ringen, elk met brons, zilver en goud.
+- **31 opdrachten**, premies op het prikbord, 28 prestaties, huisdieren en een paard.
 - **De Afgrond**: verdieping na verdieping, steeds zwaarder.
 
 ## Besturing
@@ -19,10 +20,10 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 | --- | --- |
 | ZQSD of WASD | Lopen |
 | Muis | Rondkijken |
-| Linkermuisknop | Aanvallen (vasthouden voor een combo) |
+| Linkermuisknop | Aanvallen (vasthouden voor een combo). In de lucht: duikaanval |
 | Rechtermuisknop | Blokken, of richten met een boog of staf |
-| Spatie | Springen |
-| Shift | Wegduiken (even onraakbaar) |
+| Spatie | Springen. In de lucht vasthouden: zweven |
+| Shift | Wegduiken (even onraakbaar), of een zet tijdens het zweven |
 | 1, 2, 3, 4 | Vaardigheden |
 | E | Praten, openen, binnengaan |
 | F en G | Levensdrank en manadrank |

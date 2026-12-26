@@ -18,7 +18,7 @@ import { button, coin, cost, describe, dps, ess, meter, num, slot } from './part
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
 const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen' };
-export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen (vasthouden mag)'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, oprapen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
+export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, oprapen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
 const DOES = { shop: ['Bekijk de waren', 'kopen'], smith: ['Gear verbeteren of afbreken', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'] };
 
 export class Panels {
@@ -201,8 +201,9 @@ export class Panels {
     const r = R.questReward(q), out = [`${fmt(r.xp)} XP`, coin(r.gold)];
     if (r.essence) out.push(ess(r.essence));
     if (r.potions) out.push(`${r.potions} levensdrankjes`);
-    if (r.skill) out.push(`<b class="gold">${r.skill} vaardigheidspunten</b>`);
+    if (r.skill) out.push(`<b class="gold">${r.skill} ${r.skill > 1 ? 'vaardigheidspunten' : 'vaardigheidspunt'}</b>`);
     if (r.horse) out.push('<b class="gold">een paard</b>');
+    if (r.glider) out.push('<b class="gold">zweefvleugels</b>');
     if (r.item) out.push(`<span style="color:${RARITIES[r.item.rarity].color}">${RARITIES[r.item.rarity].name}${r.item.type ? ` (${SLOTS[r.item.type].name.toLowerCase()})` : ' voorwerp'}</span>`);
     return `<div class="reward">${out.join('')}</div>`;
   }

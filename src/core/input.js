@@ -87,7 +87,7 @@ export class Input {
     const down = (...c) => c.some((k) => held.has(k));
     this.yaw -= (down('ArrowRight') - down('ArrowLeft') + (this.locked ? 0 : this.edge)) * 2.6 * sens * dt;
     const f = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown'), r = down('KeyD') - down('KeyA'), s = Math.sin(this.yaw), c = Math.cos(this.yaw);
-    const input = { mx: r * c - f * s, mz: -r * s - f * c, yaw: this.yaw, pitch: this.pitch, attack: this.attacking || queue.attack, block: this.blocking, jump: queue.jump, dash: queue.dash, skill: queue.skill };
+    const input = { mx: r * c - f * s, mz: -r * s - f * c, yaw: this.yaw, pitch: this.pitch, attack: this.attacking || queue.attack, block: this.blocking, jump: queue.jump, glide: held.has('Space'), dash: queue.dash, skill: queue.skill };
     queue.jump = queue.dash = queue.attack = false;
     queue.skill = -1;
     return input;

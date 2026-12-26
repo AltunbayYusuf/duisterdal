@@ -91,6 +91,50 @@ export function lightBeam() {
   return g;
 }
 
+/** Zuil van warme lucht: strepen die omhoog wervelen. */
+export function windColumn(r, high) {
+  const n = 26, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), glowing('#d8f6ff', 1.1, 0.32), n), mat = new THREE.Matrix4();
+  m.frustumCulled = false;
+  m.renderOrder = 3;
+  m.userData.tick = (dt, t) => {
+    for (let i = 0; i < n; i++) {
+      const y = (i * 7.31 + t * (6 + (i % 5))) % high, a = i * 2.4 + t * (0.7 + (i % 3) * 0.25), q = r * (0.35 + ((i * 0.37) % 0.65)), s = Math.min(1, y * 0.4, (high - y) * 0.2);
+      mat.makeScale(0.07 * s, (1.1 + (i % 4) * 0.5) * s, 0.07 * s).setPosition(Math.cos(a) * q, y, Math.sin(a) * q);
+      m.setMatrixAt(i, mat);
+    }
+    m.instanceMatrix.needsUpdate = true;
+  };
+  return m;
+}
+
+/** Windmolentje op een paal: hier begint een vliegroute. */
+export function pinwheel() {
+  const g = new THREE.Group(), w = new THREE.Group();
+  g.add(mesh([[1.1, 0.24, 1.1, 0, 0.12, 0, '#8f8b98', T.STONE], [0.14, 2.6, 0.14, 0, 1.4, 0, '#6b4526', T.BARK], [0.9, 0.42, 0.08, 0, 1.25, 0.1, '#b98a52', T.PLANK]]));
+  w.position.set(0, 2.6, 0.16);
+  ['#c8402e', '#efe6d0', '#3f8fc8', '#ffcf3e'].forEach((c, i) => { const b = mesh([[0.34, 0.72, 0.05, 0.12, 0.42, 0, c, T.CLOTH], [0.16, 0.5, 0.06, -0.08, 0.36, 0.01, shade(c, 0.8), T.CLOTH]]); b.rotation.z = (i * Math.PI) / 2; w.add(b); });
+  w.add(mesh([[0.16, 0.16, 0.14, 0, 0, 0.03, '#ffcf3e', T.METAL, { glow: 0.4 }]]));
+  g.add(w);
+  g.userData.tick = (dt, t) => { w.rotation.z -= dt * (2.4 + Math.sin(t * 0.8)); };
+  return g;
+}
+
+/** Ring van blokjes om doorheen te vliegen. */
+export function flyRing(r = 2.8) {
+  const n = 18, m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), glowing('#bfeaff', 1, 0.45), n), mat = new THREE.Matrix4(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion(), at = new THREE.Vector3();
+  let t = 0, on = false;
+  m.frustumCulled = false;
+  m.userData.set = (now) => { on = now; m.material = now ? glowing('#ffcf3e', 2.2) : glowing('#bfeaff', 1, 0.45); };
+  m.userData.tick = (dt) => {
+    t += dt;
+    const k = r + (on ? Math.sin(t * 5) * 0.14 : 0);
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * (on ? 0.9 : 0.3); mat.compose(at.set(Math.cos(a) * k, Math.sin(a) * k, 0), q.setFromEuler(e.set(0, 0, a)), one); m.setMatrixAt(i, mat); }
+    m.instanceMatrix.needsUpdate = true;
+  };
+  m.userData.tick(0);
+  return m;
+}
+
 /** Zes zegels boven de laatste poort; ze gloeien als je de baas hebt verslagen. */
 export function seals(colors) {
   const g = new THREE.Group();

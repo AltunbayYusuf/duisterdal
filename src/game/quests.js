@@ -15,6 +15,7 @@ export function goalLabel(goal) {
     case 'giant': return `Versla ${GIANTS[goal.id].name}`;
     case 'rune': return 'Vind runenstenen';
     case 'level': return `Bereik level ${goal.n}`;
+    case 'routes': return goal.n > 1 ? 'Vlieg verschillende routes uit' : 'Vlieg een route uit';
     case 'abyss': return `Bereik verdieping ${goal.n} van de Afgrond`;
     default: return goal.label;
   }
@@ -23,7 +24,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss }[goal.type];
+  const have = { boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, routes: () => Object.keys(p.routes).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -66,6 +67,7 @@ export function questGoal(g, id) {
     if (goal.type === 'visit') return { ...pickXZ(OUTPOSTS[goal.zone]), label: OUTPOSTS[goal.zone].name };
     if (goal.type === 'giant') return { ...pickXZ(GIANT_SPOTS[goal.id]), label: GIANTS[goal.id].name };
     if (goal.type === 'upgrade') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }
+    if (goal.type === 'routes') { const w = g.world.winds.filter((o) => !p.routes[o.id]).sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return w ? { x: w.x, z: w.z, label: w.name } : null; }
     if (goal.type === 'abyss') return { x: 27, z: -52, label: 'De Afgrond' };
     if (goal.type === 'kill' && goal.mobs) {
       const zone = STORY.find((z) => goal.mobs.some((m) => ZONES[z].mobs[m]));
@@ -103,6 +105,7 @@ export function finish(g, id) {
   if (r.essence) p.essence += r.essence;
   if (r.skill) { p.skillPoints += r.skill; p.bonusSkill += r.skill; }
   if (r.horse && !p.horse) { p.horse = '#8a5a34'; g.ui.banner('Je hebt een paard!', 'Druk op H om op te stappen'); }
+  if (r.glider && !p.glider) { p.glider = '#c8402e'; g.ui.banner('Je hebt zweefvleugels!', 'Spring ergens vanaf en houd spatie vast', '#bff0ff'); }
   let item = null;
   if (r.item) { item = R.makeItem(Math.max(q.level, Math.min(p.level, q.level + 3)), r.item.rarity, { type: r.item.type, cls: p.cls }); g.give(item); }
   g.gainXp(r.xp);
