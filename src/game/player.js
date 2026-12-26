@@ -1,9 +1,10 @@
 // De speler: lopen, springen, zwemmen, wegduiken, blokken en aanvallen.
 import { angleDiff, angleTo, clamp, dist, lerp, rand } from '../core/util.js';
 import { hurtMob, hurtPlayer, afflict, tickPlayerStatus, ELEMENT } from './combat.js';
-import { fire } from './shots.js';
+import { fire, pool } from './shots.js';
 import { updateSkills } from './abilities.js';
 import { wings, soar, boost, plunge, crash } from './glide.js';
+import { leapLand } from './forms.js';
 import { WATER } from '../world/terrain.js';
 
 export const EYE = 1.62;
@@ -146,6 +147,7 @@ function land(g, floor, depth) {
   me.bump = clamp(fell * 0.06, 0, 0.28);
   me.glide = false;
   if (me.plunge) { me.plunge = false; if (depth <= 0.8) return crash(g, fell); }
+  if (me.rush?.leap) { const { leap } = me.rush; me.rush = null; me.vx *= 0.2; me.vz *= 0.2; return leapLand(g, leap); }
   if (depth > 0.8) { if (fell > 1) { g.sound('splash'); g.particles.burst(me.x, WATER, me.z, { n: 20, color: ['#bfe8ff', '#ffffff'], speed: 3, up: 4, size: 0.1, life: 0.8, spread: 0.4 }); } return; }
   if (fell > 1) g.sound('land');
   if (fell > 8 && !me.dead) { const h = Math.round(g.d.maxHp * (fell - 8) * 0.05); if (h > 0) hurtPlayer(g, h, 1, { kind: 'fall', from: { x: me.x, z: me.z, name: 'een diepe val' } }); }
@@ -158,6 +160,8 @@ function rush(g, dt) {
   me.vx = r.x * r.speed;
   me.vz = r.z * r.speed;
   me.inv = Math.max(me.inv, g.t + 0.1);
+  if (r.leap) { if (r.t <= -2) me.rush = null; return; } // de sprongaanval raakt pas bij het neerkomen
+  if (r.fire && (r.next = (r.next || 0) - dt) <= 0) { r.next = 0.08; pool(g, { x: me.x, z: me.z, r: 1.3, time: 3.5, kind: 'vuur', mine: true, dps: r.fire }); }
   for (const m of [...g.mobs]) if (!m.dead && !r.hit.has(m) && dist(m, me) < m.r + 1.5 && Math.abs(m.y - me.y) < 2.4) { r.hit.add(m); hurtMob(g, m, r.dmg, { kind: 'skill', knock: 9, heavy: true }); afflict(g, m, 'stun', 1.4); }
   g.breakAround(me.x, me.z, 1.4);
   if (Math.random() < 0.8) g.particles.burst(me.x, me.y + 0.2, me.z, { n: 3, color: ['#ffd27a', '#c8b898'], speed: 1.6, up: 1, size: 0.14, life: 0.5, glow: 1.4 });

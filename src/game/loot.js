@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as R from './rules.js';
 import { RARITIES, RARITY_ORDER, SET_COLOR } from '../data/items.js';
 import { PETS } from '../data/quests.js';
+import { HARD } from '../data/hard.js';
 import { mesh, sharedGeo } from '../gfx/build.js';
 import { itemParts } from '../gfx/gear.js';
 import { solid } from '../gfx/material.js';
@@ -76,13 +77,13 @@ export function updateDrops(g, dt) {
 
 /** Wat een verslagen vijand laat vallen. */
 export function dropLoot(g, m) {
-  const { p, d } = g, luck = d.magic + (g.abyss ? g.abyss * 4 : 0), at = [m.x, m.y + 0.5, m.z], ctx = { cls: p.cls, luck, zone: m.zone };
-  const item = (table, lvl, c = ctx) => drop(g, ...at, { type: 'item', item: R.lootItem(table, Math.min(lvl, p.level + 3), c) });
+  const { p, d } = g, H = HARD[g.hard], luck = d.magic + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), at = [m.x, m.y + 0.5, m.z], ctx = { cls: p.cls, luck, zone: m.zone, hard: g.hard };
+  const item = (table, lvl, c = ctx) => drop(g, ...at, { type: 'item', item: R.lootItem(table, Math.min(lvl, p.level + 3) + (H.ilvl || 0), c) });
   if (m.boss) {
     const table = m.giant ? 'elite' : m.kind === 'schaduwkoning' ? 'final' : 'boss';
-    for (let i = 0; i < (m.giant ? 2 : 3); i++) item(table === 'elite' ? (i ? 'elite' : 'boss') : table, m.level, { ...ctx, boss: true });
+    for (let i = 0; i < (m.giant ? 2 : 3); i++) item(table === 'elite' ? (i ? 'elite' : 'boss') : i === 0 && H.loot ? H.loot : table, m.level, { ...ctx, boss: true });
     for (let i = 0; i < 4; i++) drop(g, ...at, { type: i % 2 ? 'mana' : 'hp', n: 1 });
-    drop(g, ...at, { type: 'essence', n: 5 + Math.round(m.level * 0.7) });
+    drop(g, ...at, { type: 'essence', n: Math.round((5 + m.level * 0.7) * (1 + g.hard * 0.7)) });
     const pet = Object.keys(PETS).find((k) => PETS[k].from === m.zone);
     if (!m.giant && pet && !p.pets.includes(pet) && (Math.random() < 0.3 || (p.kills[m.kind] || 0) >= 3)) g.gainPet(pet);
     return;
@@ -97,9 +98,9 @@ export function dropLoot(g, m) {
 
 /** Inhoud van een schatkist. */
 export function chestLoot(g, c) {
-  const { p, d } = g, ctx = { cls: p.cls, luck: d.magic + (c.big ? 40 : 0) + (g.abyss ? g.abyss * 4 : 0), zone: c.zone, boss: c.big }, lvl = Math.min(c.level, p.level + 3), y = c.y + 0.9;
+  const { p, d } = g, H = HARD[c.dungeon ? g.hard : 0], ctx = { cls: p.cls, luck: d.magic + (c.big ? 40 : 0) + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), zone: c.zone, boss: c.big, hard: c.dungeon ? g.hard : 0 }, lvl = Math.min(c.level, p.level + 3) + (H.ilvl || 0), y = c.y + 0.9;
   const n = c.big ? 3 : Math.random() < 0.35 ? 2 : 1;
-  for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? 'boss' : 'chest', lvl, ctx) }));
+  for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? (i === 0 && H.loot) || 'boss' : 'chest', lvl, ctx) }));
   const gold = Math.round((14 + lvl * 7) * (c.big ? 3 : 1) * (1 + d.gold / 100));
   for (let i = 0; i < 6; i++) g.after(i * 0.07, () => g.gold(c.x, y, c.z, Math.ceil(gold / 6)));
   drop(g, c.x, y, c.z, { type: Math.random() < 0.6 ? 'hp' : 'mana', n: 1 });

@@ -12,7 +12,13 @@ import { moodFor } from '../src/game/mood.js';
 import { lift } from '../src/game/glide.js';
 import { ZONES, STORY, OUTPOSTS } from '../src/data/zones.js';
 import { GIANT_SPOTS } from '../src/world/layout.js';
-import { CLASSES } from '../src/data/classes.js';
+import { CLASSES, FORM_RANKS } from '../src/data/classes.js';
+import { HARD, MODS } from '../src/data/hard.js';
+import { UNIQUES } from '../src/data/items.js';
+import { useSkill } from '../src/game/abilities.js';
+import { removeAlly } from '../src/game/allies.js';
+import { killMob } from '../src/game/combat.js';
+import { canEnter, cleared, omens } from '../src/game/hard.js';
 
 // De wereld bouwen duurt even, dus alle tests delen er een.
 const stage = new Stage(), world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
@@ -190,4 +196,113 @@ test('zweven breekt je val en een duikaanval raakt vijanden', () => {
   const [c, safe] = fall((g) => { m ||= mob(g); step(g, { attack: true }); });
   assert.equal(safe, c.d.maxHp);
   assert.ok(m.hp < m.maxHp, 'de duikaanval mist');
+});
+
+test('elke vaardigheid en elke variant doet echt iets', () => {
+  for (const [cls, c] of Object.entries(CLASSES)) {
+    const g = start(cls, 20);
+    g.put(0, 74, Math.PI);
+    g.load(150);
+    g.p.skillPoints = 60;
+    for (const s of c.skills) while (R.rankSkill(g.p, s.id));
+    g.changed();
+    for (let i = 0; i < 4; i++) for (let form = 0; form < 3; form++) {
+      const s = c.skills[i], name = R.skillNow(g.p, s, form).name;
+      assert.ok(R.setForm(g.p, s.id, form), name);
+      for (const m of [...g.mobs]) removeMob(g, m);
+      for (const a of [...g.allies]) removeAlly(g, a);
+      g.put(0, 74, Math.PI);
+      Object.assign(g, { buff: {}, nextDouble: 0, cds: [0, 0, 0, 0] });
+      Object.assign(g.me, { mana: 999, hp: g.d.maxHp, hidden: 0, frost: null, dead: false });
+      const foes = [-1.5, 0, 1.5].map((x) => { const m = makeMob(g, 'zompie', x, 78.2, { level: 20, awake: true }); m.hp = m.maxHp = 1e7; return m; });
+      play(g, 0.1, () => ({ yaw: Math.PI, pitch: -0.1 }));
+      assert.ok(useSkill(g, i), `${name} doet niets`);
+      let hit = 0;
+      play(g, 6.5, () => { g.d.maxHp = g.me.hp = 1e6; for (const m of foes) { hit += m.maxHp - m.hp; m.hp = m.maxHp; } return { yaw: g.me.yaw, pitch: g.me.pitch }; });
+      g.changed();
+      assert.ok(hit > 0 || s.dmg === 0 && form === 0 || Object.keys(g.buff).length, `${name} raakt niemand`);
+      assert.ok(foes.every((m) => Number.isFinite(m.x + m.z + m.hp)) && Number.isFinite(g.me.x + g.me.y + g.me.z), name);
+    }
+  }
+});
+
+test('varianten komen vrij op rang 2 en 4 en vallen weg na opnieuw leren', () => {
+  const p = R.newPlayer('magier');
+  while (p.level < 12) R.addXp(p, 400);
+  const s = CLASSES.magier.skills[0];
+  assert.deepEqual(FORM_RANKS, [1, 2, 4]);
+  assert.equal(R.setForm(p, s.id, 1), false);
+  R.rankSkill(p, s.id);
+  assert.ok(R.setForm(p, s.id, 1));
+  assert.equal(R.skillNow(p, s).name, s.forms[0].name);
+  assert.equal(R.setForm(p, s.id, 2), false);
+  R.rankSkill(p, s.id); R.rankSkill(p, s.id);
+  assert.ok(R.setForm(p, s.id, 2));
+  R.respec(p);
+  assert.equal(R.skillNow(p, s).name, s.name);
+});
+
+test('kerkers op Heldhaftig en Mythisch zijn zwaarder, hebben vloeken en geven betere buit', () => {
+  const g = start('krijger', 24), { p } = g;
+  assert.ok(!canEnter(p, 'weide', 1));
+  p.bosses.push('weide');
+  assert.ok(canEnter(p, 'weide', 1) && !canEnter(p, 'weide', 2));
+  const run = (hard, mods) => {
+    p.omens.weide = mods;
+    g.enterDungeon('weide', hard);
+    play(g, 1.5);
+    assert.equal(g.hard, hard);
+    const boss = g.dungeon.master, r = g.dungeon.boss.room;
+    assert.ok(boss.level >= 24 + hard && g.mobs.every((m) => m.level >= 22));
+    const count = g.mobs.length, n = g.mobs.find((m) => !m.boss && !m.elite);
+    if (mods.includes('bom') && g.mods.has('bom')) { const was = g.dangers.length; killMob(g, n); assert.ok(g.dangers.length > was); }
+    g.put(g.dungeon.X(r.x), g.dungeon.Z(r.y));
+    g.me.hp = g.d.maxHp = 1e6;
+    play(g, 6, () => { g.me.hp = g.d.maxHp = 1e6; return {}; });
+    killMob(g, boss);
+    play(g, 3);
+    assert.equal(cleared(p, 'weide'), hard);
+    assert.ok(p.hard.weide[`t${hard}`] > 0 && !p.omens.weide && g.dungeon.done);
+    g.leaveDungeon();
+    play(g, 1.5);
+    assert.ok(!g.dungeon && !g.hard && !g.mods.size);
+    return count;
+  };
+  const few = run(1, ['bom', 'snel']), many = run(2, ['menigte', 'puin']);
+  assert.ok(many > few * 1.2, `${few} en ${many}`);
+  assert.equal(omens(p, 'weide').length, 2);
+  // Elke vloek kan zonder fouten draaien.
+  for (const k of Object.keys(MODS)) { p.omens.weide = [k, 'snel']; g.enterDungeon('weide', 1); play(g, 1.2); const m = g.mobs.find((x) => !x.boss); g.put(m.x, m.z); play(g, 5, () => { g.me.hp = g.d.maxHp; return {}; }); g.leaveDungeon(); play(g, 1.2); }
+});
+
+test('bijzondere vondsten uit zware kerkers komen alleen daar vandaan en hun kracht werkt', () => {
+  const only = Object.keys(UNIQUES).filter((k) => UNIQUES[k].hard), seen = new Set();
+  for (let i = 0; i < 3000; i++) { const a = R.lootItem('mythe', 40, { cls: 'krijger', zone: 'bos', luck: 200 }), b = R.lootItem('mythe', 40, { cls: 'krijger', zone: 'bos', luck: 200, hard: 2 }); assert.ok(!UNIQUES[a.unique]?.hard); if (UNIQUES[b.unique]?.hard) seen.add(b.unique); }
+  assert.deepEqual([...seen], only.filter((k) => UNIQUES[k].from === 'bos'));
+  assert.ok(HARD[2].luck > HARD[1].luck);
+  const g = start('jager', 30);
+  g.put(0, 74, Math.PI);
+  for (const k of only) {
+    const u = UNIQUES[k], item = R.makeItem(30, 'legendarisch', { unique: k });
+    g.p.gear[R.SLOTS[u.type] ? u.type : Object.keys(R.SLOTS).find((s) => R.SLOTS[s].type === u.type)] = item;
+    g.changed();
+    assert.ok(g.d.powers.has(u.power), k);
+  }
+  const wear = (slot, unique) => { g.p.gear[slot] = R.makeItem(30, 'legendarisch', { unique }); g.changed(); };
+  wear('amulet', 'krijgstrofee');
+  let shade = false;
+  for (let round = 0; round < 6; round++) {
+    const foes = [-1, 0, 1].map((x) => makeMob(g, 'zompie', x, 76.5, { level: 30, awake: true, elite: x === 0 }));
+    for (const m of foes) for (const k of ['poison', 'freeze', 'burn']) m.st[k] = { until: g.t + 9, dps: 20, tick: 0 };
+    g.d.maxHp = g.me.hp = 1e6;
+    play(g, 0.6);
+    killMob(g, foes[1]);
+    play(g, 2, () => { g.me.hp = 1e6; shade ||= g.allies.some((a) => a.summon); return {}; });
+    for (const m of [...g.mobs]) removeMob(g, m);
+  }
+  assert.ok(g.buff.power?.v >= 0.25, 'trofee');
+  assert.ok(shade, 'schim');
+  wear('amulet', 'moederhart');
+  g.me.hp = 1; g.me.potCd = 0; g.p.potions.hp = 1; g.drink('hp');
+  assert.ok(g.buff.guard?.v >= 0.3);
 });

@@ -4,6 +4,7 @@ import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
 import { NPCS, PETS } from '../data/quests.js';
 import { BOSSES } from '../data/mobs.js';
 import { RARITIES } from '../data/items.js';
+import { HARD, MODS } from '../data/hard.js';
 import { CLASSES } from '../data/classes.js';
 import { Overworld } from '../world/overworld.js';
 import { Dungeon } from '../world/dungeon.js';
@@ -12,13 +13,14 @@ import { makeModel } from '../gfx/models.js';
 import { TAU, angleDiff, angleTo, clamp, dist, fmt, pick, rand, randInt, smooth, weighted } from '../core/util.js';
 import { newBody, move, fight, recover } from './player.js';
 import { useSkill } from './abilities.js';
-import { updateAllies, setPet, removeAlly } from './allies.js';
+import { updateAllies, setPet, removeAlly, summonWraith } from './allies.js';
 import { makeMob, removeMob, updateMob, separate, wake } from './mobs.js';
-import { updateShots, updateDangers, clearShots } from './shots.js';
+import { updateShots, updateDangers, clearShots, danger, fallingRock } from './shots.js';
 import { updateSpawns, updateCritters, hitCritter, removeCritter, campWait, giantWait } from './spawn.js';
 import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
 import { updateWeather } from './mood.js';
+import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 
 export const DAY = 840; // tellen per etmaal
@@ -40,7 +42,7 @@ export class Game {
     this.cds = [0, 0, 0, 0];
     this.cdMax = [1, 1, 1, 1];
     this.shops = {}; this.sold = []; this.shrines = {}; this.giantWait = {}; this.told = new Set();
-    this.streak = 0; this.streakT = -99; this.shakeV = 0; this.hitStop = 0; this.fade = 0; this.night = 0; this.abyss = 0;
+    this.streak = 0; this.streakT = -99; this.shakeV = 0; this.hitStop = 0; this.fade = 0; this.night = 0; this.abyss = 0; this.hard = 0; this.mods = new Set(); this.embers = 0;
     this.world = world || new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles, terrain });
     this.area = this.world;
     this.dungeon = null;
@@ -129,7 +131,7 @@ export class Game {
     const { me, p, d } = this;
     if (me.dead) return;
     if (!p.potions[kind]) { this.sound('nope'); return this.popup(kind === 'hp' ? 'Geen levensdrankjes meer' : 'Geen manadrankjes meer', '#c9c9c9'); }
-    if (kind === 'hp') { if (me.potCd > 0 || me.hp >= d.maxHp) return; me.potCd = 7; me.pot = 1.4; this.heal(d.maxHp * 0.25); } else { if (me.manaCd > 0 || me.mana >= d.maxMana) return; me.manaCd = 7; this.mana(d.maxMana * 0.6); }
+    if (kind === 'hp') { if (me.potCd > 0 || me.hp >= d.maxHp) return; me.potCd = 7; me.pot = 1.4; this.heal(d.maxHp * (d.powers.has('brew') ? 0.5 : 0.25)); if (d.powers.has('brew')) this.setBuff('guard', 6, Math.max(0.3, this.buff.guard?.v || 0), 'Hart van Slibora'); } else { if (me.manaCd > 0 || me.mana >= d.maxMana) return; me.manaCd = 7; this.mana(d.maxMana * 0.6); }
     p.potions[kind]--;
     me.drink = 0.5;
     this.sound('drink');
@@ -208,8 +210,11 @@ export class Game {
     const first = !this.abyss && !p.bosses.includes(this.zone);
     if (first) { p.bosses.push(this.zone); this.world.seals?.userData.set(STORY.slice(0, 6).map((z) => p.bosses.includes(z))); }
     this.sound('victory');
-    this.ui.banner(`${m.name} verslagen!`, this.abyss ? 'De weg omlaag is open' : m.kind === 'schaduwkoning' ? 'Het licht keert terug in Duisterdal' : first && this.zone !== 'schaduw' ? 'Je hebt een zegel van Morvath' : 'Pak je beloning', '#ffcf3e');
+    const run = this.hard && finishHard(p, this.zone, this.hard, this.t - this.began), time = run && clockTime(this.t - this.began);
+    if (run) { this.tally(this.hard > 1 ? 'mythic' : 'heroic'); if (run.first && this.hard === 1) this.after(5, () => this.ui.msg('Mythisch staat nu open voor deze kerker.', '#ff5ad0')); }
+    this.ui.banner(`${m.name} verslagen!`, run ? `${HARD[this.hard].name} gehaald in ${time}${run.record && !run.first ? ', een nieuw record' : ''}` : this.abyss ? 'De weg omlaag is open' : m.kind === 'schaduwkoning' ? 'Het licht keert terug in Duisterdal' : first && this.zone !== 'schaduw' ? 'Je hebt een zegel van Morvath' : 'Pak je beloning', '#ffcf3e');
     this.after(1.6, () => this.reward());
+    if (first) this.after(9, () => this.tip('zwaar', 'Deze kerker kun je nu ook op Heldhaftig spelen, met sterkere vijanden en betere buit. Kies dat aan de poort.'));
     checkReady(this);
     this.changed();
   }
@@ -259,7 +264,7 @@ export class Game {
     for (const m of [...this.mobs]) removeMob(this, m);
     for (const c of [...this.critters]) removeCritter(this, c);
     for (const e of [...this.drops]) removeDrop(this, e);
-    for (const a of this.allies.filter((x) => x.wolf)) removeAlly(this, a);
+    for (const a of this.allies.filter((x) => x.summon)) removeAlly(this, a);
     clearShots(this);
     stopRoute(this);
     for (const c of this.world.camps) c.on = false;
@@ -304,10 +309,11 @@ export class Game {
   closeBack() { if (this.back) this.world.removeThing(this.back.o); this.back = null; }
 
   // ---------- Kerkers ----------
-  enterDungeon(zone) {
-    const def = ZONES[zone].dungeon, need = def.needs || 0, seals = STORY.slice(0, 6).filter((z) => this.p.bosses.includes(z)).length;
+  enterDungeon(zone, hard = 0) {
+    const def = hardDef(this.p, zone, hard), need = def.needs || 0, seals = STORY.slice(0, 6).filter((z) => this.p.bosses.includes(z)).length;
     if (seals < need) { this.sound('nope'); return this.ui.banner('De poort blijft dicht', `Je hebt ${seals} van de ${need} zegels. Versla eerst de andere eindbazen.`, '#c56bff'); }
-    this.transition(() => this.buildDungeon(zone, def, {}));
+    if (hard && !canEnter(this.p, zone, hard)) return this.sound('nope');
+    this.transition(() => this.buildDungeon(zone, def, { hard }));
     this.sound('portal');
   }
   enterAbyss(n) {
@@ -329,14 +335,20 @@ export class Game {
     this.area = D;
     this.zone = zone;
     this.abyss = o.abyss || 0;
+    this.hard = o.hard || 0;
+    this.mods = new Set(this.hard ? modsFor(this.p, zone, this.hard) : []);
+    this.began = this.t;
     this.key = false;
+    if (this.mods.has('donker')) for (const l of D.lights) { l.power *= 0.35; l.range *= 0.7; }
+    if (this.mods.has('menigte')) for (const s of [...D.spawns]) if (!s.key && Math.random() < 0.5) { const x = s.x + rand(-1.4, 1.4), z = s.z + rand(-1.4, 1.4); D.spawns.push(D.open(x, z) && D.space.free(x, z, 0.6, 0) ? { ...s, x, z, elite: false } : { ...s, elite: false }); }
+    if (this.mods.has('elite')) for (const s of D.spawns) if (Math.random() < 0.35) s.elite = true;
     this.put(D.start.x, D.start.z, D.start.yaw + Math.PI);
     for (const s of D.spawns) makeMob(this, s.key ? pick(Object.keys(def.mobs)) : weighted(def.mobs), s.x, s.z, { level: s.level, elite: s.elite, room: s.room, key: s.key, zone });
     for (const m of this.mobs) if (m.key) m.name = `Sleutelbewaarder: ${m.def.name}`;
     const b = D.boss;
     if (!this.abyss || this.abyss % 5 === 0) D.master = makeMob(this, D.bossKind, b.x, b.z, { level: def.bossLevel, room: b.room.id, zone });
     else for (let i = 0; i < 4 + Math.min(4, Math.floor(this.abyss / 6)); i++) makeMob(this, weighted(def.mobs), b.x + rand(-4, 4), b.z + rand(-4, 4), { level: def.levels[1], elite: i < 2, room: b.room.id, zone });
-    this.ui.banner(def.name, this.abyss ? (this.abyss % 5 === 0 ? 'Hier wacht een eindbaas' : 'Vind de sleutel en versla de wachters') : `Level ${def.levels[0]} tot ${def.bossLevel}. Vind de sleutel en versla ${BOSSES[def.boss].name}.`, def.light);
+    this.ui.banner(def.name, this.abyss ? (this.abyss % 5 === 0 ? 'Hier wacht een eindbaas' : 'Vind de sleutel en versla de wachters') : this.hard ? `${HARD[this.hard].name}, level ${def.levels[0]} tot ${def.bossLevel}. ${[...this.mods].map((k) => MODS[k].name).join(' en ')}: ${[...this.mods].map((k) => MODS[k].text).join(', ')}.` : `Level ${def.levels[0]} tot ${def.bossLevel}. Vind de sleutel en versla ${BOSSES[def.boss].name}.`, this.hard ? HARD[this.hard].color : def.light);
     this.tip('vaten', 'Sla vaten en potten kapot, er zit vaak iets in.');
   }
   closeDungeon() {
@@ -344,7 +356,8 @@ export class Game {
     this.clearArea();
     this.dungeon.remove();
     this.dungeon = null;
-    this.abyss = 0;
+    this.abyss = this.hard = 0;
+    this.mods = new Set();
     this.key = false;
     this.area = this.world;
     this.lights.statics = this.world.lights;
@@ -367,6 +380,11 @@ export class Game {
       const inside = Math.abs(me.x - D.X(r.x)) < (r.hw - 0.9) * 1.5 && Math.abs(me.z - D.Z(r.y)) < (r.hh - 0.9) * 1.5;
       if (m && !m.dead && !m.awake && inside) { D.setGate(false); this.bossWakes(m); }
       if (!m && inside) { if (!D.fight) { D.fight = true; D.setGate(false); for (const n of this.mobs) if (n.room === r.id) wake(this, n, false); } if (!this.mobs.some((n) => !n.dead && n.room === r.id && !n.minion)) { this.ui.banner('Verdieping gewist!', 'De weg omlaag is open', '#c56bff'); this.sound('questdone'); this.reward(); } }
+    }
+    if (this.mods.has('puin') && !me.dead && !(this.rubble > this.t) && this.mobs.some((n) => n.awake && !n.dead && dist(n, me) < 14)) {
+      this.rubble = this.t + rand(2.4, 4);
+      const x = me.x + rand(-1.5, 1.5), z = me.z + rand(-1.5, 1.5), L = D.def.levels[1];
+      if (D.open(x, z)) { danger(this, { shape: 'circle', x, z, y: 0, r: 2.1, time: 1.15, color: '#a8481e', dmg: R.mobStats({ hp: 1, dmg: 1 }, L).dmg * 1.1, level: L, boom: true, name: 'vallend puin' }); fallingRock(this, x, 0, z, 1.15, 1.6); }
     }
     if (m && !m.awake && !m.dead && this.key && !D.gate.open && !this.inBossRoom && D.opened) D.setGate(true);
   }
@@ -451,7 +469,7 @@ export class Game {
       case 'board': refreshBounties(p); this.ui.open('bord'); break;
       case 'abyss': this.ui.open('afgrond'); break;
       case 'way': this.useStone(o); break;
-      case 'dungeon': this.enterDungeon(o.zone); break;
+      case 'dungeon': if (p.bosses.includes(o.zone)) this.ui.open('poort', o.zone); else this.enterDungeon(o.zone); break;
       case 'leave': this.leaveDungeon(); break;
       case 'next': this.enterAbyss(this.abyss + 1); break;
       case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); this.put(b.x, b.z); this.load(); }); this.sound('portal'); break; }
@@ -582,7 +600,9 @@ export class Game {
   }
 
   slowTick() {
-    const { me, p } = this;
+    const { me, p, d } = this;
+    this.embers = d.powers.has('ember') ? Math.min(5, this.mobs.filter((m) => !m.dead && m.st.burn?.until > this.t && dist(m, me) < 10).length) : 0;
+    if (d.powers.has('wraith') && !me.dead && !(this.wraithAt > this.t) && this.mobs.some((m) => m.awake && !m.dead && dist(m, me) < 14)) { this.wraithAt = this.t + 12; summonWraith(this); }
     if (!this.dungeon) {
       const z = this.world.zoneAt(me.x, me.z);
       // Pas na een seconde aan de andere kant telt het, anders springt de naam op de grens heen en weer.
@@ -601,6 +621,7 @@ export class Game {
       if (!p.glider && p.level >= 3 && !p.quests.active.p1) this.tip('pip', 'Uitvinder Pip staat bij de molen, ten zuidwesten van het dorp. Pip zoekt iemand die durft te vliegen.');
       if (this.world.winds.some((w) => dist(w, me) < 12)) { if (p.glider) this.tip('wind', 'Dit is warme lucht. Spring erin en houd spatie vast, dan stijg je op. Druk op vooruit om weg te vliegen.'); else this.tip('wind0', 'Hier stijgt warme lucht op. Met zweefvleugels kun je je erdoor laten optillen.'); }
     } else for (const o of this.dungeon.interact) if (o.kind === 'shrine') o.mesh.userData.active(this.usable(o));
+    if (CLASSES[p.cls].skills.some((s) => R.formOpen(p, s, 1))) this.tip('vormen', 'Je hebt een variant vrijgespeeld. Druk op K en kies onder je vaardigheid welke je gebruikt. Wisselen kan altijd en is gratis.');
     checkAchievements(this);
   }
   /** Een kamp telt als gevonden zodra je bij de reissteen komt. */

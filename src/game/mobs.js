@@ -1,6 +1,7 @@
 // Vijanden: aanmaken, denken, bewegen en aanvallen. Bazen staan in bosses.js.
 import * as R from './rules.js';
 import { MOBS, BOSSES, GIANTS, ELITE } from '../data/mobs.js';
+import { HARD } from '../data/hard.js';
 import { makeModel } from '../gfx/models.js';
 import { dispose } from '../gfx/build.js';
 import { flash, tinted } from '../gfx/material.js';
@@ -8,6 +9,7 @@ import { angleDiff, angleTo, clamp, dist, pick, rand, shuffle } from '../core/ut
 import { hurtPlayer, killMob, tickStatus, has, afflict } from './combat.js';
 import { fire, danger, pool } from './shots.js';
 import { bossThink, stopBoss } from './bosses.js';
+import { updateDoom } from './forms.js';
 
 const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25);
 const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth, treant: () => '#6a9a3a', spider: () => '#7ab83a', eye: () => '#b05cff', worm: () => '#8a5a2a', flyer: () => '#a8b83a' };
@@ -19,14 +21,14 @@ export function makeMob(g, kind, x, z, o = {}) {
   const elite = o.elite ? shuffle(Object.values(ELITE)).slice(0, level > 14 ? 2 : 1) : null;
   const scale = (def.model.scale || 1) * (elite ? 1.22 : o.tiny ? 0.8 : 1);
   const s = R.mobStats(def, level, { elite: !!elite }), plain = boss ? R.mobStats({ hp: 1, dmg: 1 }, level) : s;
-  const mul = (k) => (elite || []).reduce((v, e) => v * (e[k] || 1), 1);
+  const mul = (k) => (elite || []).reduce((v, e) => v * (e[k] || 1), 1), H = g.dungeon && g.hard ? HARD[g.hard] : { hp: 1, dmg: 1, reward: 1 };
   const rig = makeModel({ ...def.model, scale });
   const m = {
     kind, def, ai: def.ai || {}, level, elite, boss, giant: giant ? kind : null, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
     name: elite ? `${elite.map((e, i) => (i ? e.name.toLowerCase() : e.name)).join(' ')} ${def.name}` : def.name,
     x, z, base: 0, y: 0, hov: 0, r: rig.radius, h: rig.height, rig, yaw: rand(0, 6.28), kx: 0, kz: 0,
-    maxHp: Math.round(s.maxHp * mul('hp')), dmg: s.dmg * mul('dmg'), xp: boss ? plain.xp * R.BOSS_REWARD * (giant ? 0.8 : 1) : o.minion ? 0 : s.xp, gold: boss ? plain.gold * R.BOSS_REWARD : s.gold,
-    speed: def.speed * mul('speed'), range: def.range * (elite ? 1.12 : 1), hit: def.ai?.hit || def.hit || elite?.find((e) => e.hit)?.hit,
+    maxHp: Math.round(s.maxHp * mul('hp') * H.hp), dmg: s.dmg * mul('dmg') * H.dmg, xp: (boss ? plain.xp * R.BOSS_REWARD * (giant ? 0.8 : 1) : o.minion ? 0 : s.xp) * H.reward, gold: (boss ? plain.gold * R.BOSS_REWARD : s.gold) * H.reward,
+    speed: def.speed * mul('speed') * (g.mods?.has('snel') && !boss ? 1.25 : 1), range: def.range * (elite ? 1.12 : 1), hit: def.ai?.hit || def.hit || elite?.find((e) => e.hit)?.hit || (g.mods?.has('vorst') ? 'slow' : undefined),
     st: {}, cd: { atk: rand(0.2, 1), shot: rand(0.6, 2), move: rand(1, 4), alt: rand(2, 5) }, walk: 0, move: 0, t: rand(0, 9), home: { x, z }, look: rand(0, 0.4),
     blood: BLOOD[def.model.kind]?.(def.model) || (def.model.bones ? '#e8e0c8' : '#a8241c'), awake: !!o.awake,
   };
@@ -324,6 +326,7 @@ export function updateMob(g, m, dt) {
     return;
   }
   tickStatus(g, m, dt);
+  if (m.doom) updateDoom(g, m);
   if (m.dead) return;
 
   // Terugslag

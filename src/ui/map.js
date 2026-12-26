@@ -4,6 +4,7 @@ import { T } from '../gfx/textures.js';
 import { ZONES, ZONE_IDS, STORY, OUTPOSTS } from '../data/zones.js';
 import { POIS, GIANT_SPOTS, ABYSS } from '../world/layout.js';
 import { GIANTS } from '../data/mobs.js';
+import { HARD } from '../data/hard.js';
 import { TS } from '../world/dungeon.js';
 import { npcMark, questGoal, tracked } from '../game/quests.js';
 import { MEDALS, medalOf, title } from '../game/glide.js';
@@ -86,7 +87,7 @@ export function places(g) {
     if (o.kind === 'wind') { const t = p.routes[o.id], m = MEDALS[medalOf(o.wind, t)]; out.push({ x: o.wind.x, z: o.wind.z, icon: 'vlag', color: m ? m[1] : '#bff0ff', size: 7, name: title(o.wind), info: t ? `Vliegroute: ${m[0].toLowerCase()}, ${t.toFixed(1).replace('.', ',')} s` : 'Warme lucht en een vliegroute' }); }
     if (o.kind === 'shrine') out.push({ x: o.x, z: o.z, icon: 'ster', color: g.usable(o) ? '#ffffff' : '#6a6a78', size: 7, name: 'Altaar', info: g.usable(o) ? 'Geeft een tijdelijke zegen' : 'Uitgeput, laadt weer op' });
   }
-  for (const z of STORY) { const d = ZONES[z].dungeon, done = p.bosses.includes(z); out.push({ x: d.x, z: d.z, icon: 'schedel', color: done ? '#7ae07a' : '#ff5a4a', size: 9, name: d.name, info: `Kerker, level ${d.levels[0]} tot ${d.bossLevel}${done ? '. Eindbaas verslagen' : ''}`, always: true, big: true }); }
+  for (const z of STORY) { const d = ZONES[z].dungeon, done = p.bosses.includes(z); out.push({ x: d.x, z: d.z, icon: 'schedel', color: p.hard[z]?.best ? HARD[p.hard[z].best].color : done ? '#7ae07a' : '#ff5a4a', size: 9, name: d.name, info: `Kerker, level ${d.levels[0]} tot ${d.bossLevel}${done ? `. Eindbaas verslagen${p.hard[z]?.best ? `, ook op ${HARD[p.hard[z].best].name}` : ''}` : ''}`, always: true, big: true }); }
   out.push({ x: ABYSS.x, z: ABYSS.z, icon: 'schedel', color: '#c56bff', size: 8, name: 'De Afgrond', info: p.abyss ? `Diepste verdieping: ${p.abyss}` : 'Een kerker zonder bodem', always: true });
   for (const [id, s] of Object.entries(GIANT_SPOTS)) { const gone = (g.giantWait[id] || 0) > g.t; out.push({ x: s.x, z: s.z, icon: 'schedel', color: gone ? '#6a5a70' : '#ff8adf', size: 9, name: GIANTS[id].name, info: gone ? 'Verslagen, komt later terug' : `Reus van level ${GIANTS[id].level}` }); }
   for (const c of world.camps) out.push({ x: c.x + 3, z: c.z - 3, icon: 'tent', color: '#e0704a', size: 7, name: c.name, info: `Vijandig kamp, level ${c.level}` });

@@ -1,26 +1,12 @@
-// De zestien vaardigheden: vier per class, op toets 1 tot 4.
+// De zestien vaardigheden: vier per class, op toets 1 tot 4. De varianten staan in forms.js.
 import { CLASSES, rankUp } from '../data/classes.js';
-import { activeRank } from './rules.js';
-import { angleTo, angleDiff, dist, pick, rand } from '../core/util.js';
+import { activeRank, skillNow } from './rules.js';
+import { pick, rand } from '../core/util.js';
 import { hurtMob, afflict, chain, meteor, freezeAround } from './combat.js';
-import { fire } from './shots.js';
-import { aim, view, EYE } from './player.js';
+import { view } from './player.js';
 import { summonWolf } from './allies.js';
-
-const around = (g, r) => g.mobs.filter((m) => !m.dead && !m.buried && dist(m, g.me) < r + m.r && Math.abs(m.y - g.me.y) < 4);
-
-/** Vijand waar je (ongeveer) naar kijkt, of anders de dichtstbijzijnde voor je. */
-function target(g, range) {
-  const a = aim(g, range, 0.9);
-  if (a.mob) return a.mob;
-  const { me } = g, f = me.yaw + Math.PI;
-  return g.mobs.filter((m) => !m.dead && !m.buried && dist(m, me) < range && Math.abs(angleDiff(angleTo(me, m), f)) < 0.75 && g.area.space.sees(me.x, me.y + 1.4, me.z, m.x, m.y + m.h * 0.6, m.z)).sort((x, y) => dist(x, me) - dist(y, me))[0];
-}
-/** Plek op de grond waar je naar kijkt. */
-function spot(g, range) {
-  const a = aim(g, range, 0.3), p = a.mob ? { x: a.mob.x, z: a.mob.z } : { x: a.x, z: a.z };
-  return { ...p, y: g.area.floor(p.x, p.z, g.me.y + 3) };
-}
+import { around, target, spot, shotAt, smoke, stepBehind } from './aimed.js';
+import { FORMS } from './forms.js';
 
 // Elke functie krijgt (g, schade, rang) en geeft false als er niets te doen valt.
 const DO = {
@@ -81,47 +67,28 @@ const DO = {
   messen(g, dmg) { for (let i = 0; i < 14; i++) shotAt(g, { kind: 'knife', dmg, speed: 26, pierce: 1, life: 0.42, flat: true, onHit: (m) => afflict(g, m, 'poison', 5, g.d.power * 0.16) }, (i / 14) * Math.PI * 2); g.sound('throw'); },
   stap(g, dmg) {
     const m = target(g, 17);
-    if (!m) return false;
-    const { me } = g, y = g.area.floor(m.x, m.z, m.base + 1);
-    for (const q of [0, 0.6, -0.6, 1.3, -1.3, Math.PI]) {
-      const a = m.yaw + Math.PI + q, x = m.x + Math.sin(a) * (m.r + 1.1), z = m.z + Math.cos(a) * (m.r + 1.1);
-      if (!g.area.space.free(x, z, me.r, y) || (g.dungeon && !g.dungeon.open(x, z))) continue;
-      smoke(g);
-      me.x = x; me.z = z; me.y = me.camY = g.area.floor(x, z, y + 1);
-      me.inv = g.t + 0.4;
-      g.look(angleTo(me, m) + Math.PI, 0);
-      smoke(g);
-      g.sound('blink');
-      hurtMob(g, m, dmg, { kind: 'skill', crit: true, knock: 0 });
-      return true;
-    }
-    return false;
+    if (!m || !stepBehind(g, m)) return false;
+    hurtMob(g, m, dmg, { kind: 'skill', crit: true, knock: 0 });
   },
   rook(g, dmg, r) { g.me.hidden = g.t + 3 + r * 0.4; g.nextDouble = 2.5 + 0.25 * r; smoke(g, 60); for (const m of g.mobs) if (!m.boss) { m.awake = false; m.atk = null; m.act = null; } g.sound('smoke'); },
   dans(g, dmg) { g.me.dance = { n: 10, next: 0, dmg }; g.me.inv = g.t + 1.7; g.sound('blink'); },
 };
 
-const smoke = (g, n = 22) => g.particles.burst(g.me.x, g.me.y + 0.9, g.me.z, { n, color: ['#3a2f4e', '#5a4a72', '#8a7aa0'], speed: 2.6, up: 0.8, size: 0.3, life: 1.1, gravity: -0.3, spread: 0.6 });
-
-/** Schiet vanuit de handen, `a` radialen naast de kijkrichting. */
-function shotAt(g, o, a = 0) {
-  const { me } = g, f = view(o.flat ? { ...me, pitch: 0 } : me), t = a ? null : aim(g, 38, 0.12), c = Math.cos(a), s = Math.sin(a);
-  const x = me.x + f[0] * 0.5, y = me.camY + EYE - 0.24, z = me.z + f[2] * 0.5;
-  return fire(g, { mine: true, skill: true, color: '#ffffff', life: 2.2, ...o, x, y, z, ...(t && t.d > 1.6 ? { to: t } : { dir: [f[0] * c + f[2] * s, f[1], -f[0] * s + f[2] * c] }) });
-}
-
 export function useSkill(g, i) {
-  const { me, d, p } = g, s = CLASSES[p.cls].skills[i], r = activeRank(p, s);
+  const { me, d, p } = g, s = skillNow(p, CLASSES[p.cls].skills[i]), r = activeRank(p, s), act = s.form ? FORMS[s.id][s.form - 1] : DO[s.id];
   if (me.dead || g.casting || g.locked) return false;
   if (!r) { g.popup(`${s.name} leer je op level ${s.at}`, '#c9c9c9'); return false; }
   if (g.cds[i] > 0) return false;
   if (me.mana < s.mana) { g.popup('Niet genoeg mana', '#7a9aff'); g.sound('nope'); return false; }
   if (me.horse) g.dismount();
-  if (DO[s.id](g, d.power * rankUp(s.dmg, r), r) === false) { g.popup('Geen doel in zicht', '#c9c9c9'); return false; }
-  me.mana -= s.mana;
-  g.cds[i] = g.cdMax[i] = s.cd * d.cdMult;
+  const out = act(g, d.power * rankUp(s.dmg, r), r);
+  if (out === false) { g.popup('Geen doel in zicht', '#c9c9c9'); return false; }
+  me.mana -= out?.mana ?? s.mana;
+  g.cds[i] = g.cdMax[i] = (out?.cd ?? s.cd) * d.cdMult;
+  if (d.powers.has('hourglass') && Math.random() < 0.15) { g.cds[i] = 0.3; g.popup('De zandloper draait om!', '#ffd27a'); }
   me.cast = 0.4;
   if (s.id !== 'rook') me.hidden = 0;
+  if (s.form) g.tally('forms');
   if (d.powers.has('sand')) { g.fx.ring(me.x, me.y + 0.2, me.z, 4.5, { color: '#ffd27a', time: 0.35, size: 0.3 }); for (const m of around(g, 4.5)) hurtMob(g, m, d.power * 0.7, { kind: 'skill', area: true, knock: 5 }); }
   g.tally('skills');
   return true;

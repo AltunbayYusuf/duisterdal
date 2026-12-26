@@ -6,18 +6,19 @@ import { makeMob, wake } from './mobs.js';
 import { stopBoss } from './bosses.js';
 import { danger, pool, fallingRock } from './shots.js';
 import { onKill } from './quests.js';
+import { updateDoom } from './forms.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
 
 /** Effect op een vijand: burn en poison doen schade per tel, slow, freeze, stun en curse duren alleen. */
-export function afflict(g, m, kind, time, dps = 0) {
+export function afflict(g, m, kind, time, dps = 0, spread = false) {
   if (m.dead) return;
   const s = m.st, tough = m.boss ? 0.4 : m.elite ? 0.75 : 1;
   if (kind === 'freeze' && m.boss) { kind = 'slow'; time *= 1.5; }
   if (kind === 'stun' && m.boss) time *= 0.35;
   if (kind === 'slow' || kind === 'freeze') time *= 1 + g.d.chill / 100;
-  if (kind === 'burn') dps *= (1 + g.d.burn / 100) * (g.d.powers.has('pyro') ? 2 : 1);
-  if (kind === 'poison') dps *= 1 + g.d.venom / 100;
+  if (kind === 'burn' && !spread) dps *= (1 + g.d.burn / 100) * (g.d.powers.has('pyro') ? 2 : 1);
+  if (kind === 'poison' && !spread) dps *= 1 + g.d.venom / 100;
   if (kind === 'freeze' || kind === 'stun') { time *= tough; if (kind === 'stun' && s.stunBlock > g.t) return; if (kind === 'stun') s.stunBlock = g.t + time + 2.5; m.atk = null; }
   const e = s[kind];
   if (!e || e.until < g.t) s[kind] = { until: g.t + time, dps, tick: 0 };
@@ -47,6 +48,7 @@ export function hurtMob(g, m, amount, o = {}) {
       if (m.elite || m.boss) amount *= 1 + d.elite / 100;
       if (d.powers.has('execute') && m.hp < m.maxHp * 0.35) amount *= 1.7;
       if (d.powers.has('dragon') && has(g, m, 'burn')) amount *= 1.3;
+      if (g.embers) amount *= 1 + 0.08 * g.embers;
       if (d.powers.has('midnight') && (g.dungeon || g.night > 0.5)) amount *= 1.15;
       if (g.buff.power) amount *= 1 + g.buff.power.v;
       if (g.nextDouble) { amount *= g.nextDouble; g.nextDouble = 0; }
@@ -63,6 +65,7 @@ export function hurtMob(g, m, amount, o = {}) {
   if (m.immune > g.t) { g.float(m, 'Onkwetsbaar', '#bbbbbb'); return 0; }
   m.hp -= amount;
   m.hitT = g.t;
+  if (m.doom) m.doom.sum += amount;
   g.float(m, String(amount), dot ? ELEMENT[type] : crit ? '#ffd23e' : ELEMENT[type], crit ? 1.55 : dot ? 0.75 : 1, txt);
   if (!dot) {
     m.flash = 0.09;
@@ -83,7 +86,7 @@ export function hurtMob(g, m, amount, o = {}) {
 /** Levensdiefstal, elementen en bijzondere krachten van je wapen. */
 function onHitEffects(g, m, amount, o, crit) {
   const { d, me } = g, proc = o.proc ?? 1;
-  let leech = d.leech / 100;
+  let leech = d.leech / 100 + (g.buff.leech?.v || 0);
   if (d.powers.has('blood') && me.hp < d.maxHp / 2) leech *= 2;
   if (leech) g.heal(amount * leech * (o.area ? 0.5 : 1), true);
   if (o.kind === 'skill') { if (d.powers.has('curse')) afflict(g, m, 'curse', 5); }
@@ -159,9 +162,10 @@ export function killMob(g, m) {
   g.particles.burst(m.x, m.y + m.h * 0.5, m.z, { n: m.boss ? 70 : 20, color: m.blood, speed: m.boss ? 7 : 4, up: 3, size: m.boss ? 0.24 : 0.14, life: 1, spread: m.r, floor: m.y });
   g.sound(m.boss ? 'bossdie' : 'die', m);
   if (m.boss) stopBoss(m);
+  if (m.doom) g.after(0.05, () => updateDoom(g, m));
   const a = m.def.ai || {};
   if (a.split) for (const k of [-1, 1]) { const c = makeMob(g, a.split, m.x + k * 0.7, m.z, { level: m.level, room: m.room, camp: m.camp }); c.awake = true; }
-  if (m.elite?.some((e) => e.bomb)) danger(g, { shape: 'circle', x: m.x, y: m.y, z: m.z, r: 3, time: 0.9, color: '#ffcf3e', dmg: m.dmg * 1.4, level: m.level, boom: true, from: m });
+  if (m.elite?.some((e) => e.bomb) || (g.mods.has('bom') && !m.boss && !m.minion)) danger(g, { shape: 'circle', x: m.x, y: m.y, z: m.z, r: 3, time: 0.9, color: '#ffcf3e', dmg: m.dmg * 1.4, level: m.level, boom: true, from: m });
   if (m.minion) { g.gone(m); return; }
 
   // Reeks: snel achter elkaar doden geeft meer xp.
@@ -184,7 +188,10 @@ export function killMob(g, m) {
   if (m.kind === 'schatgoblin') g.tally('thieves');
   if (d.powers.has('souls')) { g.heal(d.maxHp * 0.08); g.mana(d.maxMana * 0.08); }
   if (d.powers.has('frenzy')) g.setBuff('haste', 5, 0.25);
-  if (d.powers.has('pyro') && has(g, m, 'burn')) for (const n of g.mobs) if (!n.dead && dist(n, m) < 4.5) afflict(g, n, 'burn', 3, m.st.burn.dps);
+  if (d.powers.has('pyro') && has(g, m, 'burn')) for (const n of g.mobs) if (!n.dead && dist(n, m) < 4.5) afflict(g, n, 'burn', 3, m.st.burn.dps, true);
+  if (d.powers.has('spread') && has(g, m, 'poison')) { g.fx.ring(m.x, m.y + 0.4, m.z, 5, { color: '#9be05a', time: 0.4, size: 0.2 }); for (const n of g.mobs) if (!n.dead && !n.buried && dist(n, m) < 5) { if (!n.awake) wake(g, n); afflict(g, n, 'poison', 5, m.st.poison.dps, true); } }
+  if (d.powers.has('shatter') && has(g, m, 'freeze')) g.after(0.04, () => blast(g, m.x, m.y + 0.7, m.z, 3.4, d.dmg * 1.1, 'ice', { each: (n) => afflict(g, n, 'freeze', 1.3) }));
+  if (d.powers.has('trophy') && (m.elite || m.boss)) g.setBuff('power', 20, Math.max(0.25, g.buff.power?.v || 0), 'Krijgstrofee');
   onKill(g, m);
   if (m.key) g.gainKey(m);
   if (m.camp && !g.mobs.some((n) => !n.dead && n.camp === m.camp)) g.campCleared(m.camp);
@@ -199,6 +206,7 @@ export function hurtPlayer(g, raw, level, o = {}) {
   const { me, d, p } = g;
   if (me.dead || g.safe) return 'niets';
   const dot = o.kind === 'dot';
+  if (g.mods.has('razend') && o.from?.maxHp && o.from.hp < o.from.maxHp * 0.35) raw *= 1.4;
   if (!dot && o.kind !== 'fall') {
     if (me.inv > g.t) { if (o.kind !== 'area' || me.dashT > 0) g.popup('Ontweken', '#bff0ff'); return 'ontweken'; }
     if (me.hidden > g.t && o.kind !== 'area') return 'ontweken';
@@ -238,7 +246,9 @@ export function hurtPlayer(g, raw, level, o = {}) {
     if (o.from?.st && o.kind === 'melee') {
       if (d.thorns) hurtMob(g, o.from, d.thorns, { kind: 'dot', type: 'phys' });
       if (d.powers.has('web')) afflict(g, o.from, 'slow', 3);
-      if (o.from.def?.ai?.leech || o.from.elite?.some((e) => e.leech)) { const m = o.from; m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.06); g.particles.burst(m.x, m.y + m.h * 0.6, m.z, { n: 6, color: '#ff3a4a', speed: 1.4, up: 1.6, size: 0.09, glow: 1.6 }); }
+      if (me.frost?.until > g.t) { afflict(g, o.from, 'freeze', 1.5); hurtMob(g, o.from, me.frost.dmg, { kind: 'skill', type: 'ice', area: true, knock: 0 }); }
+      if (d.powers.has('ember')) afflict(g, o.from, 'burn', 3, d.dmg * 0.4);
+      if (o.from.def?.ai?.leech || o.from.elite?.some((e) => e.leech) || g.mods.has('bloed')) { const m = o.from; m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.06); g.particles.burst(m.x, m.y + m.h * 0.6, m.z, { n: 6, color: '#ff3a4a', speed: 1.4, up: 1.6, size: 0.09, glow: 1.6 }); }
     }
     if (d.powers.has('nova') && !(g.novaAt > g.t)) { g.novaAt = g.t + 12; freezeAround(g, 6, 1.6); }
     if (me.horse) g.dismount();

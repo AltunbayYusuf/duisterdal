@@ -104,12 +104,25 @@ function hitPlayer(g, s) {
   return r !== 'ontweken';
 }
 
+/** Messen die om je heen cirkelen en alles raken waar ze langs komen. */
+function circle(g, s, dt) {
+  const { me } = g, o = s.orbit, a = o.a + s.t * o.w, r = o.r * Math.min(1, s.t * 4);
+  s.x = me.x + Math.cos(a) * r; s.z = me.z + Math.sin(a) * r; s.y = me.y + 1.05 + Math.sin(a * 2) * 0.12;
+  s.vx = -Math.sin(a) * 10; s.vz = Math.cos(a) * 10; s.vy = 0;
+  if (Math.floor(s.t / 0.55) !== o.lap) { o.lap = Math.floor(s.t / 0.55); s.done.clear(); }
+  for (const m of [...g.mobs]) if (!m.dead && !m.buried && !s.done.has(m) && s.y > m.y - 0.3 && s.y < m.y + m.h + 0.4 && Math.hypot(m.x - s.x, m.z - s.z) < m.r + 0.45) { s.done.add(m); hurtMob(g, m, s.dmg, { kind: 'skill', knock: 1, area: true }); }
+  s.mesh.position.set(s.x, s.y, s.z);
+  s.mesh.quaternion.setFromUnitVectors(Z, dir.set(s.vx, 0, s.vz).normalize());
+}
+
 export function updateShots(g, dt) {
   const { space } = g.area;
   for (let i = g.shots.length - 1; i >= 0; i--) {
     const s = g.shots[i];
     if (!s) continue;
     s.t += dt;
+    if (s.orbit) { if (s.t > s.life || g.me.dead) drop(g, i); else circle(g, s, dt); continue; }
+    if (s.aura && (s.aura.next = (s.aura.next || 0) - dt) <= 0) { s.aura.next = s.aura.every; g.fx.ring(s.x, s.y - 0.4, s.z, s.aura.r, { color: s.color, time: 0.3, size: 0.16 }); for (const m of [...g.mobs]) if (!m.dead && !m.buried && Math.hypot(m.x - s.x, m.z - s.z) < s.aura.r + m.r && Math.abs(m.y + m.h / 2 - s.y) < s.aura.r + m.h / 2) { hurtMob(g, m, s.aura.dmg, { type: s.type, kind: 'skill', area: true, knock: 0 }); if (s.type === 'fire') afflict(g, m, 'burn', 3, s.aura.dmg * 0.4); } }
     if (s.homing) steer(g, s, dt);
     if (s.gravity) s.vy -= s.gravity * dt;
     const n = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vy, s.vz) * dt) / 0.42));
@@ -210,7 +223,7 @@ export function updateDangers(g, dt) {
     if (Math.random() < 0.5) { const a = rand(0, 6.28), q = Math.sqrt(Math.random()) * e.r; g.particles.burst(e.x + Math.cos(a) * q, e.y + 0.1, e.z + Math.sin(a) * q, { n: 1, color: e.color, speed: 0.3, up: 1.4, size: 0.12, life: 0.6, gravity: -0.6, glow: 1.8 }); }
     if (e.tick < 0.5) continue;
     e.tick -= 0.5;
-    if (e.mine) { for (const m of [...g.mobs]) if (!m.dead && Math.hypot(m.x - e.x, m.z - e.z) < e.r + m.r) { hurtMob(g, m, e.dps * 0.5, { kind: 'dot', type: 'fire' }); afflict(g, m, 'burn', 1.5, e.dps * 0.3); } } else if (!me.dead && Math.hypot(me.x - e.x, me.z - e.z) < e.r && me.y - e.y < 0.5) {
+    if (e.mine) { const [type, kind] = e.kind === 'gif' ? ['poison', 'poison'] : e.kind === 'ijs' ? ['ice', 'slow'] : ['fire', 'burn']; for (const m of [...g.mobs]) if (!m.dead && !m.buried && Math.hypot(m.x - e.x, m.z - e.z) < e.r + m.r) { if (!m.awake) hurtMob(g, m, 1, { kind: 'skill', type, area: true, knock: 0 }); hurtMob(g, m, e.dps * 0.5, { kind: 'dot', type }); afflict(g, m, kind, 1.5, e.dps * 0.3); } } else if (!me.dead && Math.hypot(me.x - e.x, me.z - e.z) < e.r && me.y - e.y < 0.5) {
       if (e.kind === 'web' || e.kind === 'ijs') me.st.slow = { until: g.t + 0.8 };
       else if (!(e.kind === 'gif' && g.d.powers.has('swamp'))) hurtPlayer(g, e.dps * 0.5, e.level, { kind: 'dot', from: { name: e.name } });
     }

@@ -17,6 +17,8 @@ export const LOOT = {
   chest: { ongewoon: 50, zeldzaam: 37, episch: 11, legendarisch: 2 },
   boss: { zeldzaam: 50, episch: 38, legendarisch: 11.5, mythisch: 0.5 },
   final: { episch: 55, legendarisch: 38, mythisch: 7 },
+  held: { zeldzaam: 0, episch: 74, legendarisch: 25, mythisch: 1 },
+  mythe: { episch: 46, legendarisch: 45, mythisch: 9 },
   shop: { gewoon: 30, ongewoon: 50, zeldzaam: 19, episch: 1 },
   quest: { zeldzaam: 80, episch: 19, legendarisch: 1 },
 };
@@ -142,6 +144,14 @@ export const UNIQUES = {
   middernacht: { name: 'Klok van Middernacht', type: 'amulet', min: 14, power: 'midnight', color: '#8f7aff', affixes: { cdr: 1.6, spell: 1 }, text: "'s Nachts en in kerkers doe je 15% meer schade." },
   feniksring: { name: 'Ring van de Feniks', type: 'ring', min: 17, power: 'phoenix', color: '#ff8a2e', affixes: { regen: 1.6, vit: 1 }, text: 'Je staat één keer per 3 minuten weer op uit de dood.' },
   hebzucht: { name: 'Ring van Hebzucht', type: 'ring', min: 7, power: 'magnet', color: '#ffe95a', affixes: { magic: 2.4, gold: 2 }, text: 'Buit vliegt van ver naar je toe.' },
+  // Alleen te vinden in Heldhaftige en Mythische kerkers.
+  krijgstrofee: { name: 'Krijgstrofee van Grom', type: 'amulet', min: 7, power: 'trophy', color: '#ffb02e', affixes: { vit: 1.4, critdmg: 1.4 }, from: 'weide', hard: true, text: 'Elke elite of baas die je verslaat, geeft 20 seconden 25% meer schade.' },
+  gifklauwen: { name: 'Gifklauwen van Arax', type: 'gloves', min: 11, power: 'spread', color: '#9be05a', affixes: { agi: 1.4, haste: 1.4 }, from: 'bos', hard: true, text: 'Sterft een vergiftigde vijand, dan springt het gif over op iedereen dichtbij.' },
+  moederhart: { name: 'Hart van Slibora', type: 'amulet', min: 14, power: 'brew', color: '#7affa0', affixes: { regen: 2, vit: 1.4 }, from: 'moeras', hard: true, text: 'Een levensdrankje geneest dubbel en geeft 6 seconden 30% minder schade.' },
+  zandloper: { name: 'Zandloper van Nefkar', type: 'ring', min: 18, power: 'hourglass', color: '#ffd27a', affixes: { cdr: 1.5, int: 1.2 }, from: 'woestijn', hard: true, text: '15% kans dat een vaardigheid meteen weer klaar is.' },
+  vorstkroon: { name: 'Vorstkroon van Sylva', type: 'helm', min: 22, power: 'shatter', color: '#bfeaff', affixes: { spell: 1.4, vit: 1.4 }, from: 'sneeuw', hard: true, text: 'Bevroren vijanden die sterven, spatten uiteen in ijs en bevriezen wie ernaast staat.' },
+  drakenschubben: { name: 'Schubben van Ignarok', type: 'armor', min: 26, power: 'ember', color: '#ff6a2e', affixes: { vit: 1.6, thorns: 1.6 }, from: 'vulkaan', hard: true, text: 'Wie jou van dichtbij slaat, vat vlam. Per brandende vijand in de buurt doe je 8% meer schade.' },
+  schimmenmantel: { name: 'Schimmenmantel van Morvath', type: 'cape', min: 31, power: 'wraith', color: '#a06aff', affixes: { cdr: 1.4, crit: 1.4 }, from: 'schaduw', hard: true, text: 'Elke 12 seconden vecht een schim 6 seconden met je mee.' },
 };
 
 /** Sets: helm, harnas, handschoenen, broek en laarzen. De bonus groeit met 2, 3 en 5 delen. */

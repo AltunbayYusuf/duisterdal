@@ -43,6 +43,9 @@ export const QUESTS = {
   s_zeno: { giver: 'zeno', level: 6, name: 'Bewijs jezelf', text: 'Je hebt aanleg, maar aanleg is niets zonder oefening. Kom terug als je level 6 bent.', done: 'Goed. Dit extra punt heb je verdiend.', goals: [{ type: 'level', n: 6 }], reward: { xp: 0.3, gold: 3, skill: 2 } },
   s_knor: { giver: 'joris', level: 5, name: 'Oude Knor', text: 'Er loopt een everzwijn rond zo groot als een schuur. Oude Knor. Hij heeft mijn hek opgegeten. En de schuur.', done: 'Je hebt Knor verslagen? Dan ben je gekker dan ik dacht!', goals: [{ type: 'giant', id: 'knor' }], reward: { xp: 0.8, gold: 6, item: { type: 'boots', rarity: 'episch' } } },
   s_lyra: { giver: 'lyra', level: 15, name: 'Fluisterende stenen', text: 'Over het hele eiland staan twaalf runenstenen. Raak ze aan en luister. Vind je ze allemaal, dan geef ik je mijn kostbaarste bezit.', done: 'Twaalf stemmen, één lied... Dit is voor jou.', goals: [{ type: 'rune', n: 12 }], reward: { xp: 1, gold: 12, item: { type: 'amulet', rarity: 'legendarisch' }, skill: 2 } },
+  h1: { giver: 'zeno', after: 'm2', level: 8, name: 'Nog eens, maar harder', text: 'Een baas die je al kent, is geen examen meer. Ga terug naar een kerker die je hebt uitgespeeld en kies bij de poort voor Heldhaftig. De vloeken die er hangen, wisselen telkens.', done: 'Zie je wel. Het zat in je.', goals: [{ type: 'hard', level: 1, n: 1 }], reward: { xp: 0.6, gold: 7, item: { type: 'pants', rarity: 'episch' } } },
+  h2: { giver: 'zeno', after: 'h1', level: 16, name: 'Drie keer is scheepsrecht', text: 'Een keer kan geluk zijn. Speel drie verschillende kerkers uit op Heldhaftig, dan geloof ik je.', done: 'Geen geluk dus. Vakwerk.', goals: [{ type: 'hard', level: 1, n: 3 }], reward: { xp: 0.6, gold: 10, essence: 30, item: { type: 'amulet', rarity: 'episch' } } },
+  h3: { giver: 'zeno', after: 'h2', level: 20, name: 'Wat niemand durft', text: 'Er is nog een trap hoger. Mythisch. Ik ken maar een iemand die daar levend uit is gekomen, en die praat er niet over. Dat was ik.', done: 'Dan zijn we nu met twee. Ga zitten, dan praten we er eindelijk eens over.', goals: [{ type: 'hard', level: 2, n: 1 }], reward: { xp: 0.8, gold: 15, skill: 1, item: { type: 'ring', rarity: 'legendarisch' } } },
   s_afgrond: { giver: 'zeno', after: 's_zeno', level: 10, name: 'Kijk in de Afgrond', text: 'Achter het dorp gaapt een gat dat geen bodem heeft. Elke verdieping is erger dan de vorige. Daal af tot verdieping 5, en kom heel terug.', done: 'Je hebt in de Afgrond gekeken. En hij keek terug, zeker?', goals: [{ type: 'abyss', n: 5 }], reward: { xp: 0.8, gold: 8, item: { type: 'gloves', rarity: 'episch' } } },
 
   // Kampen
@@ -86,6 +89,10 @@ export const ACHIEVEMENTS = {
   dief: { name: 'Houd de dief', text: 'Vang 3 schatgoblins', stat: 'thieves', n: 3 },
   diep10: { name: 'Diep gevallen', text: 'Bereik verdieping 10 in de Afgrond', check: (p) => p.abyss, n: 10 },
   diep25: { name: 'Bodemloos', text: 'Bereik verdieping 25 in de Afgrond', check: (p) => p.abyss, n: 25 },
+  held7: { name: 'Zevenvoudig held', text: 'Speel alle zeven kerkers uit op Heldhaftig', check: (p) => Object.values(p.hard).filter((r) => r.best >= 1).length, n: 7 },
+  mythe: { name: 'Er was eens', text: 'Speel een kerker uit op Mythisch', check: (p) => Object.values(p.hard).filter((r) => r.best >= 2).length, n: 1 },
+  mythe7: { name: 'Een levende mythe', text: 'Speel alle zeven kerkers uit op Mythisch', check: (p) => Object.values(p.hard).filter((r) => r.best >= 2).length, n: 7 },
+  vormen: { name: 'Eigen stijl', text: 'Gebruik 200 keer een variant van een vaardigheid', stat: 'forms', n: 200 },
   vogel: { name: 'Vogelvrij', text: 'Zweef in totaal 3 kilometer', stat: 'glide', n: 3000 },
   piloot: { name: 'Luchtacrobaat', text: 'Haal goud op drie vliegroutes', stat: 'goldFlights', n: 3 },
   duik: { name: 'Uit de lucht gevallen', text: 'Raak 25 vijanden met een duikaanval', stat: 'plunges', n: 25 },

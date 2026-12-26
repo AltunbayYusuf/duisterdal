@@ -4,6 +4,7 @@ import { RARITIES } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
 import { ZONES } from '../data/zones.js';
 import { ELITE } from '../data/mobs.js';
+import { HARD, MODS } from '../data/hard.js';
 import * as R from '../game/rules.js';
 import { aim, DASHES } from '../game/player.js';
 import { itemColor } from '../game/loot.js';
@@ -31,7 +32,7 @@ const add = (parent, cls, html, ms, max = 6) => {
   setTimeout(() => el.remove(), ms);
   return el;
 };
-const BUFFS = { power: ['Kracht', '#ff8a5a'], haste: ['Haast', '#ffe95a'], guard: ['Bescherming', '#8fc0ff'], xp: ['Wijsheid', '#8fe04e'], speed: ['Windvoeten', '#bff0ff'], regen: ['Herstel', '#7aff8a'], poison: ['Vergiftigd', '#9be05a'], burn: ['In brand', '#ff8a2e'], slow: ['Vertraagd', '#8fdcff'], root: ['Vastgezet', '#c9a0ff'] };
+const BUFFS = { power: ['Kracht', '#ff8a5a'], haste: ['Haast', '#ffe95a'], guard: ['Bescherming', '#8fc0ff'], xp: ['Wijsheid', '#8fe04e'], speed: ['Windvoeten', '#bff0ff'], regen: ['Herstel', '#7aff8a'], leech: ['Bloeddorst', '#ff4668'], cloud: ['Onweerswolk', '#7ac0ff'], poison: ['Vergiftigd', '#9be05a'], burn: ['In brand', '#ff8a2e'], slow: ['Vertraagd', '#8fdcff'], root: ['Vastgezet', '#c9a0ff'] };
 
 export class Hud {
   constructor(g, { map, options }) {
@@ -63,9 +64,9 @@ export class Hud {
     const { p } = this.g, key = `${p.cls}`;
     if (this.barKey === key) return;
     this.barKey = key;
-    const slot = (k, img, bg, id) => `<div class="skill" data-id="${id}" style="--bg:${bg}"><img src="${img}" alt=""><i></i><b></b><kbd>${k}</kbd></div>`;
+    const slot = (k, img, bg, id) => `<div class="skill" data-id="${id}" style="--bg:${bg}"><img src="${img}" alt=""><i></i><b></b><u></u><kbd>${k}</kbd></div>`;
     $('skills').innerHTML = CLASSES[p.cls].skills.map((s, i) => slot(i + 1, skillIcon(s.id), skillColor(s.id), i)).join('') + '<em></em>' + slot('F', thingIcon('hp'), '#4a1c26', 'hp') + slot('G', thingIcon('mana'), '#1c2a5a', 'mana');
-    this.slots = [...$('skills').querySelectorAll('.skill')].map((el) => ({ el, cd: el.querySelector('i'), t: el.querySelector('b') }));
+    this.slots = [...$('skills').querySelectorAll('.skill')].map((el) => ({ el, cd: el.querySelector('i'), t: el.querySelector('b'), f: el.querySelector('u') }));
   }
 
   // ---------- Meldingen vanuit het spel ----------
@@ -160,10 +161,12 @@ export class Hud {
 
   bar() {
     const { g } = this, { me, p } = g, skills = CLASSES[p.cls].skills;
-    skills.forEach((s, i) => {
+    skills.forEach((base, i) => {
+      const s = R.skillNow(p, base);
       const { el, cd, t } = this.slots[i], left = g.cds[i], off = p.level < s.at;
       put(el, 'class', `skill${off ? ' off' : left > 0 ? ' cd' : me.mana < s.mana ? ' dry' : ' on'}`);
       put(cd, '--v', off ? '0' : clamp(left / (g.cdMax[i] || 1), 0, 1).toFixed(3));
+      put(this.slots[i].f, 'class', s.form ? `f${s.form}` : '');
       put(t, 'text', off ? `lvl ${s.at}` : left > 0 ? (left < 1 ? left.toFixed(1).replace('.', ',') : String(Math.ceil(left))) : '');
     });
     for (const [i, k, left, n] of [[4, 'hp', me.potCd, p.potions.hp], [5, 'mana', me.manaCd || 0, p.potions.mana]]) {
@@ -180,7 +183,7 @@ export class Hud {
     const { g } = this, { me, p } = g, h = Math.floor(p.clock * 24), m = Math.floor(((p.clock * 24) % 1) * 6) * 10;
     put($('clock'), 'html', `<i class="${g.night > 0.5 ? 'moon' : 'sun'}"></i>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     const z = ZONES[g.zone];
-    put($('place'), 'html', g.dungeon ? escapeHtml(g.dungeon.name) : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
+    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.safe ? 'Dorp <small>veilig</small>' : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
     // Zegens, eten en kwalen
     const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
     if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, 900]);

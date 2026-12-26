@@ -2,8 +2,10 @@
 import * as R from '../game/rules.js';
 import * as town from '../game/town.js';
 import * as Q from '../game/quests.js';
-import { CLASSES, MAX_RANK } from '../data/classes.js';
-import { RARITIES, SETS, SLOTS, STATS } from '../data/items.js';
+import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
+import { RARITIES, SETS, SLOTS, STATS, UNIQUES } from '../data/items.js';
+import { HARD, MODS } from '../data/hard.js';
+import { canEnter, cleared, clockTime, hardDef, modsFor } from '../game/hard.js';
 import { ACHIEVEMENTS, NPCS, PETS, QUESTS } from '../data/quests.js';
 import { BOSSES, MOBS } from '../data/mobs.js';
 import { OUTPOSTS, STORY, ZONES } from '../data/zones.js';
@@ -17,7 +19,7 @@ import { goals, icon, known, label, places } from './map.js';
 import { button, coin, cost, describe, dps, ess, meter, num, slot } from './parts.js';
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
-const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen' };
+const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort' };
 export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, oprapen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
 const DOES = { shop: ['Bekijk de waren', 'kopen'], smith: ['Gear verbeteren of afbreken', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'] };
 
@@ -66,7 +68,7 @@ export class Panels {
     this.items = new Map();
     for (const i of [...p.bag, ...p.stash, ...Object.values(p.gear), ...this.g.sold]) if (i) this.items.set(i.id, i);
     this.hover.hidden = true;
-    const title = this.name === 'praat' ? `${NPCS[this.data].name} <small>${NPCS[this.data].role}</small>` : TITLES[this.name];
+    const title = this.name === 'poort' ? ZONES[this.data].dungeon.name : this.name === 'praat' ? `${NPCS[this.data].name} <small>${NPCS[this.data].role}</small>` : TITLES[this.name];
     this.el.innerHTML = `<header><h2>${title}</h2><div class="purse">${coin(p.gold)}${ess(p.essence)}</div><button class="close" data-do="sluit">Sluiten <kbd>Esc</kbd></button></header><div class="body">${this[this.name]()}</div>`;
     this.el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = scroll[i] || 0; });
     this.canvases = [...this.el.querySelectorAll('canvas[data-model]')];
@@ -130,7 +132,8 @@ export class Panels {
     besteAan() { const { g } = this; let n = 0; for (let again = true; again && n < 30;) { again = false; const best = g.p.bag.filter((i) => R.isUpgrade(g.p, i)).sort((a, b) => R.itemPower(b, g.p.cls) - R.itemPower(a, g.p.cls))[0]; if (best) { R.equip(g.p, best.id); again = true; n++; } } g.sound(n ? 'equip' : 'nope'); g.changed(); },
     rommel(upTo) { town.salvageJunk(this.g, upTo); },
     punt(k, e) { const { p } = this.g; for (let i = 0; i < (e.shiftKey ? 5 : 1) && p.points > 0; i++) { p.stats[k]++; p.points--; } this.g.changed(); },
-    rang(id) { if (R.rankSkill(this.g.p, id)) this.g.changed(); },
+    rang(id) { const { g } = this, { p } = g; if (!R.rankSkill(p, id)) return; const s = CLASSES[p.cls].skills.find((x) => x.id === id), n = s ? FORM_RANKS.indexOf(R.activeRank(p, s)) : 0; if (n > 0) { g.sound('rune'); g.ui.msg(`Nieuwe variant: ${s.forms[n - 1].name}`, '#ffcf3e'); } g.changed(); },
+    vorm(arg) { const [id, n] = arg.split(':'); if (R.setForm(this.g.p, id, +n)) { this.g.sound('equip'); this.g.changed(); } },
     volg(id) { this.g.p.quests.track = this.g.p.quests.track === id ? null : id; },
     stop(id) { Q.dropQuest(this.g, id); },
     dier(id) { const { g } = this; g.p.pet = g.p.pet === id ? null : id; setPet(g); g.changed(); },
@@ -157,6 +160,7 @@ export class Panels {
     haal(id) { town.fetch(this.g, id); },
     nieuw() { const { g } = this, price = 10 * g.p.level; if (g.p.gold < price) { g.sound('nope'); return; } g.p.gold -= price; Q.refreshBounties(g.p, true); g.changed(); },
     verdieping(n) { this.pickFloor = Number(n); },
+    kerker(n) { const zone = this.data; if (!canEnter(this.g.p, zone, +n)) return; this.close(); this.g.enterDungeon(zone, +n); },
     daal() { const n = this.pickFloor; this.close(); this.g.enterAbyss(n); },
     reis(id) { this.close(); this.g.travel(id); },
     vlagWeg() { this.g.p.flag = null; },
@@ -186,7 +190,8 @@ export class Panels {
     const stat = (k) => `<li data-tip="${esc(STATS[k].info)} per punt"><span>${STATS[k].name}${k === c.main ? ' <em>belangrijkst</em>' : ''}<small>${STATS[k].info}</small></span><b>${Math.round(d.total[k])}</b>${p.points ? `<button class="plus" data-do="punt" data-arg="${k}">+</button>` : ''}</li>`;
     const more = [['Schade per klap', fmt(d.dmg)], ['Schade per seconde', fmt(dps(d))], ['Leven', fmt(d.maxHp)], ['Mana', fmt(d.maxMana)], ['Mana per seconde', num(d.manaRegen)], ['Pantser', `${d.armor} (${Math.round(R.armorReduction(d.armor, p.level) * 100)}% minder schade)`], ['Kritieke kans', `${num(d.crit * 100)}%`], ['Kritieke schade', `${Math.round(d.critMult * 100)}%`], ['Aanvalssnelheid', `+${Math.round((d.hasteMult - 1) * 100)}%`], ['Kortere afkoeltijd', `${Math.round((1 - d.cdMult) * 100)}%`], ['Loopsnelheid', `${Math.round((d.moveSpeed / 6.6) * 100)}%`], ...[['leech', 'Levensdiefstal', '%'], ['regen', 'Leven per seconde', ''], ['thorns', 'Doornenschade', ''], ['gold', 'Meer goud', '%'], ['magic', 'Betere buit', '%'], ['xp', 'Meer XP', '%']].filter(([k]) => d[k]).map(([k, n, u]) => [n, `${num(d[k])}${u}`])];
     const pips = (r) => `<div class="pipsrow">${Array.from({ length: MAX_RANK }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div>`;
-    const skill = (s, i) => { const r = R.activeRank(p, s), can = R.canRank(p, s.id); return `<div class="skillcard${r ? '' : ' off'}"><img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt=""><div><b><kbd>${i + 1}</kbd> ${s.name}</b>${r ? pips(r) : `<small class="bad">Vanaf level ${s.at}</small>`}<p>${s.text(Math.max(1, r))}</p>${can ? `<p class="next">Volgende rang: ${s.text(r + 1)}</p>` : ''}<small>${s.mana} mana, ${num(s.cd * d.cdMult)} tellen afkoelen</small></div>${can ? `<button class="plus" data-do="rang" data-arg="${s.id}">+</button>` : ''}</div>`; };
+    const forms = (s, r) => `<div class="forms">${[s, ...s.forms].map((f, n) => { const open = r >= FORM_RANKS[n]; return `<button class="${R.formOf(p, s) === n ? 'on' : ''}${open ? '' : ' lock'}"${open ? ` data-do="vorm" data-arg="${s.id}:${n}"` : ''} data-tip="${esc(open ? f.text(Math.max(1, r)) : `${f.text(FORM_RANKS[n])} Komt vrij op rang ${FORM_RANKS[n]}.`)}">${f.name}${open ? '' : ` <small>rang ${FORM_RANKS[n]}</small>`}</button>`; }).join('')}</div>`;
+    const skill = (base, i) => { const s = R.skillNow(p, base), r = R.activeRank(p, s), can = R.canRank(p, s.id); return `<div class="skillcard${r ? '' : ' off'}"><img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt=""><div><b><kbd>${i + 1}</kbd> ${s.name}</b>${r ? pips(r) : `<small class="bad">Vanaf level ${s.at}</small>`}<p>${s.text(Math.max(1, r))}</p>${can ? `<p class="next">Volgende rang: ${s.text(r + 1)}</p>` : ''}<small>${s.mana} mana, ${num(s.cd * d.cdMult)} tellen afkoelen</small>${r ? forms(base, r) : ''}</div>${can ? `<button class="plus" data-do="rang" data-arg="${s.id}">+</button>` : ''}</div>`; };
     const passive = (s) => { const r = R.skillRank(p, s.id); return `<div class="passive"><b>${s.name}</b>${pips(r)}<small>${s.text}</small>${R.canRank(p, s.id) ? `<button class="plus" data-do="rang" data-arg="${s.id}">+</button>` : ''}</div>`; };
     return `<div class="cols"><section><h3>${esc(p.name)}, ${c.name.toLowerCase()} van level ${p.level}</h3><p class="${p.points ? 'gold' : 'dim'}">${p.points} eigenschapspunten over${p.points > 4 ? ' <small>(shift en klik voor 5 tegelijk)</small>' : ''}</p><ul class="stats">${['str', 'agi', 'int', 'vit', 'def'].map(stat).join('')}</ul><dl class="mini long">${more.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl></section>
       <section><h3>Vaardigheden</h3><p class="${p.skillPoints ? 'gold' : 'dim'}">${p.skillPoints} vaardigheidspunten over</p>${c.skills.map(skill).join('')}<h3>Talenten</h3><div class="passives">${c.passives.map(passive).join('')}</div></section></div>`;
@@ -228,7 +233,7 @@ export class Panels {
   // ---------- Kaart ----------
   kaart() {
     const { p } = this.g;
-    return `<div class="mapwrap"><canvas id="bigmap"></canvas><div class="scroll legend"><h3>Gebieden</h3>${STORY.map((z) => { const d = ZONES[z], ok = p.bosses.includes(z), hard = p.level < d.levels[0] - 1; return `<p><b style="color:${z === 'vulkaan' ? '#ff9a7a' : z === 'schaduw' ? '#b89aff' : z === 'moeras' ? '#b8c070' : z === 'bos' ? '#7ac06a' : d.map}">${d.name}</b> <small class="${hard ? 'bad' : ''}">level ${d.levels[0]} tot ${d.levels[1]}</small><br><small>${d.dungeon.name}: ${ok ? '<span class="ok">baas verslagen</span>' : `${BOSSES[d.dungeon.boss].name}, level ${d.dungeon.bossLevel}`}</small></p>`; }).join('')}<p class="dim">Klik op de kaart om een vlag te zetten. Die zie je op je kompas.</p>${p.flag ? button('Vlag weghalen', 'vlagWeg') : ''}</div></div>`;
+    return `<div class="mapwrap"><canvas id="bigmap"></canvas><div class="scroll legend"><h3>Gebieden</h3>${STORY.map((z) => { const d = ZONES[z], ok = p.bosses.includes(z), hard = p.level < d.levels[0] - 1; return `<p><b style="color:${z === 'vulkaan' ? '#ff9a7a' : z === 'schaduw' ? '#b89aff' : z === 'moeras' ? '#b8c070' : z === 'bos' ? '#7ac06a' : d.map}">${d.name}</b> <small class="${hard ? 'bad' : ''}">level ${d.levels[0]} tot ${d.levels[1]}</small><br><small>${d.dungeon.name}: ${ok ? `<span class="ok">baas verslagen</span>${p.hard[z]?.best ? `, <span style="color:${HARD[p.hard[z].best].color}">${HARD[p.hard[z].best].name}</span>` : ''}` : `${BOSSES[d.dungeon.boss].name}, level ${d.dungeon.bossLevel}`}</small></p>`; }).join('')}<p class="dim">Klik op de kaart om een vlag te zetten. Die zie je op je kompas.</p>${p.flag ? button('Vlag weghalen', 'vlagWeg') : ''}</div></div>`;
   }
   drawMap() {
     const c = document.getElementById('bigmap'), { g } = this, { p } = g, css = Math.min(innerHeight - 150, innerWidth - 420, 860), k = Math.min(devicePixelRatio || 1, 2), W = Math.round(css * k), x = c.getContext('2d'), s = W / SIZE;
@@ -337,6 +342,16 @@ export class Panels {
     const { p } = this.g, ids = Object.keys(p.quests.offers);
     if (this.did?.r.item) this.items.set(this.did.r.item.id, this.did.r.item);
     return `${this.did ? `<p class="ok">Premie opgehaald: ${esc(this.did.q.name)}</p>${this.did.r.item ? `<div class="got">${slot(this.did.r.item)}<span style="color:${itemColor(this.did.r.item)}">${esc(this.did.r.item.name)}</span></div>` : ''}` : ''}<div class="grid3 notes">${ids.map((id) => { const q = p.quests.offers[id], on = p.quests.active[id], ready = on && Q.isReady(p, id); return `<div class="note${ready ? ' ready' : ''}"><h3>${esc(q.name)}</h3><small>level ${q.level}</small><p>${esc(q.text)}</p>${this.goalsOf(id)}${this.reward(q)}${ready ? button('Beloning ophalen', 'lever', id, { cls: 'gold' }) : on ? '<p class="dim">Mee bezig</p>' : button('Aannemen', 'neem', id)}</div>`; }).join('')}</div><div class="row">${button(`Nieuwe briefjes ${cost(10 * p.level, 0, p)}`, 'nieuw')}</div>`;
+  }
+  /** Bij de poort van een kerker waarvan je de baas al kent: kies hoe zwaar het mag worden. */
+  poort() {
+    const { p } = this.g, zone = this.data, done = cleared(p, zone), rec = p.hard[zone] || {};
+    const card = (h, i) => {
+      const def = hardDef(p, zone, i), open = canEnter(p, zone, i), curses = modsFor(p, zone, i), best = rec[`t${i}`];
+      return `<div class="gatecard${open ? '' : ' off'}" style="--c:${h.color}"><h3>${h.name}</h3><small>level ${def.levels[0]} tot ${def.bossLevel}</small><p>${h.text}</p>${curses.length ? `<ul>${curses.map((k) => `<li><b>${MODS[k].name}</b> ${MODS[k].text}</li>`).join('')}</ul>` : ''}${best ? `<p class="ok">Gehaald, snelste tijd ${clockTime(best)}</p>` : ''}${open ? button('Ga naar binnen', 'kerker', i, { cls: 'gold' }) : `<p class="bad">Speel eerst ${HARD[i - 1].name} uit</p>`}</div>`;
+    };
+    const loot = Object.values(UNIQUES).find((u) => u.hard && u.from === zone);
+    return `<p>${BOSSES[ZONES[zone].dungeon.boss].name} is hier al eens verslagen${done > 1 ? ', zelfs op Mythisch' : done ? ', ook op Heldhaftig' : ''}. Hoe zwaar mag het worden?</p><div class="gates">${HARD.map(card).join('')}</div>${loot ? `<p>Alleen op Heldhaftig en Mythisch te vinden: <b style="color:${RARITIES.legendarisch.color}">${loot.name}</b>. <small>${loot.text}</small></p>` : ''}`;
   }
   afgrond() {
     const { p } = this.g, list = abyssStarts(p), n = list.includes(this.pickFloor) ? this.pickFloor : (this.pickFloor = list.at(-1)), L = abyssLevel(n);

@@ -1,6 +1,6 @@
 // Pure spelregels, zonder 3D of scherm. Hierop draaien de tests.
 import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TYPES, TYPE_NAMES, LOOT, AFFIXES, SUFFIX, UNIQUES, SETS, SET_TYPES } from '../data/items.js';
-import { CLASSES, MAX_RANK } from '../data/classes.js';
+import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
 import { pick, weighted, clamp } from '../core/util.js';
 
 export const BAG_SIZE = 40;
@@ -107,8 +107,8 @@ export function lootItem(table, ilvl, ctx = {}) {
   if (rarity === 'legendarisch' || rarity === 'mythisch') {
     const pool = {};
     for (const [id, u] of Object.entries(UNIQUES)) {
-      if (u.min > ilvl + 2 || (u.mythic && rarity !== 'mythisch')) continue;
-      pool[id] = (u.from && u.from === ctx.zone ? 4 : 1) * (u.kind && CLASSES[ctx.cls]?.affinity.includes(u.kind) ? 2 : 1);
+      if (u.min > ilvl + 2 || (u.mythic && rarity !== 'mythisch') || (u.hard && !(ctx.hard && u.from === ctx.zone))) continue;
+      pool[id] = (u.hard ? 12 : u.from && u.from === ctx.zone ? 4 : 1) * (u.kind && CLASSES[ctx.cls]?.affinity.includes(u.kind) ? 2 : 1);
     }
     if (Object.keys(pool).length && rng() < 0.75) return makeItem(ilvl, rarity, { unique: weighted(pool, rng), rng });
   }
@@ -191,10 +191,10 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
   }
   return {
     v: 2, name, cls, level: 1, xp: 0, points: 0, skillPoints: 0, gold: 0, essence: 0,
-    stats: { str: 0, agi: 0, int: 0, vit: 0, def: 0 }, ranks: {},
+    stats: { str: 0, agi: 0, int: 0, vit: 0, def: 0 }, ranks: {}, forms: {},
     gear: { weapon, offhand, helm: null, armor: null, gloves: null, pants: null, boots: null, cape: null, amulet: null, ring: null, ring2: null },
     bag: [], stash: [], potions: { hp: 3, mana: 2 }, food: null,
-    bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {},
+    bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
     quests: { active: {}, done: [], bounties: 0, offers: {}, track: null }, abyss: 0, clock: 0.3, time: 0, home: 'dorp', seen: {}, tips: {}, bonusSkill: 0,
   };
 }
@@ -225,6 +225,17 @@ export const canRank = (p, id) => {
   const rank = skill ? activeRank(p, skill) : skillRank(p, id);
   return p.skillPoints > 0 && rank < MAX_RANK && (!skill || p.level >= skill.at);
 };
+/** Varianten: 0 is de gewone vaardigheid, 1 en 2 komen vrij op een hogere rang. */
+export const formOpen = (p, skill, form) => activeRank(p, skill) >= FORM_RANKS[form];
+export const formOf = (p, skill) => { const f = p.forms[skill.id] || 0; return formOpen(p, skill, f) ? f : 0; };
+/** De vaardigheid zoals ze nu ingesteld staat, met de cijfers en de tekst van de gekozen variant. */
+export const skillNow = (p, skill, form = formOf(p, skill)) => (form ? { ...skill, ...skill.forms[form - 1], form } : skill);
+export function setForm(p, id, form) {
+  const skill = CLASSES[p.cls].skills.find((s) => s.id === id);
+  if (!skill || !formOpen(p, skill, form)) return false;
+  p.forms[id] = form;
+  return true;
+}
 export function rankSkill(p, id) {
   if (!canRank(p, id)) return false;
   const skill = CLASSES[p.cls].skills.find((s) => s.id === id);
