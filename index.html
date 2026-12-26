@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duisterdal</title>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="overlay"></canvas>
+<div id="vignette"></div>
+<div id="hud" hidden>
+  <div id="goal"></div>
+  <div id="boss" hidden><span id="bossname"></span><div class="bar"><i id="bosshp"></i></div></div>
+  <div id="right">
+    <canvas id="minimap" width="176" height="176"></canvas>
+    <nav><button id="btn-bag">Tas (I)</button><button id="btn-map">Kaart (M)</button><button id="btn-help">Menu (Esc)</button></nav>
+  </div>
+  <div id="status">
+    <div id="points" hidden></div>
+    <div class="line"><span id="lvl">1</span><span class="gold"><b id="goldtext">0</b> goud</span><span><kbd>F</kbd> 🧪 <b id="pots">0</b></span></div>
+    <div class="bar"><i id="hp"></i><span id="hptext"></span></div>
+    <div class="bar xp"><i id="xp"></i><span id="xptext"></span></div>
+  </div>
+  <div id="prompt" hidden></div>
+  <div id="toasts"></div>
+</div>
+<div id="banner"></div>
+<div id="panel" hidden></div>
+<div id="tip" hidden></div>
+<div id="title">
+  <h1>Duisterdal</h1>
+  <p>Vecht, verzamel gear en versla de vier eindbazen.</p>
+  <button id="start">Begin je avontuur</button>
+  <small>ZQSD om te lopen, muis om te richten en te slaan, spatie om weg te rollen</small>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
