@@ -8,6 +8,7 @@ import { newPlayer } from './rules.js';
 import { zoneAt } from './world.js';
 import { unlock, toggleMute } from './audio.js';
 import { clamp } from './util.js';
+import { spikeFilter } from './look.js';
 import { handModel, dispose } from './models.js';
 
 const SAVE = 'duisterdal-save-1';
@@ -105,7 +106,13 @@ try { sens = Number(localStorage.getItem('duisterdal-sens')) || 1; } catch { /* 
 const canvas = $('game');
 const locked = () => document.pointerLockElement === canvas;
 // Kan mislukken vlak na Esc; dan pakt de volgende klik op het beeld de muis weer vast.
-const lock = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* niet beschikbaar */ } };
+// Zonder muisversnelling van Windows is de beweging gelijkmatiger; niet elke browser kan dat.
+const lock = async () => {
+  try { await canvas.requestPointerLock({ unadjustedMovement: true }); } catch (e) {
+    if (e.name === 'NotSupportedError') try { await canvas.requestPointerLock(); } catch { /* niet beschikbaar */ }
+  }
+};
+const smoothX = spikeFilter(), smoothY = spikeFilter();
 document.addEventListener('pointerlockchange', () => {
   if (locked()) return;
   attacking = false;
@@ -140,8 +147,8 @@ addEventListener('mousemove', (e) => {
   // Zonder vastgezette muis draait het beeld ook door zolang de muis aan de zijkant staat.
   const side = (e.clientX / innerWidth) * 2 - 1;
   edge = locked() || e.target !== canvas || Math.abs(side) < 0.7 ? 0 : Math.sign(side) * (Math.abs(side) - 0.7) / 0.3;
-  cam.yaw -= e.movementX * 0.0024 * sens;
-  cam.pitch = clamp(cam.pitch - e.movementY * 0.0024 * sens, -1.4, 1.4);
+  cam.yaw -= smoothX(e.movementX) * 0.0024 * sens;
+  cam.pitch = clamp(cam.pitch - smoothY(e.movementY) * 0.0024 * sens, -1.4, 1.4);
 });
 document.addEventListener('mouseleave', () => { edge = 0; });
 addEventListener('contextmenu', (e) => e.preventDefault());
