@@ -48,7 +48,7 @@ export class Title {
     const c = CLASSES[this.cls];
     return `<p>${this.old ? `Welkom terug! Je bent nog level ${this.old.level} en je hebt al je spullen nog. Kies een class, dan verdeel je daarna je punten.` : 'Kies wie je wilt zijn. Je kunt later in het dorp nog wisselen.'}</p>
       <div class="classes">${Object.entries(CLASSES).map(([id, k]) => `<button class="class${id === this.cls ? ' on' : ''}" data-do="kies" data-arg="${id}" style="--c:${k.color}"><canvas data-hero="${id}" width="150" height="190"></canvas><b>${k.name}</b></button>`).join('')}</div>
-      <div class="about"><p>${c.desc}</p><small>Sterk met ${c.affinity.map((w) => WEAPONS[w].name.toLowerCase()).join(', ')}</small><div class="skillrow">${c.skills.map((s) => `<div><img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt=""><span><b>${s.name}</b><small>${s.text(1)}</small></span></div>`).join('')}</div></div>
+      <div class="about"><p>${c.desc}</p><small>Sterk met ${c.affinity.map((w) => WEAPONS[w].name.toLowerCase()).join(', ')}</small><div class="skillrow">${c.skills.map((s) => `<div><img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt=""><span><b>${s.name}</b><small>${s.text(1)}</small></span></div>`).join('')}</div><small>Elk soort wapen geeft je er nog een eigen vaardigheid bij.</small></div>
       <div class="row center"><label class="name">Naam <input id="name" maxlength="16" placeholder="Held" value="${esc(this.name)}" autocomplete="off" spellcheck="false"></label>${button('Begin je avontuur', 'begin', '', { cls: 'gold big' })}${button('Terug', 'terug', '', { cls: 'plain' })}</div>`;
   }
 

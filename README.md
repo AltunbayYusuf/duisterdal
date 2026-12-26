@@ -7,6 +7,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 ## Wat zit erin
 
 - **Vier classes**: krijger, jager, magiër en schurk. Elk met vier vaardigheden, twee varianten per vaardigheid, passieve talenten en eigen wapens.
+- **Elk soort wapen kan iets eigens**: een extra vaardigheid op toets C, van een bijl die terugkomt en een harpoen aan een ketting tot een ballista die vanzelf schiet.
 - **Zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
 - **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen.
 - **Gear**: acht soorten wapens, 32 unieke voorwerpen, zes sets, smeden en betoveren.
@@ -32,6 +33,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 | Spatie | Springen. In de lucht vasthouden: zweven |
 | Shift | Wegduiken (even onraakbaar), of een zet tijdens het zweven |
 | 1, 2, 3, 4 | Vaardigheden |
+| C | Vaardigheid van je wapen |
 | E | Praten, openen, binnengaan, vissen |
 | F en G | Levensdrank en manadrank |
 | R | Gevonden gear meteen aantrekken |
@@ -56,4 +58,4 @@ Je voortgang wordt in de browser bewaard, op drie plekken. Met een reservekopie 
 - `src/ui/`: het startscherm, de HUD en alle vensters.
 - `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of een huurling je overal kan volgen, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.

@@ -1,6 +1,7 @@
 // Je eigen handen, wapen, schild en paard, vlak voor de camera.
 import * as THREE from 'three';
-import { mesh, dispose, shade } from './build.js';
+import { mesh, dispose, shade, sharedGeo } from './build.js';
+import { glowing } from './material.js';
 import { itemLook, weaponParts, offhandParts } from './gear.js';
 import { rodParts } from './fishes.js';
 import { RODS } from '../data/fish.js';
@@ -29,6 +30,17 @@ const SWING = {
     [[0.24, 0.06, -0.44, 0.5, 0, 0.1], [0.06, -0.34, -0.86, -1.9, 0, 0.1]],
   ],
   staff: [[[0.36, -0.34, -0.5, -0.25, 0, 0.05], [0.16, -0.36, -0.84, -1.25, 0.1, 0.12]]],
+};
+/** Bewegingen van de wapenvaardigheden: [moment, houding] van 0 tot 1, met rust ervoor en erna. */
+const STAB = [0.1, -0.22, -0.98, -1.52, 0.1, 0.2], DRAW = [0.36, -0.26, -0.44, -1.05, -0.1, -0.1];
+const MOVES = {
+  zwaai: [[0.26, [0.56, -0.1, -0.66, -0.05, -0.6, -1.25]], [0.54, [-0.46, -0.3, -0.72, -1.5, 0.8, 1.75]], [0.7, [-0.46, -0.32, -0.7, -1.5, 0.8, 1.75]]],
+  gooi: [[0.34, [0.34, 0.04, -0.62, 0.7, 0, -0.1]], [0.6, [0.1, -0.26, -0.98, -1.7, 0, 0.1]]],
+  vang: [[0.01, [0.26, -0.14, -0.96, -0.9, 0, -0.35]], [0.3, [0.36, -0.2, -0.6, -0.3, 0, 0.1]]],
+  donder: [[0.2, [0.24, -0.1, -0.86, -0.08, 0, 0.06]], [0.5, [0.24, -0.05, -0.86, 0.06, 0, 0.06]], [0.6, [0.1, -0.56, -0.82, -2, 0, 0.1]], [0.76, [0.1, -0.54, -0.8, -1.95, 0, 0.1]]],
+  stoot: [[0.34, [0.36, -0.12, -0.16, -1.4, 0.05, 0.02]], [0.56, [0.12, -0.18, -1.1, -1.52, 0.05, 0.02]]],
+  steken: [[0.12, STAB], [0.24, DRAW], [0.38, STAB], [0.5, DRAW], [0.64, STAB], [0.76, STAB]],
+  zet: [[0.32, [0.06, -0.74, -0.86, -1.95, 0, 0]], [0.56, [0.06, -0.74, -0.86, -1.95, 0, 0]]],
 };
 const SCALE = 0.62; // wapens iets kleiner dan in de wereld, anders vullen ze het beeld
 /** Licht dat zo dicht bij je ogen niet verblindt. */
@@ -65,6 +77,8 @@ export class View {
     this.trailMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
     this.trailMesh.frustumCulled = false;
     stage.viewScene.add(this.trailMesh);
+    this.flare = new THREE.Group();
+    this.flare.visible = false;
   }
 
   /** Bouwt handen en wapens opnieuw als je uitrusting verandert. */
@@ -74,6 +88,7 @@ export class View {
     this.key = key;
     for (const g of [this.right, this.left]) for (const c of [...g.children]) if (c !== this.weapon && c !== this.off) { g.remove(c); dispose(c); }
     for (const g of [this.weapon, this.off]) { dispose(g); g.clear(); }
+    this.weapon.add(this.flare);
     const skin = '#e0ac80', glove = p.gear.gloves && itemLook(p.gear.gloves), sleeve = p.gear.armor ? itemLook(p.gear.armor).color : shade(CLASSES[p.cls].color, 0.8);
     const arm = (k) => mesh([[0.115, 0.12, 0.13, 0, 0, 0, glove?.color || skin, glove ? T.CLOTH : T.SKIN], [0.12, 0.03, 0.1, 0, 0.005, -0.05, shade(glove?.color || skin, 0.85), T.SKIN], ...(glove ? [[0.14, 0.14, 0.07, 0.01 * k, -0.02, 0.09, glove.trim, T.METAL]] : []), [0.13, 0.13, 0.5, 0.03 * k, -0.1, 0.33, sleeve, T.CLOTH, { r: [0.28, 0.1 * k, 0] }]], false);
     this.right.add((this.armR = arm(1)));
@@ -159,6 +174,30 @@ export class View {
     P.needsUpdate = true;
   }
 
+  /** Stand van het wapen tijdens een wapenvaardigheid: langs de houdingen van MOVES en terug. */
+  move({ id, t, dur }, rest) {
+    const k = clamp(t / dur, 0, 1), list = MOVES[id], i = list.findIndex(([at]) => k < at);
+    if (i < 0) { const [at, p] = list.at(-1); return mix(p, rest, ease((k - at) / (1 - at))); }
+    const [a, p] = i ? list[i - 1] : [0, rest], [b, q] = list[i];
+    return mix(p, q, ease((k - a) / (b - a)));
+  }
+
+  /** Bol van licht op je wapen terwijl het oplaadt: y is de hoogte op het wapen (bij de boog de plek op de pijl). */
+  charge(me, x, y, k, color, t) {
+    const f = this.flare;
+    f.visible = k > 0.02;
+    if (!f.visible) return;
+    if (this.flareColor !== color) {
+      this.flareColor = color;
+      f.clear();
+      const geo = sharedGeo([[1, 1, 1, 0, 0, 0, '#ffffff']]);
+      for (const [s, c, v, o] of [[0.1, '#ffffff', 2, 1], [0.17, color, 1.8, 0.6], [0.26, color, 1.2, 0.16]]) { const m = new THREE.Mesh(geo, glowing(c, v, o)); m.scale.setScalar(s); f.add(m); }
+    }
+    f.position.set(x, y, 0);
+    f.children.forEach((m, i) => m.rotation.set(t * (9 - i * 5), t * (7 + i * 3), i));
+    f.scale.setScalar(k * (1 + Math.sin(t * 46) * 0.14));
+  }
+
   /** Stand van het wapen tijdens een aanval. */
   pose(a) {
     const rest = REST[this.style] || REST.slash;
@@ -190,14 +229,18 @@ export class View {
     this.low = lerp(this.low || 0, ride ? 1 : 0, Math.min(1, dt * 7));
     if (me.spin > 0) { const k = 1 - me.spin / 0.45; p = mix([0.5, -0.24, -0.6, -1.5, -0.4, -1.4], [-0.5, -0.24, -0.6, -1.5, 0.4, 1.6], k); this.root.rotation.y += Math.sin(k * Math.PI) * 0.5; }
     if (me.slam > 0) { const k = 1 - me.slam / 0.5; p = k < 0.45 ? mix(p, [0.2, 0.2, -0.5, 0.9, 0, 0.1], ease(k / 0.4)) : mix([0.2, 0.2, -0.5, 0.9, 0, 0.1], [0.1, -0.56, -0.8, -2, 0, 0.1], ease((k - 0.45) / 0.2)); }
+    if (me.pose) p = this.move(me.pose, REST[this.style] || REST.slash);
+    if (me.beam) p = [0.46 + Math.sin(t * 61) * 0.004, -0.46 + Math.sin(t * 47) * 0.005, -0.72, -1.1, 0.04, -0.04];
     if (me.cast > 0) me.cast -= dt;
     const cast = me.cast > 0 ? Math.sin((1 - me.cast / 0.4) * Math.PI) : 0;
     this.kick = me.kick = Math.max(0, (me.kick || 0) - dt * 5);
     const zoom = me.zoom, st = this.style;
     let [x, y, z, rx, ry, rz] = p;
     if (st === 'bow') {
-      const pull = a && a.k < a.at ? ease(a.k / a.at) : a ? 0 : zoom * 0.8;
-      const near = Math.max(zoom, (this.aimT = lerp(this.aimT || 0, a ? 0.55 : 0, Math.min(1, dt * 14))));
+      const load = me.charge ? Math.min(1, me.charge.t / me.charge.time) : 0;
+      const pull = load ? ease(load * 1.25) * 1.15 : a && a.k < a.at ? ease(a.k / a.at) : a ? 0 : zoom * 0.8;
+      const near = Math.max(zoom, (this.aimT = lerp(this.aimT || 0, load ? 0.9 : a ? 0.55 : 0, Math.min(1, dt * 14))));
+      x += Math.sin(t * 71) * 0.004 * load; y += Math.sin(t * 59) * 0.004 * load;
       x = lerp(x, -0.12, near); y = lerp(y, -0.13, near) - this.kick * 0.02; z += this.kick * 0.06; rz = lerp(rz, -0.2, near);
       const px = 0.24 + pull * 0.3;
       this.nock.position.x = px;
@@ -207,14 +250,24 @@ export class View {
     } else if (st === 'crossbow') { x = lerp(x, 0.02, zoom); y = lerp(y, -0.22, zoom) + this.kick * 0.04; z += this.kick * 0.16; rx += this.kick * 0.18; } else if (st === 'staff') { y += zoom * 0.05; z -= cast * 0.2; rx -= cast * 0.5; }
     if (me.block && this.offKind !== 'schild') { const k = (this.bl = lerp(this.bl || 0, 1, Math.min(1, dt * 16))); [x, y, z, rx, ry, rz] = mix([x, y, z, rx, ry, rz], [0.16, -0.16, -0.62, -0.2, 0.2, 1.15], k); } else this.bl = 0;
     // Aan de vleugel: beide handen aan de stang, behalve als je schiet.
-    const fly = (this.fly = lerp(this.fly || 0, me.glide ? 1 : 0, Math.min(1, dt * 9))), hang = (this.hang = lerp(this.hang || 0, me.glide && !a && !(me.cast > 0) && !me.zoom ? 1 : 0, Math.min(1, dt * 12)));
+    const fly = (this.fly = lerp(this.fly || 0, me.glide ? 1 : 0, Math.min(1, dt * 9))), hang = (this.hang = lerp(this.hang || 0, me.glide && !a && !me.pose && !me.charge && !me.beam && !(me.cast > 0) && !me.zoom ? 1 : 0, Math.min(1, dt * 12)));
     if (me.plunge) [x, y, z, rx, ry, rz] = [0.3, -0.3, -0.62, -1.62, 0.12, 0.1];
     x = lerp(x, 0.36, hang); y = lerp(y, -0.25, hang); z = lerp(z, -0.7, hang);
     y -= this.low * 0.16;
     this.right.position.set(x, y, z);
     this.weapon.rotation.set(rx, ry, rz);
-    this.weapon.visible = this.low < 0.5 && hang < 0.5;
-    this.armR.rotation.set(0, clamp(-x * 0.5, -0.4, 0.4), 0);
+    this.weapon.visible = this.low < 0.5 && hang < 0.5 && !me.away;
+    const w0 = me.pose?.id === 'donder' ? me.pose.t / me.pose.dur : 0;
+    if (me.charge) this.charge(me, this.pullX - 0.86, 0, me.charge.t / me.charge.time, me.charge.color, t); else if (me.beam) this.charge(me, 0, 1.12, 1.25, me.beam.color, t); else this.charge(me, 0, 0.8, w0 > 0.2 && w0 < 0.62 ? 1.6 : 0, '#ffe95a', t);
+    if (me.beam) {
+      // Waar de punt van je staf in beeld staat, daar begint de straal in de wereld.
+      this.right.updateWorldMatrix(true, true);
+      const v = (this.top ||= new THREE.Vector3()).set(0, 1.12, 0).applyMatrix4(this.weapon.matrixWorld).project(this.stage.viewCamera);
+      v.z = 0.5;
+      const e = v.unproject(this.stage.camera).sub(this.stage.camera.position).normalize().multiplyScalar(1.5).applyQuaternion((this.back ||= new THREE.Quaternion()).copy(this.stage.camera.quaternion).invert());
+      me.tip = [e.x, e.y, -e.z];
+    }
+    this.armR.rotation.set(me.pose ? clamp((y + 0.36) * 2.2, 0, 1) : 0, clamp(-x * 0.5, -0.4, 0.4), 0); // hand omhoog: elleboog omlaag
 
     // Linkerhand: schild, boek, tweede dolk, of de pees van de boog
     const shield = this.offKind === 'schild', up = (this.up = lerp(this.up || 0, me.block && shield ? 1 : 0, Math.min(1, dt * 16)));
@@ -251,7 +304,7 @@ export class View {
   }
 
   updateTrail(dt, a, me) {
-    const on = this.len && !['bow', 'crossbow', 'staff'].includes(this.style) && ((a && a.k > a.at * 0.6 && a.k < a.at * 1.7) || me.spin > 0 || (me.slam > 0 && me.slam < 0.3));
+    const on = this.len && !['bow', 'crossbow', 'staff'].includes(this.style) && ((a && a.k > a.at * 0.6 && a.k < a.at * 1.7) || me.pose?.id === 'zwaai' || me.pose?.id === 'steken' || me.spin > 0 || (me.slam > 0 && me.slam < 0.3));
     for (const q of this.trail) q.t += dt;
     while (this.trail.length && this.trail[0].t > 0.13) this.trail.shift();
     if (on) { this.weapon.updateWorldMatrix(true, false); const v = (y) => new THREE.Vector3(0, y, 0).applyMatrix4(this.weapon.matrixWorld); this.trail.push({ a: v(this.len * 0.5), b: v(this.len), t: 0 }); if (this.trail.length > 16) this.trail.shift(); }

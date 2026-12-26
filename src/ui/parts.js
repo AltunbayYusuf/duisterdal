@@ -4,6 +4,7 @@ import { AFFIXES, OFFHANDS, RARITIES, SETS, TYPE_NAMES, UNIQUES, WEAPONS } from 
 import { CRAFTS, SPOILS, spoilSource, spoilValue } from '../data/spoils.js';
 import { BOSSES, GIANTS, MOBS } from '../data/mobs.js';
 import { CLASSES } from '../data/classes.js';
+import { ARMS, armRank } from '../data/arms.js';
 import { itemColor } from '../game/loot.js';
 import { sellFactor } from '../game/village.js';
 import { itemIcon, spoilIcon, thingIcon } from '../gfx/icons.js';
@@ -60,6 +61,7 @@ export function describe(p, item, o = {}) {
     <small>${r.name}${s ? ', setdeel' : ''} · ${(w || OFFHANDS[item.kind])?.name || TYPE_NAMES[item.slot]} · level ${item.ilvl}</small>
     <ul>${base(item)}</ul><ul class="affix">${Object.entries(item.affixes).map(([k, v]) => row(k, v)).join('')}${item.ench ? row(item.ench.key, item.ench.val).replace('<li>', '<li class="ench">Betovering: ') : ''}</ul>
     ${u ? `<p class="unique">${u.text}</p>` : ''}
+    ${w && !o.of ? `<p class="arm"><b>${ARMS[item.kind].name}</b> <kbd>C</kbd> ${ARMS[item.kind].text(Math.max(1, armRank(p.level)))}</p>` : ''}
     ${s ? `<p class="set"><b>${s.name} (${n}/5)</b>${Object.entries(s.text).map(([k, t]) => `<span class="${n >= k ? 'on' : ''}">${k} delen: ${t}</span>`).join('')}</p>` : ''}
     ${item.craft ? '<p class="dim">Gemaakt door Smid Bram, van je eigen buit.</p>' : ''}
     ${w && !own ? `<p class="down">Een ${CLASSES[p.cls].name.toLowerCase()} is hier minder goed mee.</p>` : ''}

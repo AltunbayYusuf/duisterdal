@@ -49,7 +49,8 @@ export class Input {
       if (on.playing()) {
         if (e.code === 'Space') queue.jump = true;
         else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyQ') queue.dash = true;
-        else if (/^(Digit|Numpad)[1-4]$/.test(e.code)) queue.skill = Number(e.code.slice(-1)) - 1;
+        else if (/^(Digit|Numpad)[1-5]$/.test(e.code)) queue.skill = Number(e.code.slice(-1)) - 1;
+        else if (e.code === 'KeyC') queue.skill = 4; // de vaardigheid van je wapen
       }
       on.key(e.key.toLowerCase(), e);
     });

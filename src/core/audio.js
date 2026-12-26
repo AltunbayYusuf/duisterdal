@@ -41,6 +41,16 @@ const SOUNDS = {
   die: (s) => { s.noise(0.28, { f: 1200, to: 120, v: 0.4 }); s.tone(230, 46, 0.26, { type: 'triangle', v: 0.2 }); },
   bossdie: (s) => { s.noise(1.9, { f: 900, to: 40, v: 0.8 }); s.tone(140, 24, 1.7, { type: 'sawtooth', v: 0.3, lp: 500 }); },
   streak: (s) => seq(s, [659, 880, 1175], 0.05, 0.12, { type: 'triangle', v: 0.13 }),
+  // Wapenvaardigheden
+  sikkel: (s) => { s.noise(0.42, { type: 'bandpass', f: 700, to: 4200, q: 1.6, v: 0.34, a: 0.02 }); s.tone(660, 1980, 0.3, { type: 'triangle', v: 0.12 }); s.tone(990, 1480, 0.5, { type: 'sine', v: 0.09, at: 0.05 }); },
+  wiek: (s) => s.noise(0.12, { type: 'bandpass', f: 380, to: 980, q: 1.4, v: 0.3, a: 0.03 }),
+  vang: (s) => { s.noise(0.05, { type: 'bandpass', f: 1900, q: 1.4, v: 0.45 }); s.tone(520, 610, 0.12, { type: 'triangle', v: 0.14 }); s.tone(150, 90, 0.09, { type: 'sine', v: 0.3 }); },
+  donder: (s) => { s.noise(0.1, { f: 5200, to: 900, v: 0.7 }); s.noise(1.1, { f: 900, to: 50, v: 0.85, at: 0.03 }); s.tone(88, 28, 0.7, { type: 'sine', v: 0.6 }); for (let i = 0; i < 6; i++) s.noise(0.03, { ...SHARP, f: rand(2600, 5600), v: 0.3, at: 0.05 + i * 0.05 }); },
+  ketting: (s) => { s.tone(240, 90, 0.08, { type: 'triangle', v: 0.26 }); for (let i = 0; i < 9; i++) { s.tone(rand(1700, 2600), 1500, 0.035, { v: 0.07, at: 0.03 + i * 0.045 }); s.noise(0.02, { type: 'bandpass', f: 3200, q: 3, v: 0.3, at: 0.03 + i * 0.045 }); } },
+  span: (s) => { s.noise(0.75, { type: 'bandpass', f: 240, to: 760, q: 9, v: 0.6, a: 0.2 }); s.tone(110, 440, 0.8, { type: 'sawtooth', v: 0.08, lp: 1100, a: 0.3 }); s.tone(220, 880, 0.8, { type: 'triangle', v: 0.1, a: 0.4 }); },
+  reuzenpijl: (s) => { s.tone(880, 90, 0.3, { type: 'triangle', v: 0.3 }); s.noise(0.5, { type: 'bandpass', f: 3200, to: 500, q: 0.8, v: 0.5 }); s.noise(0.6, { f: 1100, to: 60, v: 0.6 }); s.tone(120, 34, 0.4, { type: 'sine', v: 0.5 }); },
+  opzet: (s) => { for (const at of [0, 0.09]) { s.tone(190, 80, 0.09, { type: 'triangle', v: 0.3, at }); s.noise(0.05, { f: 900, v: 0.4, at }); } for (let i = 0; i < 5; i++) s.noise(0.02, { type: 'bandpass', f: 2400, q: 4, v: 0.35, at: 0.2 + i * 0.05 }); },
+  straal: (s) => { for (const [f, v] of [[98, 0.16], [147, 0.1], [294, 0.06]]) s.tone(f, f * 1.25, 2, { type: 'sawtooth', v, lp: 1300, vib: 17, a: 0.1 }); s.tone(1175, 1320, 1.9, { type: 'sine', v: 0.05, vib: 9, a: 0.15 }); s.noise(1.9, { type: 'bandpass', f: 2600, to: 3400, q: 1.6, v: 0.12, a: 0.1 }); },
   // Lopen
   step: (s) => s.step(),
   wade: (s) => s.noise(0.2, { type: 'bandpass', f: rand(500, 800), to: 1300, v: 0.26, a: 0.03 }),
@@ -136,6 +146,7 @@ const SOUNDS = {
 const BOOST = {
   swing: 2.8, hit: 3, heavy: 2.6, crit: 2.3, hurt: 2.8, block: 2.8, parry: 1.6, raise: 1.6, bow: 2.6, draw: 2, crossbow: 2.3, cast: 2.6, throw: 2.4, thunk: 2.4, die: 1.8, grunt: 2.3, gob: 1.5, whoosh: 1.6, ice: 1.6, blink: 1.7, spikes: 2.2, zap: 1.4,
   step: 2.2, jump: 1.7, land: 1.5, dash: 2.8, wade: 2, splash: 1.3, coin: 2, buy: 1.8, bag: 2.4, eat: 2.2, equip: 2.8, crate: 2.6, pot: 1.6, salvage: 2.2, key: 1.3, screech: 2.3, metal: 2.4, rattle: 1.6, creak: 1.6, buzz: 1.4, click: 2.2, open: 2.4, close: 2.4, nope: 1.6,
+  sikkel: 1.6, wiek: 3, vang: 2, ketting: 1.5, straal: 0.75,
   klok: 1.5, vuurpijl: 1.6, gruis: 2.2, plaat: 2.4, draai: 1.6, toon0: 1.4, toon1: 1.4, toon2: 1.4, toon3: 1.4,
   drip: 2, whisper: 1.4, cricket: 1.4, gate: 0.55, death: 0.8, roar: 0.9, ghost: 0.6, moan: 0.75, owl: 0.6, shrine: 0.8, anvil: 0.7, howl: 0.7, frog: 0.7, hiss: 0.8, charge: 0.8,
 };

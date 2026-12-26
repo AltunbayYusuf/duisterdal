@@ -175,12 +175,15 @@ export class Fx {
 
 const ARROW = [[0.035, 0.035, 0.72, 0, 0, 0, '#d8c8a0'], [0.09, 0.09, 0.12, 0, 0, 0.4, '#c8d0d8', T.METAL], [0.14, 0.02, 0.16, 0, 0, -0.32, '#e8e4d8', T.FEATHER], [0.02, 0.14, 0.16, 0, 0, -0.32, '#c23a2e', T.FEATHER]];
 const BOLT = [[0.05, 0.05, 0.56, 0, 0, 0, '#8a6a4a'], [0.11, 0.11, 0.14, 0, 0, 0.32, '#aab4c0', T.METAL], [0.15, 0.02, 0.14, 0, 0, -0.24, '#c23a2e', T.FEATHER]];
+/** Reuzenpijl van de boogvaardigheid: een schacht van licht met vleugels. */
+const DRAGON = [[0.09, 0.09, 1.9, 0, 0, 0, '#ffffff'], [0.34, 0.34, 0.34, 0, 0, 1, '#ffffff', T.PLAIN, { r: [0.785, 0.785, 0] }], [0.2, 0.2, 0.3, 0, 0, 1.3, '#ffffff'], ...[0, 1, 2, 3].flatMap((i) => { const a = i * 1.571 + 0.785, c = Math.cos(a), s = Math.sin(a); return [[0.05, 0.42, 0.5, c * 0.24, s * 0.24, -0.7, '#ffffff', T.PLAIN, { r: [0, 0, a - 1.571] }], [0.05, 0.26, 0.34, c * 0.16, s * 0.16, 0.42, '#ffffff', T.PLAIN, { r: [0, 0, a - 1.571] }]]; })];
 const KNIFE = [[0.05, 0.08, 0.16, 0, 0, -0.14, '#4a2f1c', T.CLOTH], [0.03, 0.11, 0.36, 0, 0, 0.12, '#c8d4e0', T.METAL]];
 
 /** Modellen van dingen die vliegen. Ze wijzen naar +z. */
 export function projectileModel(kind, color, size = 1) {
   if (kind === 'arrow' || kind === 'bolt' || kind === 'knife') return mesh(kind === 'arrow' ? ARROW : kind === 'bolt' ? BOLT : KNIFE, false);
   const g = new THREE.Group(), geo = sharedGeo([[1, 1, 1, 0, 0, 0, '#ffffff']]);
+  if (kind === 'draak') { const d = sharedGeo(DRAGON), core = new THREE.Mesh(d, glowing('#ffffff', 2.4)), glow = new THREE.Mesh(d, glowing(color, 2.2, 0.55)); core.scale.setScalar(0.72 * size); glow.scale.set(1.25 * size, 1.25 * size, size); g.add(core, glow); return g; }
   if (kind === 'rock') { const m = mesh([[1, 0.9, 1, 0, 0, 0, '#5a4038', T.MAGMA], [0.8, 1.1, 0.8, 0.1, 0, -0.1, '#4a342e', T.MAGMA]], false); m.scale.setScalar(size); g.add(m); return g; }
   if (kind === 'bomb') return mesh([[0.42, 0.42, 0.42, 0, 0, 0, '#2a2a32', T.METAL], [0.12, 0.1, 0.12, 0, 0.25, 0, '#6a6a72', T.METAL], [0.09, 0.14, 0.09, 0, 0.36, 0, '#ffb02e', T.PLAIN, { glow: 2.5 }]], false);
   const a = new THREE.Mesh(geo, glowing('#ffffff', 2)), b = new THREE.Mesh(geo, glowing(color, 2.4, 0.75)), c = new THREE.Mesh(geo, glowing(color, 1.4, 0.25));

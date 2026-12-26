@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RARITIES, RARITY_ORDER } from '../data/items.js';
 import { SPOILS, spoilValue } from '../data/spoils.js';
 import { CLASSES } from '../data/classes.js';
+import { ARMS } from '../data/arms.js';
 import { ZONES } from '../data/zones.js';
 import { ELITE } from '../data/mobs.js';
 import { HARD, MODS } from '../data/hard.js';
@@ -82,11 +83,11 @@ export class Hud {
 
   /** De rij met vaardigheden en drankjes. */
   skillbar() {
-    const { p } = this.g, key = `${p.cls}`;
+    const { p, d } = this.g, arm = ARMS[d.kind], key = `${p.cls}${d.kind}`;
     if (this.barKey === key) return;
     this.barKey = key;
     const slot = (k, img, bg, id) => `<div class="skill" data-id="${id}" style="--bg:${bg}"><img src="${img}" alt=""><i></i><b></b><u></u><kbd>${k}</kbd></div>`;
-    $('skills').innerHTML = CLASSES[p.cls].skills.map((s, i) => slot(i + 1, skillIcon(s.id), skillColor(s.id), i)).join('') + '<em></em>' + slot('F', thingIcon('hp'), '#4a1c26', 'hp') + slot('G', thingIcon('mana'), '#1c2a5a', 'mana');
+    $('skills').innerHTML = CLASSES[p.cls].skills.map((s, i) => slot(i + 1, skillIcon(s.id), skillColor(s.id), i)).join('') + '<em></em>' + slot('C', arm ? skillIcon(arm.id) : thingIcon('vuist'), arm ? skillColor(arm.id) : '#2a2636', 'wapen') + '<em></em>' + slot('F', thingIcon('hp'), '#4a1c26', 'hp') + slot('G', thingIcon('mana'), '#1c2a5a', 'mana');
     this.slots = [...$('skills').querySelectorAll('.skill')].map((el) => ({ el, cd: el.querySelector('i'), t: el.querySelector('b'), f: el.querySelector('u') }));
   }
 
@@ -215,15 +216,15 @@ export class Hud {
 
   bar() {
     const { g } = this, { me, p } = g, skills = CLASSES[p.cls].skills;
-    skills.forEach((base, i) => {
-      const s = R.skillNow(p, base);
+    [...skills.map((base) => R.skillNow(p, base)), ARMS[g.d.kind]].forEach((s, i) => {
+      if (!s) return put(this.slots[i].el, 'class', 'skill off');
       const { el, cd, t } = this.slots[i], left = g.cds[i], off = p.level < s.at;
       put(el, 'class', `skill${off ? ' off' : left > 0 ? ' cd' : me.mana < s.mana ? ' dry' : ' on'}`);
       put(cd, '--v', off ? '0' : clamp(left / (g.cdMax[i] || 1), 0, 1).toFixed(3));
       put(this.slots[i].f, 'class', s.form ? `f${s.form}` : '');
       put(t, 'text', off ? `lvl ${s.at}` : left > 0 ? (left < 1 ? left.toFixed(1).replace('.', ',') : String(Math.ceil(left))) : '');
     });
-    for (const [i, k, left, n] of [[4, 'hp', me.potCd, p.potions.hp], [5, 'mana', me.manaCd || 0, p.potions.mana]]) {
+    for (const [i, k, left, n] of [[5, 'hp', me.potCd, p.potions.hp], [6, 'mana', me.manaCd || 0, p.potions.mana]]) {
       const { el, cd, t } = this.slots[i];
       put(el, 'class', `skill pot${n ? '' : ' off'}${left > 0 ? ' cd' : ''}`);
       put(cd, '--v', clamp(left / 7, 0, 1).toFixed(3));

@@ -71,6 +71,7 @@ export function move(g, dt, inp) {
   if (me.st.slow?.until > g.t) v *= 0.6;
   if (me.block) v *= 0.55;
   if (me.zoom > 0.5) v *= 0.6;
+  if (me.charge || me.beam) v *= 0.55;
   if (me.atk && !d.weapon.ranged) v *= 0.82;
   if (!swamp) v *= me.swim ? 0.55 : me.wade ? 0.78 : 1;
   if (me.dance) v *= 1.4;
@@ -177,7 +178,7 @@ export function fight(g, dt, inp) {
   me.comboT -= dt;
 
   // Blokken of richten met de rechtermuisknop
-  const can = !me.dead && !me.horse && !me.swim;
+  const can = !me.dead && !me.horse && !me.swim && !me.away; // away = je wapen vliegt nog rond
   const block = inp.block && can && !me.glide && d.block > 0 && !me.guardBroken && me.dashT <= 0 && !(me.atk && !me.atk.hit);
   if (block && !me.block) { me.blockAt = g.t; g.sound('raise'); }
   me.block = block;

@@ -1,5 +1,6 @@
-// De zestien vaardigheden: vier per class, op toets 1 tot 4. De varianten staan in forms.js.
+// De zestien vaardigheden: vier per class, op toets 1 tot 4. De varianten staan in forms.js, die van je wapen (toets C) in arms.js.
 import { CLASSES, rankUp } from '../data/classes.js';
+import { ARMS, armRank } from '../data/arms.js';
 import { activeRank, skillNow } from './rules.js';
 import { pick, rand } from '../core/util.js';
 import { hurtMob, afflict, chain, meteor, freezeAround } from './combat.js';
@@ -7,6 +8,7 @@ import { view } from './player.js';
 import { summonWolf } from './allies.js';
 import { around, target, spot, shotAt, smoke, stepBehind } from './aimed.js';
 import { FORMS } from './forms.js';
+import { ARM_DO, busy } from './arms.js';
 
 // Elke functie krijgt (g, schade, rang) en geeft false als er niets te doen valt.
 const DO = {
@@ -74,9 +76,13 @@ const DO = {
   dans(g, dmg) { g.me.dance = { n: 10, next: 0, dmg }; g.me.inv = g.t + 1.7; g.sound('blink'); },
 };
 
+/** Plek van de wapenvaardigheid, na de vier van je class. */
+export const ARM = 4;
 export function useSkill(g, i) {
-  const { me, d, p } = g, s = skillNow(p, CLASSES[p.cls].skills[i]), r = activeRank(p, s), act = s.form ? FORMS[s.id][s.form - 1] : DO[s.id];
-  if (me.dead || g.casting || g.locked) return false;
+  const { me, d, p } = g, arm = i === ARM, s = arm ? ARMS[d.kind] : skillNow(p, CLASSES[p.cls].skills[i]);
+  if (me.dead || g.casting || g.locked || (arm && busy(g))) return false;
+  if (!s) { g.popup('Zonder wapen gaat dat niet', '#c9c9c9'); return false; }
+  const r = arm ? armRank(p.level) : activeRank(p, s), act = arm ? ARM_DO[s.id] : s.form ? FORMS[s.id][s.form - 1] : DO[s.id];
   if (!r) { g.popup(`${s.name} leer je op level ${s.at}`, '#c9c9c9'); return false; }
   if (g.cds[i] > 0) return false;
   if (me.mana < s.mana) { g.popup('Niet genoeg mana', '#7a9aff'); g.sound('nope'); return false; }
@@ -86,7 +92,7 @@ export function useSkill(g, i) {
   me.mana -= out?.mana ?? s.mana;
   g.cds[i] = g.cdMax[i] = (out?.cd ?? s.cd) * d.cdMult;
   if (d.powers.has('hourglass') && Math.random() < 0.15) { g.cds[i] = 0.3; g.popup('De zandloper draait om!', '#ffd27a'); }
-  me.cast = 0.4;
+  if (!arm) me.cast = 0.4;
   if (s.id !== 'rook') me.hidden = 0;
   if (s.form) g.tally('forms');
   if (d.powers.has('sand')) { g.fx.ring(me.x, me.y + 0.2, me.z, 4.5, { color: '#ffd27a', time: 0.35, size: 0.3 }); for (const m of around(g, 4.5)) hurtMob(g, m, d.power * 0.7, { kind: 'skill', area: true, knock: 5 }); }
@@ -96,7 +102,7 @@ export function useSkill(g, i) {
 
 export function updateSkills(g, dt) {
   const { me } = g;
-  for (let i = 0; i < 4; i++) g.cds[i] = Math.max(0, g.cds[i] - dt);
+  for (let i = 0; i < g.cds.length; i++) g.cds[i] = Math.max(0, g.cds[i] - dt);
   if (!me.dance) return;
   const k = me.dance;
   k.next -= dt;

@@ -3,7 +3,8 @@ import * as R from '../game/rules.js';
 import * as town from '../game/town.js';
 import * as Q from '../game/quests.js';
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
-import { RARITIES, SETS, SLOTS, STATS, UNIQUES } from '../data/items.js';
+import { ARMS, ARM_STEP, armRank } from '../data/arms.js';
+import { RARITIES, SETS, SLOTS, STATS, UNIQUES, WEAPONS } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
 import { DISH_TIME, FISH, GOODS, RARE, RECIPES, RODS } from '../data/fish.js';
 import * as kitchen from '../game/cooking.js';
@@ -36,7 +37,7 @@ import { button, coin, cost, describe, describeSpoil, dps, ess, meter, num, slot
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
 const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde', huurling: 'Huurling', dorp: 'Het dorp laten groeien' };
-export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['V', 'je huurling'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
+export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['C', 'vaardigheid van je wapen'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['V', 'je huurling'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
 const DOES = { shop: ['Kopen en verkopen', 'kopen'], smith: ['Gear verbeteren, of maken van je buit', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'], hire: ['Inhuren, gear geven en verhalen', 'huur'], town: ['Het dorp laten groeien', 'dorp'], bless: ['Een zegen vragen', 'zegen'], quiz: ['Het raadsel van vandaag', 'raadsel'] };
 
 export class Panels {
@@ -252,9 +253,14 @@ export class Panels {
     const pips = (r) => `<div class="pipsrow">${Array.from({ length: MAX_RANK }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div>`;
     const forms = (s, r) => `<div class="forms">${[s, ...s.forms].map((f, n) => { const open = r >= FORM_RANKS[n]; return `<button class="${R.formOf(p, s) === n ? 'on' : ''}${open ? '' : ' lock'}"${open ? ` data-do="vorm" data-arg="${s.id}:${n}"` : ''} data-tip="${esc(open ? f.text(Math.max(1, r)) : `${f.text(FORM_RANKS[n])} Komt vrij op rang ${FORM_RANKS[n]}.`)}">${f.name}${open ? '' : ` <small>rang ${FORM_RANKS[n]}</small>`}</button>`; }).join('')}</div>`;
     const skill = (base, i) => { const s = R.skillNow(p, base), r = R.activeRank(p, s), can = R.canRank(p, s.id); return `<div class="skillcard${r ? '' : ' off'}"><img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt=""><div><b><kbd>${i + 1}</kbd> ${s.name}</b>${r ? pips(r) : `<small class="bad">Vanaf level ${s.at}</small>`}<p>${s.text(Math.max(1, r))}</p>${can ? `<p class="next">Volgende rang: ${s.text(r + 1)}</p>` : ''}<small>${s.mana} mana, ${num(s.cd * d.cdMult)} tellen afkoelen</small>${r ? forms(base, r) : ''}</div>${can ? `<button class="plus" data-do="rang" data-arg="${s.id}">+</button>` : ''}</div>`; };
+    const arm = (kind) => {
+      const s = ARMS[kind], r = armRank(p.level), next = Math.max(r, 1) * ARM_STEP;
+      return `<div class="skillcard${r ? '' : ' off'}"><img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt=""><div><b><kbd>C</kbd> ${s.name} <em>${WEAPONS[kind].name.toLowerCase()}</em></b>${r ? pips(r) : `<small class="bad">Vanaf level ${s.at}</small>`}<p>${s.text(Math.max(1, r))}</p><small>${s.mana} mana, ${num(s.cd * d.cdMult)} tellen afkoelen.${r && r < MAX_RANK ? ` Wordt vanzelf sterker op level ${next}.` : ''}</small></div></div>`;
+    };
+    const others = Object.entries(ARMS).filter(([k]) => k !== d.kind).map(([k, s]) => `<img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt="${s.name}" data-tip="${esc(`<h4>${s.name}</h4><small>Met een ${WEAPONS[k].name.toLowerCase()}</small><p>${s.text(Math.max(1, armRank(p.level)))}</p>`)}">`).join('');
     const passive = (s) => { const r = R.skillRank(p, s.id); return `<div class="passive"><b>${s.name}</b>${pips(r)}<small>${s.text}</small>${R.canRank(p, s.id) ? `<button class="plus" data-do="rang" data-arg="${s.id}">+</button>` : ''}</div>`; };
     return `<div class="cols"><section><h3>${esc(p.name)}, ${c.name.toLowerCase()} van level ${p.level}</h3><p class="${p.points ? 'gold' : 'dim'}">${p.points} eigenschapspunten over${p.points > 4 ? ' <small>(shift en klik voor 5 tegelijk)</small>' : ''}</p><ul class="stats">${['str', 'agi', 'int', 'vit', 'def'].map(stat).join('')}</ul><dl class="mini long">${more.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl></section>
-      <section><h3>Vaardigheden</h3><p class="${p.skillPoints ? 'gold' : 'dim'}">${p.skillPoints} vaardigheidspunten over</p>${c.skills.map(skill).join('')}<h3>Talenten</h3><div class="passives">${c.passives.map(passive).join('')}</div></section></div>`;
+      <section><h3>Vaardigheden</h3><p class="${p.skillPoints ? 'gold' : 'dim'}">${p.skillPoints} vaardigheidspunten over</p>${c.skills.map(skill).join('')}<h3>Vaardigheid van je wapen</h3>${d.kind ? arm(d.kind) : '<p class="dim">Je hebt nu geen wapen vast.</p>'}<div class="armrow"><span>Met een ander wapen</span>${others}</div><h3>Talenten</h3><div class="passives">${c.passives.map(passive).join('')}</div></section></div>`;
   }
 
   // ---------- Logboek ----------

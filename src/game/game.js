@@ -7,6 +7,7 @@ import { RARITIES } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
 import { MERCS } from '../data/mercs.js';
 import { CLASSES } from '../data/classes.js';
+import { ARMS, ARM_AT } from '../data/arms.js';
 import { Overworld } from '../world/overworld.js';
 import { Dungeon } from '../world/dungeon.js';
 import { VILLAGE, ABYSS, POIS } from '../world/layout.js';
@@ -14,6 +15,7 @@ import { makeModel } from '../gfx/models.js';
 import { TAU, angleDiff, angleTo, clamp, dist, fmt, pick, rand, randInt, smooth, weighted } from '../core/util.js';
 import { newBody, move, fight, recover } from './player.js';
 import { useSkill } from './abilities.js';
+import { clearArms, updateArms } from './arms.js';
 import { updateAllies, setPet, removeAlly, summonWraith } from './allies.js';
 import { makeMob, removeMob, updateMob, separate, wake } from './mobs.js';
 import { updateShots, updateDangers, clearShots, danger, fallingRock } from './shots.js';
@@ -51,8 +53,9 @@ export class Game {
     this.me = this.hero = newBody();
     this.merc = this.trail = null;
     this.buff = {};
-    this.cds = [0, 0, 0, 0];
-    this.cdMax = [1, 1, 1, 1];
+    this.cds = [0, 0, 0, 0, 0]; // vier van je class en één van je wapen
+    this.cdMax = [1, 1, 1, 1, 1];
+    this.arms = [];
     this.shops = {}; this.sold = []; this.shrines = {}; this.giantWait = {}; this.told = new Set();
     this.streak = 0; this.streakT = -99; this.shakeV = 0; this.hitStop = 0; this.fade = 0; this.night = 0; this.abyss = 0; this.hard = 0; this.mods = new Set(); this.embers = 0;
     this.world = world || new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles, terrain });
@@ -277,6 +280,7 @@ export class Game {
   put(x, z, yaw, y) {
     const { me } = this, H = this.world.home, home = this.area === this.world && H.inside(x, z, 0.6);
     if (home && !H.owned) { x = H.front.x; z = H.front.z - 1.8; } // hier stond in een oud spel nog geen huis
+    clearArms(this);
     Object.assign(me, { x, z, vx: 0, vy: 0, vz: 0, px: 0, pz: 0, rush: null, dance: null, atk: null, grounded: true, air: 0, glide: false, plunge: false, high: 0 });
     me.y = me.camY = me.top = this.area.floor(x, z, home ? H.y + 1.6 : y !== undefined ? y + 0.8 : 1e9);
     if (yaw !== undefined) this.look(yaw, 0);
@@ -295,6 +299,7 @@ export class Game {
     for (const e of [...this.drops]) removeDrop(this, e);
     for (const a of this.allies.filter((x) => x.summon)) removeAlly(this, a);
     clearShots(this);
+    clearArms(this);
     stopRoute(this);
     stopFish(this);
     for (const c of this.world.camps) c.on = false;
@@ -684,6 +689,7 @@ export class Game {
     updateDangers(this, dt);
     updateDrops(this, dt);
     updateAllies(this, dt);
+    updateArms(this, dt);
     updateMerc(this, dt);
     updateRoute(this, dt);
     if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.folk.update(dt); updateTown(this, dt); this.world.update(dt, this.t, me, this.night); }
@@ -706,6 +712,7 @@ export class Game {
       seatMercs(this);
       slowTown(this);
       if (this.safe && !p.hire && p.level >= 4 && p.gold >= dayPrice(p, 'dirk') * 1.5 && Math.hypot(me.x, me.z) < 40) this.tip('huurling', 'Achter de smidse zit een groepje huurlingen bij het vuur. Voor goud vechten ze een hele dag met je mee. Vanzelf gaan ze nooit mee.');
+      if (p.level >= ARM_AT && d.kind && !this.safe) this.tip('wapen', `Je ${d.weapon.name.toLowerCase()} heeft een eigen vaardigheid: ${ARMS[d.kind].name}. Druk op C. Elk soort wapen kan iets anders.`);
       const z = this.world.zoneAt(me.x, me.z);
       // Pas na een seconde aan de andere kant telt het, anders springt de naam op de grens heen en weer.
       if (z === this.zone) this.nextZone = null; else if (this.nextZone !== z) this.nextZone = z; else {

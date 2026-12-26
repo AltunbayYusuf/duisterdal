@@ -27,7 +27,7 @@ export function shotAt(g, o, a = 0) {
 }
 
 /** Verschijnt achter een vijand en kijkt hem aan. Geeft terug of er plek was. */
-export function stepBehind(g, m) {
+export function stepBehind(g, m, calm = false) {
   const { me } = g, y = g.area.floor(m.x, m.z, m.base + 1);
   for (const q of [0, 0.6, -0.6, 1.3, -1.3, Math.PI]) {
     const a = m.yaw + Math.PI + q, x = m.x + Math.sin(a) * (m.r + 1.1), z = m.z + Math.cos(a) * (m.r + 1.1);
@@ -36,7 +36,7 @@ export function stepBehind(g, m) {
     me.x = x; me.z = z; me.y = me.camY = g.area.floor(x, z, y + 1);
     me.inv = g.t + 0.4;
     g.look(angleTo(me, m) + Math.PI, 0);
-    smoke(g);
+    if (!calm) smoke(g);
     g.sound('blink');
     return true;
   }
