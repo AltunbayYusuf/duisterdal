@@ -11,7 +11,7 @@ import { drop, updateDrops } from '../src/game/loot.js';
 import { moodFor } from '../src/game/mood.js';
 import { lift } from '../src/game/glide.js';
 import { ZONES, STORY, OUTPOSTS } from '../src/data/zones.js';
-import { GIANT_SPOTS } from '../src/world/layout.js';
+import { GIANT_SPOTS, VILLAGE } from '../src/world/layout.js';
 import { CLASSES, FORM_RANKS } from '../src/data/classes.js';
 import { HARD, MODS } from '../src/data/hard.js';
 import { UNIQUES } from '../src/data/items.js';
@@ -437,6 +437,7 @@ test('een eigen huis: dicht tot je het koopt, daarna is alles binnen te bereiken
     return { inside: spots.filter(([x, z, y]) => H.inside(x, z) && y < H.y + 1.5).length, near: (o) => spots.some(([x, z]) => Math.hypot(x - o.x, z - o.z) < o.r - 0.2) };
   };
   let w = walk();
+  assert.equal(VILLAGE.houses.filter(Boolean).length, 11, 'de andere huizen blijven staan');
   assert.equal(w.inside, 0);
   assert.deepEqual(H.things.map((o) => o.kind), ['huis']);
   assert.ok(w.near(H.things[0]));
