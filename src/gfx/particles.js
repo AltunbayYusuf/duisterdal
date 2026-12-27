@@ -84,6 +84,8 @@ const AIR = {
   schaduw: [260, '#c56bff', 0.06, 0.06, [0.1, 0.7, 0.1], 1.6, 2, 0.9],
   stof: [160, '#d8c8a8', 0.03, 0.03, [0.1, 0.04, 0.1], 0.8, 0.8, 0.5],
   spoor: [240, '#b8ff8a', 0.05, 0.05, [0.2, 0.25, 0.1], 1.6, 1.5, 0.8],
+  zwamstof: [150, '#8ff0e0', 0.05, 0.05, [0.12, 0.16, 0.08], 1.9, 1.8, 0.85],
+  sporen: [620, '#ff9ae8', 0.085, 0.085, [0.5, 0.3, 0.3], 2.2, 2.1, 0.9],
 };
 
 /** Alles wat door de lucht zweeft, getekend op de videokaart in een doos rond de speler. */
@@ -97,7 +99,7 @@ export class Air {
   layer(kind) {
     if (this.layers[kind]) return this.layers[kind];
     const [n, color, w, h, vel, wander, glow, alpha] = AIR[kind];
-    const box = kind === 'regen' ? [26, 18, 26] : ['vuurvlieg', 'blad', 'pluis', 'schaduw', 'spoor'].includes(kind) ? [40, 11, 40] : [30, 16, 30];
+    const box = kind === 'regen' ? [26, 18, 26] : ['vuurvlieg', 'blad', 'pluis', 'schaduw', 'spoor', 'zwamstof', 'sporen'].includes(kind) ? [40, 11, 40] : [30, 16, 30];
     const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1);
     g.index = p.index;
     g.setAttribute('position', p.attributes.position);

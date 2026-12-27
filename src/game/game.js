@@ -40,7 +40,7 @@ import { spare, won } from './ways.js';
 import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 import { ashore, goTo, lightFire } from './lands.js';
-import { air, powers } from '../isles/fights.js';
+import { air, find, powers } from '../isles/fights.js';
 
 export const DAY = 840; // tellen per etmaal
 const CHEST_WAIT = 720, SHRINE_WAIT = 300, HERB_WAIT = 600;
@@ -116,13 +116,15 @@ export class Game {
   gold(x, y, z, n) { drop(this, x, y, z, { type: 'gold', n }); }
   smash(b) {
     if (b.type === 'muur') return this.dungeon && hitWall(this, b);
-    if (!this.dungeon?.smash(b)) return;
+    if (!this.area.smash(b)) return;
+    const own = find('BREAK', b.type); // een eiland bepaalt zelf wat er gebeurt als zijn planten breken
+    if (own) return own(this, b);
     this.sound(b.type === 'pot' ? 'pot' : 'crate', b);
     this.tally('smashed');
     const r = Math.random(), L = this.area.level;
     if (r < 0.45) this.gold(b.x, b.y + 0.5, b.z, randInt(1, 3) + Math.round(L * 0.6)); else if (r < 0.55) drop(this, b.x, b.y + 0.5, b.z, { type: 'hp', n: 1 }); else if (r < 0.62) drop(this, b.x, b.y + 0.5, b.z, { type: 'mana', n: 1 });
   }
-  breakAround(x, z, r) { for (const b of [...(this.dungeon?.breakables || [])]) if (Math.hypot(b.x - x, b.z - z) < r + b.r) this.smash(b); }
+  breakAround(x, z, r) { for (const b of [...this.area.breakables]) if (Math.hypot(b.x - x, b.z - z) < r + b.r) this.smash(b); }
   hitCritter(c) { hitCritter(this, c); }
   // De kamers met een raadsel praten zo met het spel
   explain(kind) { explain(this, kind); }

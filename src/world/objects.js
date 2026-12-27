@@ -144,6 +144,42 @@ export function pinwheel() {
   return g;
 }
 
+/** Springzwam: een dikke hoed op een korte steel. De bovenkant zit op 0,55 meter; squash() laat hem inveren. */
+const SPRING = [
+  [1, 0.4, 1, 0, 0.1, 0, '#f0e2cc', T.SKIN], [1.5, 0.08, 1.5, 0, 0.27, 0, '#ffd8ec', T.GILL, { glow: 0.5, fit: true }],
+  [1.86, 0.2, 1.4, 0, 0.4, 0, '#ff5fa8', T.CAP], [1.4, 0.2, 1.86, 0, 0.4, 0, '#ff5fa8', T.CAP], [1.62, 0.2, 1.62, 0, 0.405, 0, '#ff5fa8', T.CAP], [1.2, 0.1, 1.2, 0, 0.52, 0, '#ff7ab8', T.CAP],
+  ...[[0.5, 0.42], [-0.62, 0.2], [0.1, -0.66], [-0.3, 0.7], [0.7, -0.2], [-0.05, 0.05]].map(([x, z], i) => [0.2 + (i % 3) * 0.05, 0.05, 0.2 + (i % 2) * 0.06, x, i > 4 ? 0.585 : 0.51, z, '#fff4d8', T.PLAIN, { glow: 0.9 }]),
+];
+export function springCap() {
+  const g = new THREE.Group(), m = new THREE.Mesh(sharedGeo(SPRING), solid);
+  let t = 9;
+  m.castShadow = m.receiveShadow = true;
+  g.add(m);
+  g.userData.squash = () => { t = 0; };
+  g.userData.tick = (dt) => {
+    if (t > 1.4) return;
+    t += dt;
+    const k = Math.exp(-t * 4) * Math.cos(t * 17), q = t > 1.4 ? 0 : k;
+    m.scale.set(1 + q * 0.28, 1 - q * 0.62, 1 + q * 0.28);
+  };
+  return g;
+}
+
+/** Stuifzwam: een bol vol sporen die langzaam ademt. Een klap en hij barst. */
+const PUFF = [
+  [1.02, 0.66, 0.8, 0, 0.44, 0, '#b48cd8', T.CAP], [0.8, 0.66, 1.02, 0, 0.44, 0, '#b48cd8', T.CAP], [0.8, 0.92, 0.8, 0, 0.47, 0, '#c4a0e4', T.CAP], [0.5, 0.14, 0.5, 0, 0.05, 0, '#8a74a0', T.SKIN],
+  [0.34, 0.08, 0.34, 0, 0.95, 0, '#6a3a94', T.SKIN], [0.18, 0.06, 0.18, 0, 1, 0, '#c8ff7a', T.PLAIN, { glow: 1.6 }],
+  ...[[0.52, 0.5, 0.1], [-0.52, 0.4, -0.16], [0.12, 0.56, 0.52], [-0.2, 0.34, -0.52], [0.3, 0.72, -0.41], [-0.41, 0.74, 0.22]].map(([x, y, z], i) => [0.13, 0.13 + (i % 2) * 0.05, 0.13, x, y, z, '#e8ff9a', T.PLAIN, { glow: 0.9 }]),
+];
+export function puffball() {
+  const g = new THREE.Group(), m = new THREE.Mesh(sharedGeo(PUFF), solid);
+  m.castShadow = m.receiveShadow = true;
+  g.add(m);
+  g.userData.size = 1;
+  g.userData.tick = (dt, t) => { const b = Math.sin(t * 1.7 + g.position.x) * 0.045, s = g.userData.size; m.scale.set(s * (1 + b), s * (1 - b * 0.8), s * (1 + b)); };
+  return g;
+}
+
 /** Geurkruid: een struikje met lichtgevende bloemen. */
 const HERB = [[0.05, 0.5, 0.05, 0, 0.25, 0, '#4f8a3a', T.BARK], ...[0, 1, 2, 3, 4].flatMap((i) => { const a = i * 1.257, s = Math.sin(a), c = Math.cos(a), h = 0.4 + (i % 3) * 0.12; return [[0.05, h, 0.05, s * 0.16, h / 2, c * 0.16, '#5fa048', T.BARK, { r: [c * 0.35, 0, -s * 0.35] }], [0.3, 0.05, 0.16, s * 0.24, 0.12, c * 0.24, '#6fb84a', T.LEAVES, { r: [0, a + 1.57, 0.4] }], [0.15, 0.15, 0.15, s * 0.3, h + 0.02, c * 0.3, i % 2 ? '#ffd7f0' : '#ff9ad8', T.PLAIN, { glow: 0.9, r: [0.4, a, 0.3] }]]; }), [0.18, 0.18, 0.18, 0, 0.56, 0, '#fff0a8', T.PLAIN, { glow: 1.6, r: [0.5, 0.6, 0.3] }]];
 export const herbModel = () => { const m = new THREE.Mesh(sharedGeo(HERB), solid); m.castShadow = false; m.visible = false; return m; };

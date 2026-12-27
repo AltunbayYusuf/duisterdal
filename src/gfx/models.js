@@ -5,6 +5,7 @@ import { T } from './textures.js';
 import { sharedGeo, shade, blend, rgb } from './build.js';
 import { solid, flash, tinted, ghostly, glowing } from './material.js';
 import { weaponParts, offhandParts } from './gear.js';
+import { myceel, slak } from './models_zwam.js';
 import { clamp, lerp } from '../core/util.js';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -62,6 +63,12 @@ const HATS = {
     [s + 0.3, 0.05, s + 0.3, 0, s + 0.01, 0, c, T.CLOTH], [s + 0.02, 0.24, s + 0.02, 0, s + 0.13, -0.01, shade(c, 1.15), T.CLOTH],
     ...[-1, 1].flatMap((k) => [[0.05, 0.2, s + 0.46, k * (s / 2 + 0.06), s + 0.12, 0.07, c, T.CLOTH, { r: [0, k * -0.34, k * -0.16] }], [0.06, 0.05, s + 0.46, k * (s / 2 + 0.075), s + 0.22, 0.07, '#e8bd4a', T.METAL, { r: [0, k * -0.34, k * -0.16] }]]),
     [s + 0.32, 0.2, 0.05, 0, s + 0.12, -s / 2 - 0.13, c, T.CLOTH, { r: [-0.16, 0, 0] }], [s + 0.32, 0.05, 0.06, 0, s + 0.22, -s / 2 - 0.145, '#e8bd4a', T.METAL, { r: [-0.16, 0, 0] }],
+  ],
+  /** Een paddenstoel op je hoofd: brede rand, lichte lamellen en stippen. */
+  zwam: (s, c = '#d0466c') => [
+    [s + 0.34, 0.04, s + 0.34, 0, s - 0.01, 0, '#fff0d8', T.GILL, { glow: 0.4, fit: true }], [s + 0.5, 0.13, s + 0.28, 0, s + 0.06, 0, c, T.CAP], [s + 0.28, 0.13, s + 0.5, 0, s + 0.06, 0, c, T.CAP], [s + 0.4, 0.12, s + 0.4, 0, s + 0.06, 0, shade(c, 0.94), T.CAP],
+    [s + 0.24, 0.13, s + 0.1, 0, s + 0.18, 0, blend(c, '#ffffff', 0.06), T.CAP], [s + 0.1, 0.13, s + 0.24, 0, s + 0.18, 0, blend(c, '#ffffff', 0.06), T.CAP], [s - 0.08, 0.1, s - 0.08, 0, s + 0.28, 0, blend(c, '#ffffff', 0.12), T.CAP],
+    ...[[0.28, 0.12, 0.13], [-0.3, 0.02, 0.13], [0.06, -0.31, 0.13], [-0.08, 0.3, 0.13], [0.14, 0.17, 0.25], [-0.17, -0.12, 0.25], [0.02, 0.02, 0.34]].map(([x, z, y], i) => [0.09 + (i % 3) * 0.02, 0.03, 0.09 + (i % 2) * 0.03, x, s + y, z, '#fff2dc']),
   ],
   zuidwester: (s, c = '#e8b02e') => [[s + 0.08, 0.22, s + 0.08, 0, s + 0.06, 0, c, T.CLOTH], [s - 0.08, 0.1, s - 0.08, 0, s + 0.2, 0, c, T.CLOTH], [s + 0.22, 0.05, 0.2, 0, s - 0.02, s / 2 + 0.1, shade(c, 0.9), T.CLOTH, { r: [0.25, 0, 0] }], [s + 0.3, 0.05, 0.42, 0, s - 0.1, -s / 2 - 0.17, shade(c, 0.9), T.CLOTH, { r: [-0.5, 0, 0] }], ...[-1, 1].map((k) => [0.2, 0.05, s + 0.16, k * (s / 2 + 0.1), s - 0.05, -0.02, shade(c, 0.9), T.CLOTH, { r: [0, 0, k * -0.4] }])],
 };
@@ -249,6 +256,7 @@ function beast(r, m) {
   if (o.spots) body.push([w + 0.02, h * 0.5, len * 0.3, 0, 0.08, 0.2, dark, T.FUR], [w + 0.02, h * 0.42, len * 0.22, 0, -0.04, -0.36, dark, T.FUR]);
   if (o.mane) body.push([w * 0.3, 0.16, len * 0.8, 0, h / 2 + 0.05, 0.05, dark, T.FUR]);
   if (o.hump) body.push([w * 0.7, 0.36, 0.42, 0, h / 2 + 0.14, -0.05, dark, T.FUR], [w * 0.5, 0.16, 0.26, 0, h / 2 + 0.36, -0.05, dark, T.FUR]);
+  if (m.caps) for (const [x, z, s] of [[0.1, 0.3, 0.26], [-0.12, 0.02, 0.34], [0.08, -0.28, 0.22]]) body.push([0.07, 0.16, 0.07, x, h / 2 + 0.07, z, '#f0e6d8', T.SKIN], [s, 0.1, s, x, h / 2 + 0.18, z, m.caps, T.CAP, { glow: 0.7 }]);
   if (o.wool) body.push([w * 0.82, 0.12, len * 0.86, 0, h / 2 + 0.04, 0, '#ffffff', T.THATCH]);
   if (o.spine) for (let i = 0; i < 5; i++) body.push([0.1, 0.22 - abs(i - 2) * 0.03, 0.14, 0, h / 2 + 0.1, 0.36 - i * 0.2, dark, T.LAVA, { glow: 1, r: [-0.35, 0, 0] }]);
   if (m.saddle) body.push([w + 0.08, 0.1, 0.52, 0, h / 2 + 0.03, 0, '#7a3a22', T.CLOTH], [w * 0.7, 0.14, 0.12, 0, h / 2 + 0.12, 0.26, '#5a2a18', T.BARK], [w * 0.8, 0.2, 0.1, 0, h / 2 + 0.14, -0.27, '#5a2a18', T.BARK], [w + 0.12, h * 0.7, 0.36, 0, 0, 0, '#a83a2a', T.CLOTH]);
@@ -269,7 +277,7 @@ function beast(r, m) {
     if (o.ears === 'long') head.push([0.11, 0.46, 0.07, k * hw * 0.26, hh / 2 + 0.22, -0.06, m.skin, T.FUR, { r: [-0.15, 0, k * -0.1] }], [0.05, 0.34, 0.08, k * hw * 0.26, hh / 2 + 0.22, -0.05, '#e8a8a0', T.FUR, { r: [-0.15, 0, k * -0.1] }]);
     if (o.tusks) head.push([0.06, 0.18, 0.06, k * nw * 0.62, -hh * 0.1, hl / 2 + nl * 0.6, '#f0e6cc', T.BONE, { r: [-0.4, 0, 0] }]);
     if (o.horns) head.push([0.16, 0.08, 0.08, k * (hw / 2 + 0.04), hh / 2 + 0.02, 0, '#e8dcc0', T.BONE], [0.07, 0.16, 0.07, k * (hw / 2 + 0.12), hh / 2 + 0.1, 0, '#e8dcc0', T.BONE]);
-    if (o.antlers) head.push([0.05, 0.42, 0.05, k * 0.12, hh / 2 + 0.2, -0.06, dark, T.BONE, { r: [-0.3, 0, k * -0.4] }], [0.04, 0.24, 0.04, k * 0.28, hh / 2 + 0.36, -0.02, dark, T.BONE, { r: [0.5, 0, k * -0.2] }], [0.04, 0.2, 0.04, k * 0.18, hh / 2 + 0.22, 0.06, dark, T.BONE, { r: [0.9, 0, 0] }]);
+    if (o.antlers) head.push([0.05, 0.42, 0.05, k * 0.12, hh / 2 + 0.2, -0.06, dark, T.BONE, { r: [-0.3, 0, k * -0.4], glow }], [0.04, 0.24, 0.04, k * 0.28, hh / 2 + 0.36, -0.02, dark, T.BONE, { r: [0.5, 0, k * -0.2], glow }], [0.04, 0.2, 0.04, k * 0.18, hh / 2 + 0.22, 0.06, dark, T.BONE, { r: [0.9, 0, 0], glow }], ...(m.glow ? [[0.04, 0.3, 0.04, k * 0.36, hh / 2 + 0.56, 0.02, dark, T.BONE, { r: [0.2, 0, k * 0.3], glow }], [0.04, 0.24, 0.04, k * 0.22, hh / 2 + 0.52, -0.1, dark, T.BONE, { r: [-0.5, 0, k * -0.1], glow }]] : []));
     if (o.fire || m.look === 'wolf' || m.look === 'bear') head.push([0.04, 0.08, 0.04, k * nw * 0.32, -hh * 0.18 - nh / 2 - 0.02, hl / 2 + nl * 0.75, '#fff8e8', T.BONE]);
   }
   r.joint('head', 0, up > 0.3 ? up + 0.14 : up + 0.02, up > 0.3 ? 0.12 : 0.24, head, nk);
@@ -350,8 +358,15 @@ function spider(r, m) {
 }
 
 function flyer(r, m) {
-  const harpy = m.look === 'harpy', mos = m.look === 'mosquito';
-  if (harpy) {
+  const harpy = m.look === 'harpy', mos = m.look === 'mosquito', moth = m.look === 'moth';
+  if (moth) {
+    const pale = blend(m.cloth, '#ffffff', 0.45);
+    r.joint('trunk', 0, 0, 0, [[0.34, 0.34, 0.46, 0, 0, 0, m.skin, T.FUR], [0.5, 0.26, 0.24, 0, 0.05, 0.16, '#ffffff', T.FUR], [0.3, 0.28, 0.24, 0, 0.06, 0.34, m.skin, T.FUR], ...[-1, 1].flatMap((k) => [[0.13, 0.15, 0.09, k * 0.12, 0.08, 0.43, '#2a1a4a', T.CRYSTAL, { glow: 0.35 }], [0.03, 0.4, 0.13, k * 0.14, 0.34, 0.42, m.cloth, T.FEATHER, { r: [0.5, 0, k * -0.45] }]])]);
+    r.joint('tail', 0, -0.02, -0.2, [[0.3, 0.3, 0.3, 0, -0.02, -0.12, m.skin, T.FUR], [0.27, 0.27, 0.14, 0, -0.05, -0.32, m.cloth, T.FUR], [0.23, 0.23, 0.16, 0, -0.08, -0.46, m.skin, T.FUR], [0.15, 0.15, 0.14, 0, -0.11, -0.59, m.cloth, T.FUR]], r.j.trunk);
+    for (const k of [-1, 1]) r.joint(k < 0 ? 'wL' : 'wR', k * 0.12, 0.12, 0, [[0.98, 0.03, 0.62, k * 0.5, 0, 0.16, m.cloth, T.CAP], [0.3, 0.034, 0.7, k * 0.98, 0, 0.26, pale, T.CAP], [0.68, 0.03, 0.5, k * 0.4, -0.01, -0.38, pale, T.CAP], [0.2, 0.034, 0.34, k * 0.74, -0.01, -0.5, m.cloth, T.CAP], [0.3, 0.05, 0.3, k * 0.66, 0, 0.2, '#ffe08a', T.PLAIN, { glow: 1.3 }], [0.14, 0.06, 0.14, k * 0.66, 0, 0.2, '#3a1a5a'], [0.18, 0.05, 0.18, k * 0.46, -0.01, -0.4, '#8ff0e0', T.PLAIN, { glow: 1.2 }]], r.j.trunk);
+    r.mesh([-1, 1].flatMap((k) => [0.14, 0, -0.14].map((z) => [0.04, 0.24, 0.04, k * 0.12, -0.22, z, m.cloth, T.PLAIN, { r: [z * 2, 0, k * 0.3] }])), r.j.trunk);
+    r.light = '#c8a8ff';
+  } else if (harpy) {
     r.joint('trunk', 0, 0, 0, [[0.4, 0.56, 0.3, 0, 0, 0, m.cloth, T.FEATHER], [0.32, 0.24, 0.32, 0, 0.2, 0.02, m.skin, T.SKIN], [0.36, 0.38, 0.36, 0, 0.52, 0.03, m.skin, T.SKIN], [0.42, 0.3, 0.2, 0, 0.6, -0.14, '#8a2f3a', T.FEATHER], [0.42, 0.12, 0.42, 0, 0.74, 0.02, '#8a2f3a', T.FEATHER], [0.07, 0.07, 0.03, -0.09, 0.54, 0.22, '#ffe14a', T.PLAIN, { glow: 1.2 }], [0.07, 0.07, 0.03, 0.09, 0.54, 0.22, '#ffe14a', T.PLAIN, { glow: 1.2 }], [0.08, 0.08, 0.12, 0, 0.44, 0.25, '#e8a03a', T.BONE], [0.5, 0.08, 0.5, 0, -0.34, -0.26, m.cloth, T.FEATHER, { r: [0.5, 0, 0] }]]);
     for (const k of [-1, 1]) {
       r.joint(k < 0 ? 'wL' : 'wR', k * 0.18, 0.2, -0.04, [[0.72, 0.07, 0.46, k * 0.38, 0, -0.04, m.cloth, T.FEATHER], [0.6, 0.05, 0.32, k * 0.92, 0, -0.1, blend(m.cloth, '#ffffff', 0.3), T.FEATHER]], r.j.trunk);
@@ -369,7 +384,7 @@ function flyer(r, m) {
   r.eye = 0.2 * r.scale;
   r.low = harpy ? 0.7 : 0.35;
   r.animate = (a) => {
-    const flap = harpy ? sin(a.t * (a.dive ? 3 : 9) + r.phase) * 0.75 + (a.dive ? 0.5 : 0) : sin(a.t * 70 + r.phase) * 0.6;
+    const flap = harpy ? sin(a.t * (a.dive ? 3 : 9) + r.phase) * 0.75 + (a.dive ? 0.5 : 0) : moth ? sin(a.t * (a.dive ? 5 : 15) + r.phase) * 0.8 + (a.dive ? 0.6 : 0.12) : sin(a.t * 70 + r.phase) * 0.6;
     r.j.wL.rotation.z = -flap;
     r.j.wR.rotation.z = flap;
     const at = a.atk > 0 ? sin(min01(a.atk) * PI) : 0;
@@ -538,16 +553,16 @@ function snake(r, m) {
 }
 
 function worm(r, m) {
-  const c = m.skin;
+  const c = m.skin, root = m.look === 'wortel', hide = root ? T.BARK : T.SCALE;
   let p = r.body, y = -0.5;
   for (let i = 0; i < 5; i++) {
     const w = 0.94 - i * 0.05;
-    p = r.joint(`s${i}`, 0, y, 0, [[w, 0.62, w, 0, 0.28, 0, i % 2 ? shade(c, 0.88) : c, T.SCALE], [w + 0.08, 0.12, w + 0.08, 0, 0.5, 0, shade(c, 0.7), T.SCALE], [0.1, 0.22, 0.1, 0, 0.34, -w / 2 - 0.05, m.cloth, T.BONE, { r: [-0.6, 0, 0] }]], p);
+    p = r.joint(`s${i}`, 0, y, 0, [[w, 0.62, w, 0, 0.28, 0, i % 2 ? shade(c, 0.88) : c, hide], [w + 0.08, 0.12, w + 0.08, 0, 0.5, 0, shade(c, 0.7), hide], ...(root ? [[0.12, 0.12, 0.5, (i % 2 ? 1 : -1) * w * 0.4, 0.3, -w * 0.5, shade(c, 0.8), T.BARK, { r: [0.5, i % 2 ? -0.7 : 0.7, 0] }], [0.34, 0.09, 0.34, (i % 2 ? -1 : 1) * w * 0.56, 0.38, 0.12 * i, ['#ff9ad8', '#8ff0e0', '#ffb86a'][i % 3], T.CAP, { glow: 0.7 }]] : [[0.1, 0.22, 0.1, 0, 0.34, -w / 2 - 0.05, m.cloth, T.BONE, { r: [-0.6, 0, 0] }]])], p);
     y = 0.56;
   }
-  const mouth = [[0.66, 0.1, 0.66, 0, 0.56, 0, m.cloth, T.SKIN], [0.4, 0.06, 0.4, 0, 0.62, 0, '#2a0c0c']];
+  const mouth = [[0.66, 0.1, 0.66, 0, 0.56, 0, m.cloth, T.SKIN, { glow: root ? 0.5 : 0 }], [0.4, 0.06, 0.4, 0, 0.62, 0, root ? '#e8ffa8' : '#2a0c0c', T.PLAIN, { glow: root ? 1.5 : 0 }]];
   r.mesh(mouth, p);
-  for (let i = 0; i < 8; i++) { const q = (i / 8) * PI * 2; r.joint(`m${i}`, cos(q) * 0.38, 0.56, sin(q) * 0.38, [[0.12, 0.36, 0.12, 0, 0.16, 0, '#f4e8c8', T.BONE]], p); }
+  for (let i = 0; i < 8; i++) { const q = (i / 8) * PI * 2; r.joint(`m${i}`, cos(q) * 0.38, 0.56, sin(q) * 0.38, root ? [[0.17, 0.5, 0.17, 0, 0.2, 0, shade(c, 0.9), T.BARK], [0.1, 0.34, 0.1, cos(q) * -0.06, 0.56, sin(q) * -0.06, shade(c, 0.74), T.BARK, { r: [sin(q) * -0.35, 0, cos(q) * 0.35] }]] : [[0.12, 0.36, 0.12, 0, 0.16, 0, '#f4e8c8', T.BONE]], p); }
   r.height = 2.6 * r.scale;
   r.radius = 0.6 * r.scale;
   r.eye = 2 * r.scale;
@@ -646,7 +661,7 @@ function dragon(r, m) {
   };
 }
 
-const KINDS = { humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
+const KINDS = { myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
 
 export function makeModel(model) {
   const r = new Rig(model);

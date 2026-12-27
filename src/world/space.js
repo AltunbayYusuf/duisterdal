@@ -6,6 +6,7 @@ export class Space {
     this.map = new Map();
     this.stamp = 0;
     this.firm = null; // grond voor wie niet over een afgrond mag; in een kerker is die daar zo hoog als een muur
+    this.roof = null; // hoogte van het plafond, voor wie een hoofd heeft dat hij kan stoten (e.head)
   }
 
   /** c: { x, z, r } of { x, z, hw, hd, rot } met top en (optioneel) bottom. */
@@ -76,15 +77,17 @@ export class Space {
     let bumped = false;
     for (let s = 0; s < n; s++) {
       const r = Math.min(e.r, 0.9), lim = e.y + step, q = r * 0.62;
+      const x0 = e.x, z0 = e.z, top = e.head && this.roof ? Math.min(e.y + e.head, this.roof(x0, z0) - 0.3) : -99, low = (x, z) => top > -99 && this.roof(x, z) < top; // boven een deur is de muur gewoon dicht
       let nx = e.x + dx / n, nz = e.z + dz / n;
-      if (dx) { const ex = nx + Math.sign(dx) * r; if (ground(ex, e.z - q) > lim || ground(ex, e.z) > lim || ground(ex, e.z + q) > lim) { nx = e.x; bumped = true; } }
-      if (dz) { const ez = nz + Math.sign(dz) * r; if (ground(nx - q, ez) > lim || ground(nx, ez) > lim || ground(nx + q, ez) > lim) { nz = e.z; bumped = true; } }
+      if (dx) { const ex = nx + Math.sign(dx) * r; if (ground(ex, e.z - q) > lim || ground(ex, e.z) > lim || ground(ex, e.z + q) > lim || low(ex, e.z)) { nx = e.x; bumped = true; } }
+      if (dz) { const ez = nz + Math.sign(dz) * r; if (ground(nx - q, ez) > lim || ground(nx, ez) > lim || ground(nx + q, ez) > lim || low(nx, ez)) { nz = e.z; bumped = true; } }
       e.x = nx;
       e.z = nz;
       this.near(e.x, e.z, fit + 0.01, (c) => {
         if (c.top <= lim || c.bottom >= e.y + (e.h || 1.7)) return;
         if (this.push(e, c, fit)) bumped = true;
       });
+      if (ground(e.x, e.z) > lim && ground(x0, z0) <= lim) { e.x = x0; e.z = z0; bumped = true; } // een voorwerp duwt niemand een muur in
     }
     return bumped;
   }

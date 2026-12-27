@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/game/rules.js';
 import { ZONES, WORLD } from '../src/data/zones.js';
+import { SET_TYPES } from '../src/data/items.js';
 import { BOSSES } from '../src/data/mobs.js';
 import { TRICKS_NEEDED, WAYS, WAY_IDS, allStars, stars } from '../src/data/ways.js';
 import { hurtMob, hurtPlayer } from '../src/game/combat.js';
@@ -19,6 +20,7 @@ const step = (g, inp = {}) => g.update(DT, { mx: 0, mz: 0, yaw: g.me.yaw, pitch:
 /** Een sterke held bij de baas van dit gebied, zonder de rest van de kerker. De baas doet geen schade, maar vecht wel. */
 function meet(zone, { cls = 'krijger', p = R.newPlayer(cls) } = {}) {
   while (p.level < ZONES[zone].dungeon.bossLevel) R.addXp(p, 5000);
+  for (const type of SET_TYPES) p.gear[type] ||= R.makeItem(p.level, 'zeldzaam', { type });
   const g = new Game({ stage, player: p, ui, world });
   g.buildDungeon(zone, ZONES[zone].dungeon, {});
   const b = g.mobs.find((m) => m.boss), D = g.dungeon, k = D.trick;
@@ -101,6 +103,12 @@ const PLAY = {
     if (!lit && k.list[g.target?.i]?.bright.visible) press(g);
     return go(g, { x: q.x - Math.sin(q.a) * 1.7, z: q.z - Math.cos(q.a) * 1.7 }, q, 0.8)[0];
   },
+  wortel(g, b, k) {
+    // Bij de dichtstbijzijnde knoop gaan staan, en pas slaan als het licht er is
+    const i = [0, 1, 2, 3].sort((x, y) => dist(g.me, k.spots[x]) - dist(g.me, k.spots[y]))[0], [inp, there] = go(g, k.spots[i], k.spots[i]);
+    if (there && k.list[i].hot.visible) press(g, i);
+    return inp;
+  },
 };
 
 test('elke eindbaas heeft een list die je echt kunt uitvoeren, in elke fase', () => {
@@ -108,9 +116,8 @@ test('elke eindbaas heeft een list die je echt kunt uitvoeren, in elke fase', ()
     const { g, b, p, k } = meet(zone, { cls }), at = `${zone} (${cls})`, kind = WAYS[b.kind].trick;
     assert.equal(k.kind, kind);
     for (let n = 1; n <= TRICKS_NEEDED; n++) {
-      const hp = b.hp;
-      let t = 0;
-      for (; t < 75 && (b.tricks || 0) < n; t += DT) { care(g, b); step(g, PLAY[kind](g, b, k)); }
+      let hp = b.hp, t = 0;
+      for (; t < 75 && (b.tricks || 0) < n; t += DT) { care(g, b); hp = b.hp; step(g, PLAY[kind](g, b, k)); }
       assert.equal(b.tricks, n, `${at}: list ${n} lukt niet binnen 75 tellen (fase ${b.phase})`);
       assert.ok(b.hp < hp && b.hp > hp - b.maxHp * 0.15, `${at}: ${hp} naar ${b.hp}`);
       assert.ok(b.st.stun?.until > g.t && k.rest > 0, `${at}: hij hoort versuft te zijn`);

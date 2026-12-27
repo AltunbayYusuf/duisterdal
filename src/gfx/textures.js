@@ -111,6 +111,15 @@ const DRAW = {
   WATER: (x, y) => { const c = cells(x, y, 7, 94); return c.edge < 0.7 ? [1.25, 1.35, 1.35, 0.8] : g(0.74 + 0.2 * soft(x, y, 4, 95), 0.9); },
   /** Vallend water of licht: strepen die naar beneden lopen. */
   FALL: (x, y) => { const n = h(x, (y + (h(x, 0, 96) * 16 | 0)) >> 2, 97); return n > 0.8 ? g(1.35, 0.75) : g(0.66 + 0.4 * n, 0.88); },
+  // ---------- Voor Zwamwoud ----------
+  /** Lamellen onder een hoed: stralen vanuit het midden. */
+  GILL: (x, y) => { const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), a = Math.abs(Math.sin(Math.atan2(dy, dx) * 10)); return r < 1.8 ? g(0.62) : g(0.6 + 0.46 * a - (r > 8.6 ? 0.1 : 0)); },
+  /** De huid van een paddenstoel: glad, met zachte vlekken. */
+  CAP: (x, y) => { const c = cells(x, y, 4, 100), v = 0.84 + 0.12 * soft(x, y, 4, 101) + 0.04 * h(x, y, 102); return g(c.edge > 5.2 ? v * 1.18 : v); },
+  /** Witte zwamdraden die door donkere grond kruipen. */
+  MYCEL: (x, y) => { const c = cells(x, y, 7, 103), n = soft(x, y, 4, 104); return c.edge < 0.62 ? g(1.06 + 0.12 * n, 0.95) : c.edge < 1.4 ? g(0.86 + 0.08 * n) : g(0.7 + 0.18 * n + 0.06 * h(x, y, 105)); },
+  /** Dezelfde draden met niets ertussen, als een vlies. */
+  LACE: (x, y) => { const c = cells(x, y, 6, 106); return g(c.edge < 0.9 ? 1.1 : 0.8, c.edge < 0.9 ? 1 : 0); },
 };
 const SKULL = ['.XXXXX..', 'XXXXXXX.', 'X..X..X.', 'X..X..X.', 'XXX.XXX.', '.XXXXX..', '.X.X.X..', '........'];
 const BOOK = [[0.62, 0.16, 0.13], [0.16, 0.3, 0.52], [0.2, 0.42, 0.24], [0.56, 0.4, 0.16], [0.38, 0.2, 0.46], [0.5, 0.46, 0.4]];

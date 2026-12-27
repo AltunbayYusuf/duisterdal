@@ -9,7 +9,7 @@ import { onKill } from './quests.js';
 import { updateDoom } from './forms.js';
 import { hurtMerc, mercKill } from './merc.js';
 import { begs, finish } from './ways.js';
-import { factor, powers } from '../isles/fights.js';
+import { died, factor, powers } from '../isles/fights.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
 
@@ -207,6 +207,7 @@ export function killMob(g, m) {
   if (d.powers.has('souls')) { g.heal(d.maxHp * 0.08); g.mana(d.maxMana * 0.08); }
   if (d.powers.has('frenzy')) g.setBuff('haste', 5, 0.25);
   powers(g, 'kill', m);
+  died(g, m);
   if (d.powers.has('pyro') && has(g, m, 'burn')) for (const n of g.mobs) if (!n.dead && dist(n, m) < 4.5) afflict(g, n, 'burn', 3, m.st.burn.dps, true);
   if (d.powers.has('spread') && has(g, m, 'poison')) { g.fx.ring(m.x, m.y + 0.4, m.z, 5, { color: '#9be05a', time: 0.4, size: 0.2 }); for (const n of g.mobs) if (!n.dead && !n.buried && dist(n, m) < 5) { if (!n.awake) wake(g, n); afflict(g, n, 'poison', 5, m.st.poison.dps, true); } }
   if (d.powers.has('shatter') && has(g, m, 'freeze')) g.after(0.04, () => blast(g, m.x, m.y + 0.7, m.z, 3.4, d.dmg * 1.1, 'ice', { each: (n) => afflict(g, n, 'freeze', 1.3) }));
@@ -251,7 +252,7 @@ export function hurtPlayer(g, raw, level, o = {}) {
       o = { ...o, hit: null, soft: true };
     }
   }
-  let dmg = o.kind === 'fall' ? Math.round(raw) : dot ? Math.max(1, Math.round(raw * R.damageTakenFactor(level, p.level) * d.takenMult * (1 - R.armorReduction(d.armor, level) * 0.6))) : R.incomingDamage(raw * rand(0.9, 1.1), level, p, d);
+  let dmg = o.kind === 'fall' ? Math.round(raw) : dot ? R.dotDamage(raw, level, p, d) : R.incomingDamage(raw * rand(0.9, 1.1), level, p, d);
   if (g.buff.guard) dmg = Math.round(dmg * (1 - g.buff.guard.v));
   dmg *= factor(g, 'take', o.from);
   if (d.manashield && me.mana > 5) { const part = Math.min(dmg * (d.manashield / 100), me.mana * 1.5); dmg -= Math.round(part); me.mana -= part / 1.5; }

@@ -160,7 +160,7 @@ test('varen: heen en terug, bewaren onderweg, doodgaan en met een poort weer ter
 test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het grote vuur', () => {
   for (const isle of ISLES) {
     const { id } = isle, zone = ZONES[id], land = LANDS[id], g = start('krijger', zone.levels[0] + 1), { p, me } = g;
-    for (const prev of ISLES.slice(0, ISLES.indexOf(isle))) p.vuren.push(prev.id);
+    for (const prev of ISLES.slice(0, ISLES.indexOf(isle))) { p.vuren.push(prev.id); p.quests.done.push(...Object.keys(prev.quests)); }
     const care = () => { g.d.maxHp = me.hp = LIFE; me.inv = 1e9; g.weather = { kind: 'helder', left: 99 }; };
     // Op een vrije plek naast iets of iemand gaan staan, en ernaar kijken
     const beside = (o, far = 1.6) => {
@@ -174,7 +174,20 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
     const does = {
       visit: () => { if (g.world.land.id !== id) { sail(g, id); play(g, CROSSING + 1, care); } const s = g.stoneOf(id); beside(s, 3); },
       kill: (goal) => { for (let i = 0; i < goal.n; i++) kill(goal.mobs[i % goal.mobs.length]); },
-      find: (goal) => { const o = land.pois.find((q) => q.name === goal.poi); g.put(o.x, o.z); play(g, 1.2, care); },
+      find: (goal) => {
+        const o = land.pois.find((q) => q.name === goal.poi), ground = g.world.terrain.height(o.x, o.z);
+        g.put(o.x, o.z);
+        play(g, 1.2, care);
+        if (!goal.high) return;
+        // Hier moet je bovenop staan: beneden telt niet, op het hoogste punt wel
+        const tops = [];
+        for (let a = 0; a < 6.28; a += 0.2) for (let r = 0; r < o.r; r += 0.5) { const x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r; tops.push([x, z, g.world.space.floorAt(x, z, 99)]); }
+        const [x, z, y] = tops.sort((a, b) => b[2] - a[2])[0], [q] = Object.keys(p.quests.active).filter((i) => QUESTS[i].goals.includes(goal));
+        assert.ok(!Q.isReady(p, q) && y - ground > goal.high + 0.5, `${q}: ${(y - ground).toFixed(1)} meter hoog`);
+        g.put(x, z, undefined, y);
+        play(g, 0.5, care);
+      },
+      barst: (goal) => { for (let i = 0; i < goal.n; i++) g.smash(g.world.breakables[0]); },
       chest: (goal) => { for (const c of g.world.interact.filter((o) => o.kind === 'chest').slice(0, goal.n)) g.openChest(c); },
       rune: () => { for (const r of g.world.interact.filter((o) => o.kind === 'rune')) { g.target = r; g.interact(); } },
       giant: (goal) => { kill(goal.id, { giant: true, boss: true }); },

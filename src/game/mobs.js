@@ -17,7 +17,7 @@ const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth
 
 export function makeMob(g, kind, x, z, o = {}) {
   const giant = GIANTS[kind], base = MOBS[giant?.base] || MOBS[kind];
-  const def = BOSSES[kind] || (giant ? { ...base, ...giant, dmg: base.dmg * 1.15, range: base.range * giant.scale * 0.8 + 0.8, model: { ...base.model, scale: (base.model.scale || 1) * giant.scale }, ai: base.ai?.fly ? { fly: base.ai.fly } : {} } : base);
+  const def = BOSSES[kind] || (giant ? { ...base, ...giant, dmg: base.dmg * 1.15, range: base.range * giant.scale * 0.8 + 0.8, model: { ...base.model, ...giant.look, scale: (base.model.scale || 1) * giant.scale }, ai: base.ai?.fly ? { fly: base.ai.fly } : {} } : base);
   const boss = !!(BOSSES[kind] || giant), level = Math.max(1, Math.round(o.level || 1));
   const elite = o.elite ? shuffle(Object.values(ELITE)).slice(0, level > 14 ? 2 : 1) : null;
   const scale = (def.model.scale || 1) * (elite ? 1.22 : o.tiny ? 0.8 : 1);
@@ -287,6 +287,7 @@ function think(g, m, dt) {
 
   if (special(g, m, dt, D)) return;
   m.dive = 0;
+  if (m.task) { if (m.task(dt)) return; m.task = null; m.leap = 0; } // even iets anders te doen dan vechten
   const ang = angleTo(m, me), near = Math.abs(me.y - m.base) < (g.dungeon ? Math.min(2, m.h + 0.6) : m.h + 1);
 
   if (m.atk) {

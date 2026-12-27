@@ -83,7 +83,8 @@ test('de kamer vecht mee vanaf fase 2, en waarschuwt altijd eerst', () => {
     assert.ok(seen.size >= 4, `${zone}: de kamer deed maar ${seen.size} dingen in 24 tellen`);
     for (const e of seen.values()) {
       assert.ok(e.wait > 0.85, `${zone}: maar ${e.wait.toFixed(2)} tel om weg te stappen`);
-      assert.ok(e.name && e.dmg > 0 && e.dmg < b.dmg * 1.2, `${zone}: ${e.name} ${e.dmg}`);
+      const sign = e.name === 'een stuifzwam'; // de kring zelf doet niets: de klap komt van de zwam (test/zwam.test.js)
+      assert.ok(e.name && (sign ? !e.dmg : e.dmg > 0) && e.dmg < b.dmg * 1.2, `${zone}: ${e.name} ${e.dmg}`);
       if (e.shape === 'circle') assert.ok(D.open(e.x, e.z), `${zone}: een vlek in de muur`);
     }
     assert.equal(heard.filter((x) => x === roomOf(b.kind).say).length, 1, `${zone}: de waarschuwing komt één keer`);

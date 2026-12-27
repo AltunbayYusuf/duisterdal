@@ -109,6 +109,10 @@ const SOUNDS = {
   meeuwen: (s) => { for (const [at, f] of [[0, 1500], [0.3, 1420], [0.62, 1560], [1.3, 1240], [1.55, 1190]]) s.tone(f, f * 0.7, 0.24, { type: 'triangle', v: 0.09, at, vib: 12 }); s.noise(1.6, { type: 'bandpass', f: 500, to: 260, q: 0.7, v: 0.4, a: 0.5 }); },
   kanon: (s) => { s.noise(0.08, { f: 5200, to: 1200, v: 0.8 }); s.noise(1.2, { f: 1000, to: 45, v: 0.95, at: 0.02 }); s.tone(96, 24, 0.8, { type: 'sine', v: 0.8 }); s.noise(1.6, { f: 300, to: 60, v: 0.35, at: 0.35, a: 0.2 }); },
   zang: (s) => { for (const [f, at, d] of [[587, 0, 0.9], [698, 0.55, 0.9], [880, 1.1, 1.3], [784, 1.8, 0.9]]) { s.tone(f * 0.94, f, d, { type: 'sine', v: 0.15, vib: 6, a: 0.2, at }); s.tone(f * 1.49, f * 1.5, d, { type: 'sine', v: 0.06, vib: 5, a: 0.3, at: at + 0.05 }); } },
+  /** Een springzwam, een stuifzwam, en de zucht van iets heel ouds onder de grond. */
+  boing: (s) => { s.tone(150, 620, 0.2, { type: 'sine', v: 0.34 }); s.tone(300, 1180, 0.16, { type: 'triangle', v: 0.1, at: 0.02 }); s.tone(620, 420, 0.3, { type: 'sine', v: 0.12, at: 0.18, vib: 18 }); s.noise(0.1, { f: 500, to: 160, v: 0.4 }); },
+  poef: (s) => { s.noise(0.06, { f: 900, to: 300, v: 0.7 }); s.noise(0.9, { type: 'bandpass', f: 900, to: 260, q: 0.8, v: 0.5, a: 0.02 }); s.tone(210, 70, 0.22, { type: 'sine', v: 0.4 }); },
+  zucht: (s) => { s.noise(2.2, { type: 'bandpass', f: 260, to: 120, q: 2, v: 0.8, a: 0.7 }); for (const f of [55, 82, 110]) s.tone(f, f * 0.88, 2.2, { type: 'sawtooth', v: 0.09, lp: 420, vib: 4, a: 0.5 }); },
   golf: (s) => { s.noise(4.4, { f: 380, to: 1100, v: 0.8, a: 1.6 }); s.noise(3.4, { type: 'bandpass', f: 1400, to: 3000, q: 0.6, v: 0.35, a: 1.4, at: 0.9 }); s.tone(55, 41, 3.6, { type: 'sine', v: 0.4, a: 1 }); },
   // Het dorp
   klok: (s) => { for (const [f, v] of [[262, 0.3], [524, 0.16], [629, 0.12], [786, 0.08], [1048, 0.05]]) s.tone(f, f * 0.997, 2.6, { type: 'sine', v }); s.noise(0.04, { ...SHARP, f: 2200, v: 0.12 }); },

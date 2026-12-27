@@ -13,10 +13,11 @@ import { placeHarbour } from './ship.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
-import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel, crossMark, beacon, lever } from './objects.js';
+import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel, crossMark, beacon, lever, springCap, puffball } from './objects.js';
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
+const REGROW = 40; // zoveel seconden duurt het voor een kapotte stuifzwam weer opkomt
 const key = (i, j) => (i + 50) * 1000 + j + 50;
 
 // Kleuren per ondergrond: twee tinten waartussen de ruis kiest.
@@ -39,6 +40,7 @@ const UVS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 const TUFTS = { weide: ['#6fb044', '#8fb84c'], bos: ['#3f7a32', '#4f8a3a'], moeras: ['#74843e', '#8a9044'], woestijn: ['#c9b060', '#b89a50'], schaduw: ['#8a5fd0', '#5f8fb0'], ...looks('tufts') };
 /** Hoe dicht het gras staat per gebied, en hoeveel riet er in het water groeit. */
+const GLEAM = { schaduw: 0.25, ...looks('gleam') }; // gras dat zelf een beetje licht geeft
 const LUSH = { weide: 0.34, bos: 0.24, moeras: 0.3, schaduw: 0.24, ...looks('lush') }, REED = { weide: 0.07, bos: 0.07, moeras: 0.3, woestijn: 0.07 };
 // Een eiland zonder dorp heeft ook geen eigen huis en geen bouwplannen.
 const NO_HOME = { owned: false, x: 1e6, z: 1e6, y: 0, inside: () => false, bare: () => false, set() {}, update() {} };
@@ -66,6 +68,9 @@ export class Overworld {
     this.smoke = [];
     this.moving = [];
     this.winds = [];
+    this.springs = [];
+    this.breakables = [];
+    this.regrow = [];
     this.radius = radius;
     this.rng = mulberry(2026);
     this.placeAll();
@@ -110,7 +115,7 @@ export class Overworld {
     for (const [sx, sy, sz] of site.smoke) { const [ax, az] = at(sx, sz); this.smoke.push([ax, y + sy, az]); }
     for (const c of site.cooks) { const [cx, cz] = at(c.x, c.z); this.thing({ kind: 'kook', x: cx, y, z: cz, r: 2.9, label: 'Koken' }); }
     for (const c of site.chests) { const [cx, cz] = at(c.x, c.z); this.addChest(cx, cz, c.rot + (q * Math.PI) / 2, c.y === null ? undefined : y + c.y, o); }
-    for (const m of site.moving) { const [mx, mz] = at(m.x, m.z); this.addMoving(m.kind, mx, y + (m.y || 0), mz, (q * Math.PI) / 2 + (m.rot || 0), o); }
+    for (const m of site.moving) { const [mx, mz] = at(m.x, m.z); this.addMoving(m.kind, mx, y + (m.y || 0), mz, (q * Math.PI) / 2 + (m.rot || 0), { ...o, power: m.power, y: y + (m.y || 0) }); }
     return { x, y, z, at };
   }
 
@@ -132,6 +137,8 @@ export class Overworld {
     else if (kind === 'beam') g = lightBeam();
     else if (kind === 'shrine') { g = shrineOrb(); g.userData.y = y; this.thing({ kind: 'shrine', id: `${this.tag}s${Math.round(x)}_${Math.round(z)}`, x, y: y - 1, z, r: 3, mesh: g, label: 'Raak het altaar aan' }); }
     else if (kind === 'seals') { g = seals(STORY.slice(0, 6).map((k) => ZONES[k].dungeon.light)); g.userData.set([]); this.seals = g; }
+    else if (kind === 'veer') return this.addSpring(x, z, o);
+    else if (kind === 'stuif') return this.addPuff(x, z, y);
     else if (kind === 'baken') g = this.beacon = beacon();
     else if (kind === 'vuur') { g = this.lever = lever(); this.thing({ kind: 'vuur', id: this.land.id, x, y, z, r: 3, label: 'Steek het grote vuur aan' }); }
     else if (kind === 'horse') { const r = horseModel(); g = r.group; g.userData.tick = (dt, t) => r.animate({ t, walk: 0, move: 0, atk: 0, graze: Math.max(0, Math.sin(t * 0.4)) }); this.space.add({ x, z, r: 0.6, top: y + 1.8, bottom: y }); }
@@ -140,6 +147,68 @@ export class Overworld {
     this.group.add(g);
     this.moving.push(g);
     return g;
+  }
+
+  /** Een springzwam; y is de grond eronder en power hoe hard je eruit komt (17 is ruim zeven meter). */
+  addSpring(x, z, { y = this.terrain.height(x, z), power = 17 } = {}) {
+    const g = springCap(), top = y + 0.55;
+    g.position.set(x, y, z);
+    g.rotation.y = x + z;
+    this.group.add(g);
+    this.moving.push(g);
+    this.space.add({ x, z, r: 0.9, top, bottom: y - 0.3 });
+    this.lights.push({ x, y: y + 1.1, z, color: '#ff8ac0', power: 4, range: 6 });
+    this.springs.push({ x, y: top, z, r: 0.9, power, mesh: g });
+    return g;
+  }
+  /** Een stuifzwam. Wat er gebeurt als hij barst, staat bij de gevechten van het eiland. */
+  addPuff(x, z, y = this.terrain.height(x, z)) {
+    const mesh = puffball(), o = { type: 'stuif', x, y, z, r: 0.62, h: 1.1, mesh };
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = x * 3;
+    this.group.add(mesh);
+    this.moving.push(mesh);
+    this.ripe(o);
+    return mesh;
+  }
+  /** Volgroeid: vanaf nu kun je hem weer kapotslaan. */
+  ripe(o) { o.body = this.space.add({ x: o.x, z: o.z, r: 0.5, top: o.y + 0.95, bottom: o.y - 0.4 }); this.breakables.push(o); }
+  /** Slaat een plant kapot. Na een tijdje groeit hij weer aan. */
+  smash(o) {
+    const i = this.breakables.indexOf(o);
+    if (i < 0) return false;
+    this.breakables.splice(i, 1);
+    this.space.remove(o.body);
+    o.mesh.visible = false;
+    o.grow = -REGROW;
+    this.regrow.push(o);
+    return true;
+  }
+  growBack(dt, cam) {
+    for (const o of [...this.regrow]) {
+      if (o.grow > 0.3 && Math.hypot(o.x - cam.x, o.z - cam.z) < 1.6) continue; // niet dwars door iemand heen groeien
+      o.grow = Math.min(1, o.grow + dt * (o.grow < 0 ? 1 : 0.6));
+      o.mesh.visible = o.grow > 0;
+      o.mesh.userData.size = Math.max(0.05, o.grow);
+      if (o.grow >= 1) { this.regrow.splice(this.regrow.indexOf(o), 1); this.ripe(o); }
+    }
+  }
+  /** Springzwammen en stuifzwammen verspreid over het land; bij elk kamp staan er een paar die je kunt laten barsten. */
+  addGrowth({ veer = 0, stuif = 0 }) {
+    const r = mulberry(515), zone = this.land.zones[0], far = (at, d) => ![...this.springs, ...this.breakables].some((s) => dist(s, at) < d);
+    for (const c of this.camps) for (let i = 0, n = 0; i < 24 && n < 2; i++) {
+      const a = r() * 6.283, q = c.r * (0.7 + r() * 0.6), x = c.x + Math.sin(a) * q, z = c.z + Math.cos(a) * q, y = this.terrain.height(x, z);
+      if (Math.abs(y - this.terrain.height(c.x, c.z)) > 1 || !this.space.free(x, z, 0.9, y) || !far({ x, z }, 3) || this.interact.some((o) => dist(o, { x, z }) < 3)) continue;
+      this.addPuff(x, z);
+      n++;
+    }
+    for (const [n, gap, add] of [[veer, 26, (at) => this.addSpring(at.x, at.z)], [stuif, 14, (at) => this.addPuff(at.x, at.z)]]) for (let i = 0, made = 0; i < n * 6 && made < n; i++) {
+      const at = this.spot(zone, r);
+      if (!at) break;
+      if (!far(at, gap)) continue;
+      add(at);
+      made++;
+    }
   }
 
   /** Het grote vuur in de vuurtoren: donker, of voor altijd aan. */
@@ -246,6 +315,7 @@ export class Overworld {
     for (const w of land.winds) this.addWind(...w);
     this.scatter();
     this.addHerbs();
+    if (land.grows) this.addGrowth(land.grows);
   }
 
   lampAt(x, z, q) { this.plant('lantaarn', x, z, { q }); const a = (q * Math.PI) / 2; this.lights.push({ x: x + 0.4 * Math.cos(a), y: this.terrain.height(x, z) + 1.95, z: z - 0.4 * Math.sin(a), color: '#ffcf7a', power: 15, range: 13 }); }
@@ -476,7 +546,7 @@ export class Overworld {
       if (zone === 'weide' && flowers > 0.56 && a < 0.12) { b.cross(0.9, 0.9, px, y, pz, '#ffffff', [T.POPPY, T.DAISY, T.BELL][Math.floor(noise(x * 0.03, z * 0.03, 156) * 2.99)], 0.7); return; }
       if (a < (LUSH[zone] ?? 0.1)) {
         if (zone === 'bos' && v < 0.4) b.cross(1.4, 0.8 + v, px, y, pz, '#5fa048', T.FERN, 0.6);
-        else b.cross(1.1, 0.45 + v * 0.5, px, y, pz, TUFTS[zone]?.[v > 0.5 ? 1 : 0] || '#6fb044', T.TUFT, 0.8, zone === 'schaduw' ? 0.25 : 0);
+        else b.cross(1.1, 0.45 + v * 0.5, px, y, pz, TUFTS[zone]?.[v > 0.5 ? 1 : 0] || '#6fb044', T.TUFT, 0.8, GLEAM[zone] || 0);
       }
     } else if (s === T.SAND && zone === 'woestijn' && a < 0.012) b.cross(1, 0.6, px, y, pz, '#c9b060', T.TUFT, 0.8);
   }
@@ -503,8 +573,8 @@ export class Overworld {
     }
     const TC = { eik: ['#4f8f34', 3, 3], berk: ['#8fae45', 2, 3], den: ['#33682f', 2, 5], sneeuwden: ['#c8dcdc', 2, 5], donkereik: ['#2f6a30', 4, 4], wilg: ['#627a38', 3.6, 3], palm: ['#5fa040', 2, 1], dood: ['#5a4c3c', 0.6, 3], verkoold: ['#2a2222', 0.6, 3], duister: ['#3a2f4e', 0.6, 3], gloeipaddo: ['#6a5ac0', 1.4, 1], ...Object.assign({}, ...Object.values(looks('far'))) };
     for (const [x, y, z, type, s] of this.trees) {
-      const [col, w, hh] = TC[type] || TC.eik, i = Math.floor((x + HALF) / Q), j = Math.floor((z + HALF) / Q);
-      secs[Math.floor(j / per) * SEC + Math.floor(i / per)]?.box([w * s, hh * s, w * s, x, y + (type === 'palm' ? 5 : 1.6 + hh / 2) * s, z, col, T.GRASS, { skip: 'bottom' }]);
+      const [col, w, hh, up = type === 'palm' ? 4.5 : 1.6] = TC[type] || TC.eik, i = Math.floor((x + HALF) / Q), j = Math.floor((z + HALF) / Q);
+      secs[Math.floor(j / per) * SEC + Math.floor(i / per)]?.box([w * s, hh * s, w * s, x, y + (up + hh / 2) * s, z, col, T.GRASS, { skip: 'bottom' }]);
     }
     for (const b of secs) { const g = b.geometry(); if (g) { const m = new THREE.Mesh(g, far); m.matrixAutoUpdate = false; this.farGroup.add(m); } }
     this.group.add(this.farGroup);
@@ -559,6 +629,7 @@ export class Overworld {
     for (const g of this.chunks.values()) if (g.userData.grass) { const [a, b] = g.userData.at; g.userData.grass.visible = Math.hypot((a + 0.5) * CHUNK - cam.x, (b + 0.5) * CHUNK - cam.z) < near; }
     for (const m of this.moving) if (Math.abs(m.position.x - cam.x) + Math.abs(m.position.z - cam.z) < 190) m.userData.tick?.(dt, t, night);
     for (const o of this.interact) if (o.mesh?.userData.lid) o.mesh.userData.tick(dt);
+    if (this.regrow.length) this.growBack(dt, cam);
     this.home.update(dt, t, cam);
     this.village.update(dt, t, cam);
     // Vlammen en rook in de buurt

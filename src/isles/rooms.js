@@ -1,0 +1,5 @@
+// De aankleding van de kerkers over zee. Elk eiland heeft er een eigen bestand voor; dress.js en furniture.js nemen het mee.
+import * as zwam from './zwam_rooms.js';
+
+const ALL = [zwam], from = (k) => Object.assign({}, ...ALL.map((o) => o[k]));
+export const PIECES = from('PIECES'), SETS = from('SETS'), HALLS = from('HALL'), ABOVE = from('ABOVE'), RELIEFS = from('RELIEFS');

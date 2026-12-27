@@ -6,7 +6,8 @@ import { updateSkills } from './abilities.js';
 import { wings, soar, boost, plunge, crash } from './glide.js';
 import { leapLand } from './forms.js';
 import { WATER } from '../world/terrain.js';
-import { find, powers } from '../isles/fights.js';
+import { factor, find, powers } from '../isles/fights.js';
+import { springUp } from './spring.js';
 
 export const EYE = 1.62;
 const GRAVITY = 20, JUMP = 7.3, DASH_TIME = 0.2, DASH_SPEED = 19;
@@ -14,7 +15,7 @@ export const DASHES = 2, DASH_CD = 1.7, RIDE = 1.85;
 /** Moment in de zwaai waarop de klap valt. */
 const STRIKE = { slash: 0.36, smash: 0.5, thrust: 0.34, stab: 0.32, bow: 0.34, crossbow: 0.1, staff: 0.32 };
 
-export const newBody = () => ({ x: 0, y: 0, z: 0, r: 0.36, h: 1.75, over: true, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 1, mana: 1, st: {}, inv: 0, hidden: 0, dashes: DASHES, dashT: 0, dashCd: 0, guard: 1, cd: 0, combo: 0, comboT: 0, walk: 0, camY: 0, air: 0, zoom: 0, potCd: 0, glide: false, gs: 0, high: 0, lean: 0, plunge: false });
+export const newBody = () => ({ x: 0, y: 0, z: 0, r: 0.36, h: 1.75, head: 1.5, over: true, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 1, mana: 1, st: {}, inv: 0, hidden: 0, dashes: DASHES, dashT: 0, dashCd: 0, guard: 1, cd: 0, combo: 0, comboT: 0, walk: 0, camY: 0, air: 0, zoom: 0, potCd: 0, glide: false, gs: 0, high: 0, lean: 0, plunge: false });
 
 /** Kijkrichting als eenheidsvector. */
 export function view(me) {
@@ -106,18 +107,20 @@ export function move(g, dt, inp) {
   const ground = (g.dungeon ? space.floorAt(me.x, me.z, me.y + 0.62) : area.floor(me.x, me.z, me.y + (me.horse ? 1.1 : 0.62))), swimY = depth > 1.1 ? WATER - 1.05 : -99, floor = Math.max(ground, swimY);
   if (inp.jump) me.want = g.t + 0.13;
   if (me.want > g.t && !me.dead && !(me.st.root?.until > g.t)) {
-    if (me.grounded || me.air < 0.1) { me.vy = JUMP * (me.swim ? 1.2 : me.horse ? 1.12 : 1); me.want = 0; me.grounded = false; me.air = 1; me.flips = d.powers.has('double') ? 1 : 0; g.sound('jump'); } else if (me.flips > 0) { me.flips--; me.vy = JUMP; me.want = 0; g.sound('jump'); g.particles.burst(me.x, me.y, me.z, { n: 10, color: '#bff0ff', speed: 2, up: -0.5, size: 0.1, life: 0.4, glow: 1.6 }); }
+    if (me.grounded || me.air < 0.1) { me.vy = JUMP * (me.swim ? 1.2 : me.horse ? 1.12 : 1) * factor(g, 'jump'); me.want = 0; me.grounded = false; me.air = 1; me.flips = d.powers.has('double') ? 1 : 0; g.sound('jump'); } else if (me.flips > 0) { me.flips--; me.vy = Math.max(me.vy, JUMP); me.want = 0; g.sound('jump'); g.particles.burst(me.x, me.y, me.z, { n: 10, color: '#bff0ff', speed: 2, up: -0.5, size: 0.1, life: 0.4, glow: 1.6 }); }
   }
   if (me.grounded && me.vy <= 0 && floor > me.y - 0.62) me.y = Math.max(floor, me.y - 9 * dt); // trappen af zonder te zweven
   if (me.y > floor + 0.02 || me.vy > 0) {
     if (me.plunge) me.vy = Math.max(-28, me.vy - 90 * dt); else if (!me.glide) me.vy -= GRAVITY * dt;
     me.y += me.vy * dt;
+    if (g.dungeon && me.vy > 0) { const top = g.dungeon.roof(me.x, me.z) - EYE - 0.35; if (me.y > top) { me.y = Math.max(me.y - me.vy * dt, top); me.vy = 0; } } // je stoot je hoofd
     me.air += dt;
     me.top = me.glide ? me.y : Math.max(me.top ?? me.y, me.y);
     if (me.y <= floor) land(g, floor, depth);
     else me.grounded = me.air < 0.08 && me.vy <= 0;
   } else { me.y = floor; me.vy = 0; me.grounded = true; me.air = 0; me.top = me.y; }
   if (me.grounded && g.dungeon?.steady(me.x, me.z)) me.steady = { x: me.x, y: me.y, z: me.z };
+  if (me.grounded) springUp(g);
   me.high = me.y - floor;
   me.camY = me.grounded ? lerp(me.camY, me.y, Math.min(1, dt * 16)) : me.y > me.camY ? lerp(me.camY, me.y, Math.min(1, dt * 26)) : me.y;
   if (Math.abs(me.camY - me.y) > 1.4) me.camY = me.y;
@@ -142,20 +145,21 @@ export function move(g, dt, inp) {
 }
 
 function land(g, floor, depth) {
-  const { me } = g, fell = me.top - floor;
+  const { me } = g, fell = me.top - floor, soft = me.soft || (!g.dungeon && g.world.land.soft);
   me.y = floor;
   me.vy = 0;
   me.grounded = true;
   me.air = 0;
   me.top = floor;
   me.bump = clamp(fell * 0.06, 0, 0.28);
-  me.glide = false;
+  me.glide = me.soft = false;
   if (g.dungeon?.deep(me.x, me.z)) return g.sink();
   if (me.plunge) { me.plunge = false; if (depth <= 0.8) return crash(g, fell); }
   if (me.rush?.leap) { const { leap } = me.rush; me.rush = null; me.vx *= 0.2; me.vz *= 0.2; return leapLand(g, leap); }
+  powers(g, 'land', fell);
   if (depth > 0.8) { if (fell > 1) { g.sound('splash'); g.particles.burst(me.x, WATER, me.z, { n: 20, color: ['#bfe8ff', '#ffffff'], speed: 3, up: 4, size: 0.1, life: 0.8, spread: 0.4 }); } return; }
   if (fell > 1) g.sound('land');
-  if (fell > 8 && !me.dead) { const h = Math.round(g.d.maxHp * (fell - 8) * 0.05); if (h > 0) hurtPlayer(g, h, 1, { kind: 'fall', from: { x: me.x, z: me.z, name: 'een diepe val' } }); }
+  if (fell > 8 && !me.dead && !soft) { const h = Math.round(g.d.maxHp * (fell - 8) * 0.05); if (h > 0) hurtPlayer(g, h, 1, { kind: 'fall', from: { x: me.x, z: me.z, name: 'een diepe val' } }); }
 }
 
 /** Stormloop van de krijger. */
@@ -232,7 +236,7 @@ function strike(g, a) {
   }
   if (hits) g.mana(Math.min(3, 1.4 + hits * 0.4), true);
   for (const c of [...g.critters]) if (!c.dead && dist(c, me) < range && Math.abs(angleDiff(angleTo(me, c), face)) < 0.9) g.hitCritter(c);
-  for (const b of [...(g.dungeon?.breakables || [])]) if (dist(b, me) < range + 0.3 && Math.abs(b.y - me.y) < 2.4 && Math.abs(angleDiff(angleTo(me, b), face)) < arc / 2 + 0.35) g.smash(b);
+  for (const b of [...g.area.breakables]) if (dist(b, me) < range + 0.3 && Math.abs(b.y - me.y) < 2.4 && Math.abs(angleDiff(angleTo(me, b), face)) < arc / 2 + 0.35) g.smash(b);
   if (smash) { g.fx.ring(cx, me.y + 0.05, cz, w.aoe, { color: '#e8d8b0', time: 0.32, size: 0.2 }); g.particles.burst(cx, me.y + 0.2, cz, { n: 16, color: ['#b8a888', '#8a7a68'], speed: 3.4, up: 3, size: 0.15, life: 0.6, floor: me.y }); g.shake(0.2); g.sound('thud'); }
   if (hits) g.hitStop = Math.min(0.05, 0.02 + hits * 0.008) * (last || smash ? 1.5 : 1);
 }

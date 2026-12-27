@@ -95,7 +95,7 @@ export class Mason {
       const n = k + dx + dz * m.w;
       if (m.open[n] === DEEP || m.kind[n] === BRIDGE) return;
       const o = { a: [x0 + ax * TS, z0 + az * TS], b: [x0 + bx * TS, z0 + bz * TS], nx: -dx, nz: -dz, i, j, look };
-      if (this.wild) this.rock({ ...o, y0: lo, ta: y, tb: y, flat: true }); else this.slab({ ...o, y0: lo - 1 }, lo, y - 0.5, y - 0.5, theme.wall, look.w, { dark: 0.8 });
+      if (this.wild) this.rock({ ...o, y0: lo, ta: y, tb: y, flat: true }); else this.slab({ ...o, y0: lo - 1 }, lo, y - 0.5, y - 0.5, look.wallT, look.w, { dark: 0.8 });
     });
   }
 
@@ -110,7 +110,7 @@ export class Mason {
     if (m.kind[k] === BRIDGE) this.under(i, j, k, x0, z0, uv, look);
     // Plafond
     const t = [this.top(k, i, j), this.top(k, i + 1, j), this.top(k, i + 1, j + 1), this.top(k, i, j + 1)], p = [this.warp(x0, t[0], z0), this.warp(x1, t[1], z0), this.warp(x1, t[2], z1), this.warp(x0, t[3], z1)], dim = this.wood ? 0.8 : 0.62;
-    this.put(p, p.map(([x, h, z]) => mul(look.w, dim * this.grime(x, h, z))), [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], theme.ceil);
+    this.put(p, p.map(([x, h, z]) => mul(look.w, dim * this.grime(x, h, z))), [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], look.ceilT);
     for (let d = 0; d < 4; d++) this.side(i, j, k, d, look);
   }
 
@@ -120,15 +120,15 @@ export class Mason {
     if (m.kind[k] === BRIDGE) return [mul(look.t, 0.9 + n * 0.25), this.wild ? T.PLANK : theme.trimT];
     if (this.wild) {
       const v = noise(i * 0.42, j * 0.42, 31), lane = o < 0 ? 0.12 : 0;
-      return v + lane > 0.62 ? [mul(look.f, 1.12), theme.floor] : v < 0.3 ? [mul(look.w, 0.62), theme.wall === T.BARK ? T.BARK : T.STONE] : [mul(look.f, 0.92 + n * 0.14), theme.floor];
+      return v + lane > 0.62 ? [mul(look.f, 1.12), look.floorT] : v < 0.3 ? [mul(look.w, 0.62), theme.wall === T.BARK ? look.wallT : T.STONE] : [mul(look.f, 0.92 + n * 0.14), look.floorT];
     }
-    if (this.wood) return [mul(look.f, 0.86 + 0.26 * hash(j, 3, 8)), theme.floor];
-    if (o < 0) return [mul(look.f, m.owner[k - 1] === o && m.owner[k + 1] === o && m.owner[k - m.w] === o && m.owner[k + m.w] === o ? 1.14 : 0.88), theme.floor];
+    if (this.wood) return [mul(look.f, 0.86 + 0.26 * hash(j, 3, 8)), look.floorT];
+    if (o < 0) return [mul(look.f, m.owner[k - 1] === o && m.owner[k + 1] === o && m.owner[k - m.w] === o && m.owner[k + m.w] === o ? 1.14 : 0.88), look.floorT];
     const r = m.rooms[o], u = abs(i - r.x), v = abs(j - r.y), e = min(r.hw - u, r.hh - v);
-    if (r.type === 'boss') return e === 0 ? [mul(look.f, 0.72), theme.floor] : u + v === 5 || (u + v < 3 && (u + v) % 2 === 0) ? [mul(look.t, 0.9), T.TILE] : [mul(look.f, 0.94 + n * 0.12), theme.floor];
+    if (r.type === 'boss') return e === 0 ? [mul(look.f, 0.72), look.floorT] : u + v === 5 || (u + v < 3 && (u + v) % 2 === 0) ? [mul(look.t, 0.9), T.TILE] : [mul(look.f, 0.94 + n * 0.12), look.floorT];
     if (e === 1 && r.hw > 3) return [mul(look.t, 0.72), T.TILE];
-    if (u < 2 && v < 2 && r.plan !== 'zaal') return u + v === 2 ? [mul(look.f, 0.8), theme.floor] : [look.f.map((v, q) => v * 0.7 + look.a[q] * 0.14), T.TILE];
-    return [mul(look.f, ((i + j) & 1 ? 1.06 : 0.92) + n * 0.06), theme.floor];
+    if (u < 2 && v < 2 && r.plan !== 'zaal') return u + v === 2 ? [mul(look.f, 0.8), look.floorT] : [look.f.map((v, q) => v * 0.7 + look.a[q] * 0.14), T.TILE];
+    return [mul(look.f, ((i + j) & 1 ? 1.06 : 0.92) + n * 0.06), look.floorT];
   }
 
   /** Onderin een afgrond: lava, water, stekels of niets dan duisternis. */
@@ -141,7 +141,7 @@ export class Mason {
   }
 
   stairs(k, x0, z0, look) {
-    const { m, theme } = this, { gx, gz } = m, y0 = m.y[k] - RISE / 2, x1 = x0 + TS, z1 = z0 + TS, d = TS / STEPS, up = gx[k] ? Math.sign(gx[k]) : Math.sign(gz[k]), c = mul(look.f, 1.12), tex = this.wood ? T.PLANK : this.wild ? (theme.wall === T.BARK ? T.LOG : T.STONE) : theme.floor;
+    const { m, theme } = this, { gx, gz } = m, y0 = m.y[k] - RISE / 2, x1 = x0 + TS, z1 = z0 + TS, d = TS / STEPS, up = gx[k] ? Math.sign(gx[k]) : Math.sign(gz[k]), c = mul(look.f, 1.12), tex = this.wood ? T.PLANK : this.wild ? (theme.wall === T.BARK ? T.LOG : T.STONE) : look.floorT;
     for (let s = 0; s < STEPS; s++) {
       const y = y0 + (RISE * (s + 0.5)) / STEPS, a = up > 0 ? s * d : TS - (s + 1) * d, b = a + d, edge = up > 0 ? a : b, lo = y - RISE / STEPS;
       const X0 = gx[k] ? x0 + a : x0, X1 = gx[k] ? x0 + b : x1, Z0 = gx[k] ? z0 : z0 + a, Z1 = gx[k] ? z1 : z0 + b, f = this.grime(x0, y, z0) * (s % 2 ? 1 : 0.94), t = mul(c, f), r = mul(look.f, 0.5 * f);
@@ -169,7 +169,7 @@ export class Mason {
     if (this.wild && (la < ta - 0.02 || lb < tb - 0.02)) this.rock({ i, j, a, b, ta, tb, nx: -dx, nz: -dz, y0: min(la, lb), base: m.y[k], low: [min(la, ta), min(lb, tb)], look });
     else if (la < ta - 0.02 || lb < tb - 0.02) {
       const p = [this.warp(a[0], min(la, ta), a[1]), this.warp(b[0], min(lb, tb), b[1]), this.warp(b[0], tb, b[1]), this.warp(a[0], ta, a[1])], u = (q) => (dx ? q[2] : q[0]) * (dx + dz < 0 ? 1 : -1);
-      this.put(p, p.map((q, c) => mul(look.w, (c < 2 ? 0.9 : 0.78) * this.grime(...q))), p.map((q) => [u(q), q[1]]), this.theme.wall);
+      this.put(p, p.map((q, c) => mul(look.w, (c < 2 ? 0.9 : 0.78) * this.grime(...q))), p.map((q) => [u(q), q[1]]), look.wallT);
     }
   }
 
@@ -197,10 +197,10 @@ export class Mason {
 
   riser({ i, j, k, look, a, b, nx, nz, lo, hi, whole, n }) {
     const { theme, m } = this, o = { a, b, nx, nz, y0: lo, i, j }, bridge = m.kind[n] === BRIDGE;
-    if (hi - lo < 0.4) return this.slab(o, lo, hi, hi, theme.floor, mul(look.f, 0.62));
+    if (hi - lo < 0.4) return this.slab(o, lo, hi, hi, look.floorT, mul(look.f, 0.62));
     if (whole && m.kind[n] !== STAIR && hi - m.y[k] > -0.1) this.rail(o, hi, look, m.open[k] === DEEP ? 'rand' : hi - lo < 1.3 ? '' : m.rooms[m.owner[n]]?.plan === 'kuil' ? 'rand' : 'leuning', bridge);
     if (this.wild && !bridge) return this.rock({ ...o, look, ta: hi, tb: hi, flat: true });
-    this.slab(o, lo, hi, hi, bridge ? theme.trimT : theme.wall, bridge ? look.t : look.w);
+    this.slab(o, lo, hi, hi, bridge ? theme.trimT : look.wallT, bridge ? look.t : look.w);
     if (whole || bridge) this.ledge(o, hi - 0.2, hi + 0.012, 0.09, look.t, theme.trimT);
   }
 
@@ -223,7 +223,7 @@ export class Mason {
     Object.assign(o, { y0, base });
     if (this.wild) this.rock(o);
     else {
-      if (deep) { this.slab({ ...o, y0: y0 - 1 }, y0, base, base, theme.wall, look.w, { dark: 0.8 }); o.y0 = base; }
+      if (deep) { this.slab({ ...o, y0: y0 - 1 }, y0, base, base, look.wallT, look.w, { dark: 0.8 }); o.y0 = base; }
       if (this.wood) this.planks(o, stair); else this.stone(o, stair, deep);
     }
   }
@@ -245,9 +245,9 @@ export class Mason {
   stone(o, stair, deep) {
     const { theme } = this, { i, j, a, b, ta, tb, nx, nz, base, look, own } = o, tall = min(ta, tb) - base, [L, R] = this.ends(o), at = nx ? j : i, out = (q, v) => (q === 1 ? v : 0), frieze = theme.frieze && tall > 4 && !own, nicheAt = !own && !stair && !deep && !L && !R && !this.D.plain.has(o.k * 4 + o.d) && at % 3 === 0 && tall > 2.6 && hash(i, j, 44) < 0.42;
     if (nicheAt) this.niche(o, tall); else {
-      this.slab(o, base, frieze ? base + 2.3 : ta, frieze ? base + 2.3 : tb, theme.wall, look.w, { own });
+      this.slab(o, base, frieze ? base + 2.3 : ta, frieze ? base + 2.3 : tb, look.wallT, look.w, { own });
     }
-    if (frieze) { if (nicheAt) this.slab(o, base + 2.1, base + 2.3, base + 2.3, theme.wall, look.w); this.slab(o, base + 2.3, base + 3.3, base + 3.3, theme.frieze[0], rgb(theme.frieze[1]), { v: base + 2.3 }); this.slab(o, base + 3.3, ta, tb, theme.wall, look.w); this.ledge(o, base + 3.3, base + 3.42, 0.07, look.t, theme.trimT, { ends: [out(L, 0.07), out(R, 0.07)] }); }
+    if (frieze) { if (nicheAt) this.slab(o, base + 2.1, base + 2.3, base + 2.3, look.wallT, look.w); this.slab(o, base + 2.3, base + 3.3, base + 3.3, theme.frieze[0], rgb(theme.frieze[1]), { v: base + 2.3 }); this.slab(o, base + 3.3, ta, tb, look.wallT, look.w); this.ledge(o, base + 3.3, base + 3.42, 0.07, look.t, theme.trimT, { ends: [out(L, 0.07), out(R, 0.07)] }); }
     if (!stair && !deep) this.ledge(o, base, base + 0.36, 0.1, mul(look.t, 0.8), theme.trimT, { ends: [out(L, 0.1), out(R, 0.1)], own });
     if (abs(ta - tb) < 0.01 && !own) this.ledge(o, ta - 0.26, ta, 0.16, look.t, theme.trimT, { ends: [out(L, 0.16), out(R, 0.16)] });
     // Halfzuil op de linkerhoek, om de drie tegels
@@ -261,10 +261,10 @@ export class Mason {
   /** Een uitgespaarde nis met iets erin. */
   niche(o, tall) {
     const { a, b, ta, tb, nx, nz, base, look, i, j } = o, { theme, D } = this, ux = (b[0] - a[0]) / TS, uz = (b[1] - a[1]) / TS, w = 0.34, lo = base + 0.86, hi = base + min(2.1, tall - 0.55), deep = 0.44, top = theme.frieze && tall > 4 ? base + 2.1 : null;
-    const P = (q) => [a[0] + ux * q, a[1] + uz * q], sub = (q0, q1, y0, ya, yb, more) => this.slab({ ...o, a: P(q0), b: P(q1) }, y0, ya, yb, theme.wall, look.w, more);
+    const P = (q) => [a[0] + ux * q, a[1] + uz * q], sub = (q0, q1, y0, ya, yb, more) => this.slab({ ...o, a: P(q0), b: P(q1) }, y0, ya, yb, look.wallT, look.w, more);
     const endA = top ?? ta, endB = top ?? tb, mix = (q) => endA + (endB - endA) * (q / TS);
     sub(0, w, base, endA, mix(w)); sub(TS - w, TS, base, mix(TS - w), endB); sub(w, TS - w, base, lo, lo); if (mix(w) > hi + 0.02) sub(w, TS - w, hi, mix(w), mix(TS - w));
-    const p0 = P(w), p1 = P(TS - w), bx = -nx * deep, bz = -nz * deep, dk = mul(look.w, 0.42), md = mul(look.w, 0.6), lt = mul(look.t, 0.9), wd = TS - 2 * w, q = (p, c, u, v) => this.put(p, c, [[0, 0], [u, 0], [u, v], [0, v]], theme.wall);
+    const p0 = P(w), p1 = P(TS - w), bx = -nx * deep, bz = -nz * deep, dk = mul(look.w, 0.42), md = mul(look.w, 0.6), lt = mul(look.t, 0.9), wd = TS - 2 * w, q = (p, c, u, v) => this.put(p, c, [[0, 0], [u, 0], [u, v], [0, v]], look.wallT);
     q([[p0[0] + bx, lo, p0[1] + bz], [p1[0] + bx, lo, p1[1] + bz], [p1[0] + bx, hi, p1[1] + bz], [p0[0] + bx, hi, p0[1] + bz]], [dk, dk, dk, dk], wd, hi - lo);
     q([[p0[0], lo, p0[1]], [p0[0] + bx, lo, p0[1] + bz], [p0[0] + bx, hi, p0[1] + bz], [p0[0], hi, p0[1]]], [md, dk, dk, md], deep, hi - lo);
     q([[p1[0] + bx, lo, p1[1] + bz], [p1[0], lo, p1[1]], [p1[0], hi, p1[1]], [p1[0] + bx, hi, p1[1] + bz]], [dk, md, md, dk], deep, hi - lo);
@@ -288,14 +288,14 @@ export class Mason {
     };
     for (let r = 0; r < last; r++) for (let c = 0; c < 2; c++) {
       const p = [point(r, c), point(r, c + 1), point(r + 1, c + 1), point(r + 1, c)], vein = rich && hash(i * 3 + c, j * 5 + r, 47) < 0.5, tint = vein ? [1, 0.92, 0.8] : look.w;
-      this.put(p, p.map((q) => mul(tint, this.grime(...q) * (0.66 + 0.34 * smooth(0, 1.4, q[1] - (o.base ?? y0))) * (0.82 + 0.34 * hash(i * 2 + c, j * 7 + r, 48)))), p.map((q) => [(nx ? q[2] : q[0]) * f, q[1]]), vein ? T.ORE : theme.wall, 0, own);
+      this.put(p, p.map((q) => mul(tint, this.grime(...q) * (0.66 + 0.34 * smooth(0, 1.4, q[1] - (o.base ?? y0))) * (0.82 + 0.34 * hash(i * 2 + c, j * 7 + r, 48)))), p.map((q) => [(nx ? q[2] : q[0]) * f, q[1]]), vein ? T.ORE : look.wallT, 0, own);
     }
   }
 
   /** Scheepshuid: planken met spanten ervoor, en soms een patrijspoort. */
   planks(o, stair) {
     const { theme, D } = this, { i, j, a, b, ta, tb, nx, nz, base, look, own } = o, [L] = this.ends(o), y1 = min(ta, tb), across = (w, h, dp, y, x, z, c, t, e) => (nx ? [dp, h, w, x, y, z, c, t, e] : [w, h, dp, x, y, z, c, t, e]);
-    this.slab(o, base, ta, tb, theme.wall, look.w, { own });
+    this.slab(o, base, ta, tb, look.wallT, look.w, { own });
     if (own) return;
     if (!stair) this.ledge(o, base, base + 0.24, 0.1, mul(look.t, 0.9), theme.trimT);
     if (L !== -1 && L !== 1 && !D.bare.has(o.k * 4 + o.d)) { const x = a[0] + nx * 0.13, z = a[1] + nz * 0.13; this.b.parts([across(0.3, y1 - base + 0.3, 0.26, (base + y1) / 2, x, z, look.trim, theme.trimT), across(0.34, 0.8, 0.5, y1 - 0.4, x + nx * 0.14, z + nz * 0.14, shade(look.trim, 0.9), theme.trimT, { r: [nz * 0.5, 0, -nx * 0.5] })]); }

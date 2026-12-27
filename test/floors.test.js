@@ -7,6 +7,9 @@ import { Overworld } from '../src/world/overworld.js';
 import { Game } from '../src/game/game.js';
 import { makeMob } from '../src/game/mobs.js';
 import { drop, updateDrops } from '../src/game/loot.js';
+import { stepBehind } from '../src/game/aimed.js';
+import { angleTo } from '../src/core/util.js';
+import { Space } from '../src/world/space.js';
 import { ZONES, WORLD } from '../src/data/zones.js';
 import { THEMES } from '../src/world/themes.js';
 import { dungeonMap } from '../src/world/dungeonmap.js';
@@ -101,4 +104,44 @@ test('buit die boven een afgrond valt, komt op de kant terecht', () => {
     assert.ok(D.open(e.x, e.z) && D.steps({ k: D.tile(e.x, e.z) }) >= 0 && e.y > m.y[D.tile(e.x, e.z)] - 0.1, `${e.x}, ${e.y}, ${e.z}`);
   }
   g.closeDungeon();
+});
+
+test('een voorwerp duwt niemand een muur in', () => {
+  // Een muur vanaf x = 5, met een ton er vlak voor. Wie ertussen komt, blijft in de kamer.
+  const space = new Space((x) => (x > 5 ? 50 : 0));
+  space.add({ x: 3.9, z: 0, r: 0.8, top: 2, bottom: 0 });
+  space.add({ x: 4.2, z: 3, hw: 0.6, hd: 0.6, rot: 0.4, top: 2, bottom: 0 });
+  for (const z0 of [0, 3]) for (let i = 0; i < 400; i++) {
+    const a = (i * 2.39) % 6.283, e = { x: 4.1 + (i % 9) * 0.1, y: 0, z: z0 + ((i * 7) % 11) * 0.12 - 0.6, r: 0.36, h: 1.75, over: true };
+    for (let n = 0; n < 12; n++) { space.move(e, Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.62); assert.ok(space.floorAt(e.x, e.z, 0.62) < 1, `in de muur op ${e.x.toFixed(2)}, ${e.z.toFixed(2)}`); }
+  }
+});
+
+test('een dicht hek houdt je binnen, ook als je er hoog tegenaan springt of achter een vijand verschijnt', () => {
+  for (const zone of ['weide', 'bos', 'storm', 'zwam']) {
+    const { D } = enter(zone), k = D.trick, p = k.P(0, -9), a = angleTo(p, k.P(0, -13)), out = () => k.local(me)[1] < -12.1;
+    g.put(p.x, p.z);
+    still(0.5);
+    assert.ok(!D.gate.open, `${zone}: het hek valt achter je dicht`);
+    // Hoog naar het gat boven de deur toe
+    for (const y of [0, 1.2, 2.4, 3.2, 4, 5]) {
+      g.put(p.x, p.z);
+      Object.assign(me, { y: me.y + y, camY: me.y + y, vy: 2, grounded: false, air: 1 });
+      for (let t = 0; t < 1.6; t += DT) {
+        me.hp = g.d.maxHp;
+        g.update(DT, { mx: Math.sin(a), mz: Math.cos(a), yaw: 0, pitch: 0, skill: -1 });
+        assert.ok(!out() && me.y < D.roof(me.x, me.z), `${zone}: van ${y} meter hoog kom je buiten of in het plafond (${me.y})`);
+      }
+    }
+    // Een vijand met zijn rug naar het hek
+    const q = k.P(0, -11.2), foe = makeMob(g, 'goblin', q.x, q.z, { level: 5, awake: true });
+    for (let i = -6; i <= 6; i++) {
+      g.put(p.x, p.z);
+      Object.assign(foe, { x: q.x, z: q.z, yaw: a + Math.PI + i * 0.12 });
+      stepBehind(g, foe);
+      assert.ok(!out(), `${zone}: je verschijnt achter het hek`);
+    }
+    clear();
+    g.closeDungeon();
+  }
 });

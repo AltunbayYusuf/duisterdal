@@ -83,7 +83,7 @@ function hitMobs(g, s) {
     return true;
   }
   for (const c of g.critters) if (!c.dead && Math.hypot(c.x - s.x, c.z - s.z) < c.r + 0.3 && s.y > c.y - 0.1 && s.y < c.y + c.h + 0.25) { g.hitCritter(c); return s.pierce-- <= 0; }
-  for (const b of g.dungeon?.breakables || []) if (Math.hypot(b.x - s.x, b.z - s.z) < b.r + 0.15 && s.y > b.y - 0.2 && s.y < b.y + b.h) { g.smash(b); return s.pierce-- <= 0; }
+  for (const b of g.area.breakables) if (Math.hypot(b.x - s.x, b.z - s.z) < b.r + 0.15 && s.y > b.y - 0.2 && s.y < b.y + b.h) { g.smash(b); return s.pierce-- <= 0; }
   return false;
 }
 
@@ -224,7 +224,7 @@ export function updateDangers(g, dt) {
     g.acting = e.from || e;
     e.fx?.(e);
     g.acting = null;
-    if (e.dmg > 0 && !me.dead && Math.abs(me.y - e.y) < (g.dungeon ? 1.9 : 2.8) && inside(e, me.x, me.z)) hurtPlayer(g, e.dmg, e.level, { kind: 'area', from: e.from || e, hit: e.hit });
+    if (e.dmg > 0 && !me.dead && Math.abs(me.y - e.y) < (g.dungeon ? 1.9 : 2.8) && inside(e, me.x, me.z) && !(e.once?.at > g.t - 0.6)) { if (e.once) e.once.at = g.t; hurtPlayer(g, e.dmg, e.level, { kind: 'area', from: e.from || e, hit: e.hit }); } // once: plekken van één aanval raken je niet allemaal tegelijk
     if (e.dmg > 0 && g.merc && Math.abs(g.merc.y - e.y) < (g.dungeon ? 1.9 : 2.8) && inside(e, g.merc.x, g.merc.z)) hurtMerc(g, e.dmg, e.level, { kind: 'area' });
   }
   for (let i = g.pools.length - 1; i >= 0; i--) {

@@ -2,7 +2,7 @@
 import { ZONES } from '../data/zones.js';
 import { blend, shade } from '../gfx/build.js';
 import { rand } from '../core/util.js';
-import { ISLES, looks } from '../isles/index.js';
+import { ISLE, ISLES, looks } from '../isles/index.js';
 
 // [helder tot, mist vanaf, bewolking, grondmist, in de lucht]
 const PLACE = {
@@ -23,7 +23,7 @@ const WEATHER = {
   woestijn: { zandstorm: 0.25 }, sneeuw: { sneeuwstorm: 0.32 }, vulkaan: { asregen: 0.3 }, schaduw: { onweer: 0.25 },
   ...looks('weather'),
 };
-export const WEATHER_NAME = { regen: 'Het begint te regenen', onweer: 'Er komt onweer aan', zandstorm: 'Een zandstorm steekt op', sneeuwstorm: 'Een sneeuwstorm steekt op', asregen: 'Het regent as' };
+export const WEATHER_NAME = { regen: 'Het begint te regenen', onweer: 'Er komt onweer aan', zandstorm: 'Een zandstorm steekt op', sneeuwstorm: 'Een sneeuwstorm steekt op', asregen: 'Het regent as', ...Object.fromEntries(ISLES.flatMap((i) => Object.entries(i.look.skies || {}).map(([k, s]) => [k, s.say]))) };
 
 /** Hoeveel licht er vanzelf is in een kerker; donkere muren hebben meer nodig. */
 const INDOOR = { cave: 1.7, nest: 2.9, temple: 1.8, tomb: 1.4, ice: 1.05, fire: 2.7, shadow: 2.8, ...Object.fromEntries(ISLES.map((i) => [i.zone.dungeon.theme, i.look.indoor])) };
@@ -55,6 +55,8 @@ export function moodFor(g, snap = false) {
     return { sky: theme.sky || blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1) * (g.mods.has('donker') ? 0.45 : 1), air: theme.air, lamp: theme.lamp ?? 1.05, snap: true };
   }
   const z = ZONES[g.zone], [near, far, cover, mist, air] = PLACE[g.zone], w = g.weather?.kind, out = { ...air };
+  const own = ISLE[g.zone]?.look.skies?.[w] || {}; // weer dat alleen op dat eiland bestaat
+  Object.assign(out, own.air);
   const wet = w === 'regen' || w === 'onweer' ? 1 : 0, storm = w === 'sneeuwstorm' || w === 'zandstorm' || w === 'asregen' ? 1 : 0;
   if (wet) { out.regen = w === 'onweer' ? 1 : 0.75; delete out.pluis; }
   if (w === 'sneeuwstorm') { out.storm = 1; out.sneeuw = 0; }
@@ -63,7 +65,7 @@ export function moodFor(g, snap = false) {
   if (g.night > 0.4) { delete out.pluis; if (!wet && (g.zone === 'weide' || g.zone === 'bos')) out.vuurvlieg = 1; }
   if (g.indoors) for (const k of Object.keys(out)) delete out[k]; // binnen regent het niet
   return {
-    sky: z.sky, fog: z.fog, cloud: CLOUD[g.zone], near: near * (storm ? 0.25 : 1), far: far * (storm ? 0.42 : 1), cover: cover + storm * 0.25, mist: [mist, -1, 5],
+    sky: own.sky || z.sky, fog: own.fog || z.fog, cloud: CLOUD[g.zone], near: near * (storm ? 0.25 : own.near ?? 1), far: far * (storm ? 0.42 : own.far ?? 1), cover: cover + storm * 0.25, mist: [mist, -1, 5],
     light: g.zone === 'sneeuw' ? 0.85 : g.zone === 'woestijn' ? 0.92 : 1, rain: wet, air: out, wind: wet || storm ? 2 : 1, snap,
   };
 }

@@ -2,6 +2,7 @@
 import { T } from '../gfx/textures.js';
 import { bake, shade, blend } from '../gfx/build.js';
 import { mulberry, rand, pick } from '../core/util.js';
+import { HOODS, hood } from '../gfx/hood.js';
 import { looks } from '../isles/index.js';
 
 const leaf = (w, h, d, x, y, z, c, sway = 0.5) => [w, h, d, x, y, z, c, T.LEAVES, { leaf: true, sway, flat: h < 0.8 }];
@@ -39,6 +40,58 @@ const B = {
     for (let i = 0; i < 6; i++) { const w = 0.46 - i * 0.045, lean = 0.06 + i * 0.05; x += lean * (h / 6) * 1.8; p.push([w, h / 6 + 0.2, w, x, (i + 0.5) * (h / 6), 0, t, T.BARK, { r: [0, 0, -lean * 1.6] }]); at.push(x); }
     for (const [i, w, up, d] of [[3, 1.9, 0.1, 1.5], [4, 2.7, 0.35, 2], [5, 2.5, 0.75, 1.7], [5, 1.5, 1.3, 1.1]]) p.push(...crown(w, 0.62, d, at[i] + w * 0.34, (i + 0.8) * (h / 6) + up, rand(-0.25, 0.25, r), i === 4 ? c : blend(c, '#8a9a5a', 0.2)));
     p.push([0.9, 0.14, 0.14, at[3] + 0.5, h * 0.62, 0.1, t, T.BARK, { r: [0, 0.3, 0.2] }], leaf(1, 0.5, 0.8, at[3] + 1.1, h * 0.68, 0.25, shade(c, 0.92)));
+    return p;
+  },
+  // ---------- Zwamwoud ----------
+  /** Een paddenstoel zo hoog als een boom. Onder de hoed geven de lamellen licht. */
+  reuzenzwam: (r) => {
+    const h = rand(4.4, 7.6, r), w = rand(3.4, 5.4, r), c = pick(HOODS, r), t = '#eadcc6', g = pick(['#ffd8a8', '#a8f4e0', '#ffc0e4'], r), p = [];
+    p.push([w * 0.2, h, w * 0.2, 0, h / 2, 0, t, T.BARK], [w * 0.27, h * 0.36, w * 0.27, 0, h * 0.16, 0, shade(t, 0.92), T.BARK], [w * 0.36, 0.3, w * 0.36, 0, 0.12, 0, shade(t, 0.8), T.BARK], [w * 0.36, 0.07, w * 0.36, 0, h * 0.66, 0, '#f4e8d4', T.CLOTH], [w * 0.3, 0.16, w * 0.3, 0, h * 0.63, 0, '#e4d4bc', T.GILL]);
+    p.push(...hood(0, h, 0, w, c, g, r));
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + r(), l = rand(0.3, 1.1, r), x = Math.cos(a) * w * 0.4, z = Math.sin(a) * w * 0.4; p.push([0.04, l, 0.04, x, h - 0.3 - l / 2, z, g, T.PLAIN, { leaf: true, sway: 1.4, glow: 0.6, flat: true }], [0.1, 0.12, 0.1, x, h - 0.32 - l, z, g, T.PLAIN, { leaf: true, sway: 1.6, glow: 1.6, flat: true }]); }
+    for (let i = 0; i < 3; i++) { const a = r() * 6.28, s = rand(0.3, 0.75, r), x = Math.cos(a) * w * 0.26, z = Math.sin(a) * w * 0.26; p.push([0.1, s, 0.1, x, s / 2, z, t, T.SKIN], [s * 0.7, 0.14, s * 0.7, x, s, z, c, T.CAP, { glow: 0.2 }]); }
+    return p;
+  },
+  /** Een groepje ranke zwammen met klokjes die licht geven. */
+  slankzwam: (r) => {
+    const c = pick(['#4fd8c8', '#ff9ac8', '#ffb86a', '#a08aff'], r), p = [], n = 4 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + r(), d = i ? rand(0.35, 1, r) : 0, h = rand(1.6, 4.8, r) * (i ? 0.75 : 1), x = Math.cos(a) * d, z = Math.sin(a) * d, w = 0.42 + h * 0.13, lean = rand(-0.07, 0.07, r);
+      p.push([0.13, h, 0.13, x, h / 2, z, '#f0e6d8', T.SKIN, { r: [lean, 0, lean] }], [w, 0.22, w, x, h - 0.02, z, c, T.CAP, { glow: 0.42 }], [w * 0.74, 0.26, w * 0.74, x, h + 0.2, z, c, T.CAP, { glow: 0.3 }], [w * 0.36, 0.22, w * 0.36, x, h + 0.42, z, blend(c, '#ffffff', 0.3), T.CAP, { glow: 0.3 }], [w * 0.8, 0.05, w * 0.8, x, h - 0.15, z, '#fff4dc', T.GILL, { glow: 0.9, fit: true }]);
+    }
+    return p;
+  },
+  /** Een dode stam vol plankzwammen. */
+  plaatboom: (r) => {
+    const h = rand(3.6, 6.4, r), t = '#54424e', c = pick(['#e08a3a', '#d8604a', '#c8b04a'], r), p = [[0.86, h, 0.86, 0, h / 2, 0, t, T.BARK], [1.3, 0.4, 1.2, 0, 0.18, 0, shade(t, 0.8), T.BARK], [0.5, 0.9, 0.44, 0.16, h + 0.3, 0.08, t, T.BARK, { r: [0.1, 0, -0.16] }], [0.3, 1.5, 0.3, -0.7, h * 0.86, 0.1, t, T.BARK, { r: [0, 0, 0.95] }]];
+    for (let i = 0, y = 0.8; y < h - 0.4; i++, y += rand(0.5, 0.9, r)) {
+      const a = Math.floor(r() * 4), w = rand(0.7, 1.35, r), x = [1, 0, -1, 0][a] * 0.62, z = [0, 1, 0, -1][a] * 0.62, k = a % 2 ? [w, w * 0.62] : [w * 0.62, w];
+      p.push([k[0], 0.13, k[1], x, y, z, i % 3 ? c : shade(c, 1.15), T.CAP, { glow: 0.12 }], [k[0] * 0.9, 0.05, k[1] * 0.9, x, y - 0.09, z, '#ffe8c0', T.GILL, { glow: 0.5 }]);
+    }
+    return p;
+  },
+  /** Een wortel die uit de grond komt en er weer in duikt. */
+  krulwortel: (r) => {
+    const n = 9, R = rand(0.8, 1.5, r), c = pick(['#5e4a56', '#6a5248'], r), p = [];
+    for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * Math.PI, w = 0.4 - Math.abs(i - 4) * 0.02; p.push([R * 0.44, w, w, Math.cos(a) * R, Math.sin(a) * R * 0.8 - 0.1, Math.sin(i * 1.7) * 0.08, i % 2 ? c : shade(c, 0.9), T.BARK, { r: [0, 0, a + Math.PI / 2] }]); }
+    for (let i = 0; i < 4; i++) { const a = rand(0.6, 2.5, r); p.push([0.05, 0.22, 0.05, Math.cos(a) * R, Math.sin(a) * R * 0.8 + 0.2, 0, '#f0e6d8', T.SKIN], [0.2, 0.08, 0.2, Math.cos(a) * R, Math.sin(a) * R * 0.8 + 0.34, 0, '#ffb86a', T.CAP, { glow: 0.6 }]); }
+    return p;
+  },
+  mosbult: (r) => {
+    const w = rand(1.2, 2, r), c = pick(['#4f8a6a', '#6a5a94', '#4a7a7a'], r), p = [[w, 0.36, w * 0.9, 0, 0.12, 0, c, T.GRASS], [w * 0.7, 0.3, w * 0.66, 0.05, 0.36, 0, blend(c, '#a8e8b0', 0.15), T.GRASS]];
+    for (let i = 0; i < 4; i++) { const x = rand(-0.4, 0.4, r) * w, z = rand(-0.4, 0.4, r) * w, h = rand(0.16, 0.42, r), k = pick(['#8ff0e0', '#ffb0dc', '#ffd08a'], r); p.push([0.05, h, 0.05, x, 0.4 + h / 2, z, '#f0e6d8', T.SKIN], [0.17, 0.08, 0.17, x, 0.42 + h, z, k, T.CAP, { glow: 1 }]); }
+    return p;
+  },
+  /** Een varen met brede, blauwgroene bladen. */
+  veervaren: (r) => {
+    const c = pick(['#3f9a80', '#5a7ab8', '#7a5ab0'], r), p = [];
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28 + r() * 0.3, l = rand(0.6, 0.95, r), s = Math.sin(a), k = Math.cos(a), q = i % 2 ? c : blend(c, '#c8f0c0', 0.2); p.push([0.26, 0.04, l, s * l * 0.42, 0.42, k * l * 0.42, q, T.GRASS, { leaf: true, sway: 0.5, r: [-0.62, a, 0], flat: true }], [0.2, 0.04, l * 0.7, s * l * 1.02, 0.56, k * l * 1.02, q, T.GRASS, { leaf: true, sway: 0.8, r: [0.34, a, 0], flat: true }]); }
+    return p;
+  },
+  /** Een knikkende bloem die 's nachts een lantaarn is. */
+  lichtbloem: (r) => {
+    const c = pick(['#8ff0e0', '#ff9ad8', '#ffe08a'], r), p = [];
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + r(), h = rand(0.7, 1.4, r), x = Math.cos(a) * 0.24, z = Math.sin(a) * 0.24, q = x * 1.7, w = z * 1.7; p.push([0.05, h, 0.05, x, h / 2, z, '#4a8a70', T.BARK], [0.05, 0.05, 0.3, (x + q) / 2, h, (z + w) / 2, '#4a8a70', T.BARK, { r: [0, Math.PI / 2 - a, 0] }], [0.2, 0.24, 0.2, q, h - 0.14, w, c, T.PLAIN, { glow: 1.5 }], [0.28, 0.08, 0.28, q, h - 0.27, w, blend(c, '#ffffff', 0.4), T.PLAIN, { glow: 1.1 }]); }
     return p;
   },
   dood: (r) => bare(r, '#6a5c4c', null),
@@ -116,6 +169,7 @@ export function crystals(r, c, glow, size = 1, n = 5) {
 export const SOLID = {
   eik: [0.42, 5], berk: [0.32, 5], den: [0.36, 6], sneeuwden: [0.36, 6], donkereik: [0.62, 7], wilg: [0.5, 5], waaiden: [0.36, 4], dood: [0.4, 4], verkoold: [0.4, 4], duister: [0.4, 4], palm: [0.34, 5], cactus: [0.42, 2.6],
   steen: [0.8, 0.95], mossteen: [0.8, 0.95], zandsteen: [0.8, 0.95], ijsblok: [0.8, 0.95], lavasteen: [0.8, 0.95], duistersteen: [0.8, 0.95], boomstam: [0.6, 0.6], stronk: [0.45, 0.5], paddo: [0.32, 2], gloeipaddo: [0.32, 2],
+  reuzenzwam: [0.62, 4.6], slankzwam: [0.5, 2.2], plaatboom: [0.6, 4], krulwortel: [0.6, 0.9], mosbult: [0.72, 0.42],
   kristal: [0.55, 1.8], ijskristal: [0.55, 1.8], gloedkristal: [0.55, 1.8], ton: [0.38, 0.86], krat: [0.5, 0.86], hooibaal: [0.68, 0.9], paal: [0.52, 3.2], lantaarn: [0.2, 2.3], fakkel: [0.14, 2], wegwijzer: [0.14, 2],
 };
 

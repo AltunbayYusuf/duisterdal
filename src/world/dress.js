@@ -8,6 +8,7 @@ import { Builder, shade } from '../gfx/build.js';
 import { glowing } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
 import { hash, rand, randInt, shuffle } from '../core/util.js';
+import * as isles from '../isles/rooms.js';
 
 /** Naar welke kant een stuk gedraaid wordt als het tegen muur 0 tot 3 staat. */
 const QUARTER = [0, 2, 1, 3], { abs, hypot } = Math;
@@ -48,6 +49,8 @@ const SETS = {
   dek: { muur: { stapel: [1, 2], anker: [0, 1] }, vrij: { stuurrad: [0, 1] }, los: { touw: [1, 2] }, hangt: { banier: [0, 1] }, plafond: { scheepslamp: [1, 2], takel: [1, 3], net: [0, 1] } },
   kanonnen: { muur: { kanon: [2, 3], hangmat: [1, 1] }, vrij: { tafel: [0, 1] }, los: { touw: [1, 1], stapel: [0, 1] }, plafond: { scheepslamp: [1, 2], net: [1, 1], takel: [0, 1] } },
   ruim: { muur: { lek: [1, 2], anker: [0, 1], goud: [1, 1] }, vrij: { koraal: [1, 2] }, los: { wier: [2, 3], stapel: [0, 1] }, plafond: { kwal: [1, 3], scheepslamp: [1, 1], takel: [0, 1] } },
+
+  ...isles.SETS,
 };
 /** De kleine kamers: de ingang en de schatkamers krijgen maar een paar dingen. */
 const SMALL = { muur: 1, vrij: 0, los: 1, hangt: 2, plafond: 1 };
@@ -55,9 +58,10 @@ const SMALL = { muur: 1, vrij: 0, los: 1, hangt: 2, plafond: 1 };
 const HALLS = {
   cave: [['banier', 1.9], ['kooi', 'druip', 'ketting']], nest: [['web', 1.2], ['cocon', 'wortel', 'cocon']], temple: [['banier', 1.9], ['lianen', 'lianen']], tomb: [['banier', 1.9], ['ketting']],
   ice: [['glasraam', 1.4], ['luchter', 'pegels']], fire: [['banier', 1.9], ['ketting', 'kooi', 'ketting']], shadow: [['flard', 1.9], ['zweefsteen', 'ketting']], wrak: [['banier', 1.9], ['scheepslamp', 'takel', 'net']],
+  ...isles.HALLS,
 };
 /** Wat er in de gangen hangt. */
-const ABOVE = { mijn: 'druip', kamp: 'druip', boom: 'wortel', web: 'wortel', eieren: 'wortel', voorhof: 'lianen', water: 'lianen', crypte: 'pegels', schip: 'pegels' };
+const ABOVE = { mijn: 'druip', kamp: 'druip', boom: 'wortel', web: 'wortel', eieren: 'wortel', voorhof: 'lianen', water: 'lianen', crypte: 'pegels', schip: 'pegels', ...isles.ABOVE };
 /** Een loper op de vloer van de gangen. */
 const RUNNER = new Set(['heilig', 'zon', 'schip', 'koepel', 'spiegels', 'troon']);
 
@@ -65,7 +69,7 @@ class Dresser {
   constructor(D, floor) {
     const look = D.look(floor), { theme } = D;
     Object.assign(this, { D, look, theme, high: [] });
-    this.c = { rng: D.rng, look, stone: look.wall, trim: look.trim, wallT: theme.wall, trimT: theme.trimT, torch: theme.torch, flame: theme.flame || '#ffd88a', cloth: theme.cloth || ['#8a3a2e', '#e8bd4a'], emblem: theme.emblem || T.RUNE };
+    this.c = { rng: D.rng, look, stone: look.wall, trim: look.trim, wallT: look.wallT, trimT: theme.trimT, torch: theme.torch, flame: theme.flame || '#ffd88a', cloth: theme.cloth || ['#8a3a2e', '#e8bd4a'], emblem: theme.emblem || T.RUNE };
   }
 
   // ---------- Neerzetten ----------

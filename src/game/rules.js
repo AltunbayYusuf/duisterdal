@@ -472,6 +472,9 @@ export function derive(p) {
 export const armorReduction = (armor, mobLevel) => armor / (armor + (70 + 16 * Math.min(FIRST_LAND, mobLevel)) * Math.exp(0.05 * beyond(mobLevel)));
 export const incomingDamage = (raw, mobLevel, p, d) =>
   Math.max(1, Math.round(raw * damageTakenFactor(mobLevel, p.level) * (1 - armorReduction(d.armor, mobLevel)) * d.takenMult));
+/** Gif en vuur bijten deels door je pantser heen. Op de eilanden over zee, waar elke klap zwaarder is, telt je pantser bijna helemaal mee. */
+export const dotDamage = (raw, mobLevel, p, d) =>
+  Math.max(1, Math.round(raw * damageTakenFactor(mobLevel, p.level) * (1 - armorReduction(d.armor, mobLevel) * (0.6 + 0.035 * Math.min(10, beyond(mobLevel)))) * d.takenMult));
 
 /** Geeft het aantal gewonnen levels terug. */
 export function addXp(p, amount) {

@@ -31,8 +31,8 @@ export function shotAt(g, o, a = 0) {
 export function stepBehind(g, m, calm = false) {
   const { me } = g, y = g.area.floor(m.x, m.z, m.base + 1);
   for (const q of [0, 0.6, -0.6, 1.3, -1.3, Math.PI]) {
-    const a = m.yaw + Math.PI + q, x = m.x + Math.sin(a) * (m.r + 1.1), z = m.z + Math.cos(a) * (m.r + 1.1), h = landing(g, x, z, me.r, y);
-    if (h === null) continue;
+    const a = m.yaw + Math.PI + q, x = m.x + Math.sin(a) * (m.r + 1.1), z = m.z + Math.cos(a) * (m.r + 1.1), h = landing(g, x, z, me.r, y), shut = [0.3, 0.55, 0.8, 1].some((t) => g.area.space.hit(m.x + (x - m.x) * t, y + 1, m.z + (z - m.z) * t));
+    if (h === null || shut) continue; // niet door een muur of een dicht hek
     smoke(g);
     me.x = x; me.z = z; me.y = me.camY = h;
     me.inv = g.t + 0.4;

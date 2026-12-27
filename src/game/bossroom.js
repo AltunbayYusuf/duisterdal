@@ -74,7 +74,7 @@ export function roomTick(g, m, dt) {
   const room = ROOMS[m.kind] || find('ROOMS', m.kind);
   if (!room || m.phase < 2 || g.me.dead) return;
   m.cd.room = (m.cd.room ?? 2.5) - dt;
-  if (m.cd.room > 0 || m.beams || (['zon', 'golf'].includes(m.last) && m.act)) return;
+  if (m.cd.room > 0 || m.beams || m.act?.alone || (['zon', 'golf'].includes(m.last) && m.act)) return;
   if (!m.told) { m.told = true; g.ui.msg(room.say, '#ff9a6a'); }
   room.go(g, m, m.phase - 1);
   m.cd.room = m.phase > 2 ? rand(4, 5.4) : rand(6, 7.8);

@@ -15,7 +15,7 @@ import { chestModel, portal, shrineOrb } from './objects.js';
 import { RiddleRoom } from './riddleroom.js';
 import { makeRiddle } from '../game/riddles.js';
 import { TrickRoom } from '../game/tricks.js';
-import { mulberry, pick, rand, randInt, shuffle } from '../core/util.js';
+import { hash, mulberry, pick, rand, randInt, shuffle } from '../core/util.js';
 
 export { THEMES, TS };
 const BREAK = new Set(['krat', 'ton', 'pot']), GLOW = { ijskristal: '#8fe0ff', gloedkristal: '#ff8a3e', gloeipaddo: '#7affc8', kristal: '#c56bff' };
@@ -47,10 +47,11 @@ export class Dungeon {
     this.secrets = new Map(m.rooms.filter((r) => r.door).map((r) => [r.door.y * m.w + r.door.x, r]));
     this.space = new Space((x, z) => this.ground(x, z));
     this.space.firm = (x, z) => (this.open(x, z) ? this.ground(x, z) : 50);
+    this.space.roof = (x, z) => this.roof(x, z);
     this.paths = new Paths(m, Object.assign((t) => this.X(t), { at: (x) => Math.round(x / TS + this.ox) }), Object.assign((t) => this.Z(t), { at: (z) => Math.round(z / TS + this.oy) }));
     this.group = new THREE.Group();
     this.deco = new Blocks();
-    for (const k of ['interact', 'lights', 'fires', 'moving', 'breakables', 'traps', 'spawns', 'niches', 'late']) this[k] = [];
+    for (const k of ['interact', 'lights', 'fires', 'moving', 'breakables', 'traps', 'spawns', 'niches', 'late', 'springs']) this[k] = [];
     this.clearLanes();
     this.furnish(trick);
     this.build();
@@ -71,6 +72,8 @@ export class Dungeon {
     if (m.open[t] === DEEP) return m.y[t] - this.down;
     return m.y[t] + m.gx[t] * (x - this.X(t % m.w)) + m.gz[t] * (z - this.Z(Math.floor(t / m.w)));
   }
+  /** Hoe hoog hangt het plafond hier? */
+  roof(x, z) { const t = this.tile(x, z); return t >= 0 && this.map.open[t] ? this.map.ceil[t] : 99; }
   /** Boven een afgrond telt de hoogte van de bruggen: daar blijft wie vliegt, en alleen de speler kan er vallen. */
   floor(x, z, y = 1e9) { return this.deep(x, z) ? this.map.y[this.tile(x, z)] : this.space.floorAt(x, z, y); }
   /** Sta je hier stevig, met overal vaste grond om je heen? */
@@ -91,7 +94,7 @@ export class Dungeon {
   /** Op welke verdieping ben je? Een gang hoort bij de kamer waar hij heen gaat. */
   storey(x, z) { const t = this.tile(x, z), o = t < 0 ? 0 : this.map.owner[t]; return this.map.rooms[o < 0 ? -1 - o : o]?.floor ?? 0; }
   /** Kleuren en naam van een verdieping. */
-  look(f) { const { theme, def } = this, list = theme.tiers || [{}]; return { wall: def.wall, floor: def.floor, trim: theme.trim, accent: def.light, ...list[Math.min(list.length - 1, f + this.shift)] }; }
+  look(f) { const { theme, def } = this, list = theme.tiers || [{}]; return { wall: def.wall, floor: def.floor, trim: theme.trim, accent: def.light, wallT: theme.wall, floorT: theme.floor, ceilT: theme.ceil, ...list[Math.min(list.length - 1, f + this.shift)] }; }
   hiddenAt(k, dx, dy) { const r = this.secrets.get(k); return r && r.door.dx === dx && r.door.dy === dy ? r : null; }
   get level() { return this.def.levels[1]; }
 
@@ -149,7 +152,7 @@ export class Dungeon {
       if (r.type === 'boss') {
         if (trick) this.trick = new TrickRoom(this, r, trick, away);
         this.boss = { x: cx, y, z: cz - (r.y < r.from.y ? 1 : -1) * hh * 0.4 * (r.x === r.from.x ? 1 : 0), room: r };
-        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = cx + sx * hw * 0.62, z = cz + sz * hh * 0.62; this.column(x, y, z, r.up, this.look(r.floor)); this.space.add({ x, z, hw: 1, hd: 1, top: y + r.up }); }
+        if (!this.trick?.own.bare) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = cx + sx * hw * 0.62, z = cz + sz * hh * 0.62; this.column(x, y, z, r.up, this.look(r.floor)); this.space.add({ x, z, hw: 1, hd: 1, top: y + r.up }); }
       }
       if (r.type === 'treasure') {
         const at = (k, u) => this.plots(r).reduce((a, p) => (Math.hypot(p.x - cx - away[0] * hw * k + away[1] * u, p.z - cz - away[1] * hh * k - away[0] * u) < Math.hypot(a.x - cx - away[0] * hw * k + away[1] * u, a.z - cz - away[1] * hh * k - away[0] * u) ? p : a)), c = this.claim(at(0.66, 0));
@@ -249,7 +252,7 @@ export class Dungeon {
   /** Een losse zuil met voet en kapiteel, tot aan het plafond. */
   column(x, y, z, h, look, w = 1.5) {
     const { theme } = this, c = look.trim, t = theme.trimT, b = this.deco;
-    for (let q = 0; q < h; q += 1.6) { const l = Math.min(1.6, h - q); b.box([w, l, w, x, y + q + l / 2, z, shade(look.wall, 1.08), theme.wall]); }
+    for (let q = 0; q < h; q += 1.6) { const l = Math.min(1.6, h - q); b.box([w, l, w, x, y + q + l / 2, z, shade(look.wall, 1.08), look.wallT]); }
     b.parts([[w * 1.36, 0.5, w * 1.36, x, y + 0.25, z, shade(c, 0.78), t], [w * 1.18, 0.24, w * 1.18, x, y + 0.6, z, c, t], [w * 1.14, 0.16, w * 1.14, x, y + h * 0.5, z, look.accent, t], [w * 1.2, 0.3, w * 1.2, x, y + h - 1, z, c, t], [w * 1.4, 0.5, w * 1.4, x, y + h - 0.6, z, shade(c, 1.1), t], [w * 1.7, 0.36, w * 1.7, x, y + h - 0.2, z, shade(c, 0.9), t]]);
   }
 
@@ -424,8 +427,9 @@ export class Dungeon {
   }
   /** Lava, gif of leegte op de vloer. */
   pool(i, j, k) {
-    const { theme, map: m } = this, x0 = this.X(i) - TS / 2, z0 = this.Z(j) - TS / 2, x1 = x0 + TS, z1 = z0 + TS, y = m.y[k] + 0.03, lava = theme.hazard === 'lava', c = lava ? [1, 1, 1] : rgb(theme.hazard === 'gif' ? '#5aa82a' : '#7a3ac8'), b = this.deco.at(this.X(i), this.Z(j));
+    const { theme, map: m } = this, x0 = this.X(i) - TS / 2, z0 = this.Z(j) - TS / 2, x1 = x0 + TS, z1 = z0 + TS, y = m.y[k] + 0.03, lava = theme.hazard === 'lava', c = lava ? [1, 1, 1] : rgb(theme.pool || (theme.hazard === 'gif' ? '#4a9026' : '#7a3ac8')), b = this.deco.at(this.X(i), this.Z(j));
     b.quad(b.s, [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], [0, 1, 0], [c, c, c, c], [[x0, -z1], [x1, -z1], [x1, -z0], [x0, -z0]], lava ? T.LAVA : theme.hazard === 'gif' ? T.WATER : T.CRYSTAL, lava ? 0 : 0.12);
+    if (theme.hazard === 'gif') for (let q = 0; q < 4; q++) { const s = 0.09 + hash(i, j, 60 + q) * 0.17; this.deco.box([s, s * 0.7, s, x0 + 0.15 + hash(i, j, 64 + q) * 1.2, y + s * 0.2, z0 + 0.15 + hash(i, j, 68 + q) * 1.2, q % 2 ? '#a8d85a' : '#6fae3c', T.PLAIN, { r: [0, q, 0], glow: 0.1, skip: 'bottom' }]); } // belletjes
     if ((i + j) % 2 === 0) this.lights.push({ x: x0 + 0.7, y: y + 0.6, z: z0 + 0.7, color: lava ? '#ff6a1f' : theme.hazard === 'gif' ? '#8fe84a' : '#b05cff', power: lava ? 6 : 4, range: 6, low: (i + j) % 4 !== 0 });
   }
 

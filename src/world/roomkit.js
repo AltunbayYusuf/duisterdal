@@ -6,7 +6,7 @@ import { mesh, shade } from '../gfx/build.js';
 export class RoomKit {
   /** D is de kerker, room de kamer, en [ax, az] wijst van de ingang naar achteren. */
   constructor(D, room, [ax, az]) {
-    Object.assign(this, { D, room, ax, az, rx: -az, rz: ax, cx: D.X(room.x), cz: D.Z(room.y), y: room.base, yaw: Math.atan2(-ax, -az), t: 0, stone: D.look(room.floor).wall, tex: D.theme.wall, fixed: [] });
+    Object.assign(this, { D, room, ax, az, rx: -az, rz: ax, cx: D.X(room.x), cz: D.Z(room.y), y: room.base, yaw: Math.atan2(-ax, -az), t: 0, stone: D.look(room.floor).wall, tex: D.look(room.floor).wallT, fixed: [] });
     this.root = new THREE.Group();
     this.root.position.set(this.cx, this.y, this.cz);
     this.root.rotation.y = this.yaw;

@@ -1,5 +1,5 @@
 // Meer dan één eiland. Duisterdal staat er altijd; daarnaast is er hooguit één eiland over zee tegelijk.
-import { HOME, ISLES } from '../isles/index.js';
+import { HOME, ISLE, ISLES } from '../isles/index.js';
 import { BOSSES } from '../data/mobs.js';
 import { FIRE, ZONES } from '../data/zones.js';
 import { LANDS } from '../world/layout.js';
@@ -80,7 +80,7 @@ export function lightFire(g, o) {
     g.shake(0.3);
   });
   g.weather = { kind: 'helder', left: 240 };
-  g.after(1.6, () => g.ui.banner(`Het vuur van de ${world.land.name} brandt weer`, `Voor altijd: ${FIRE.hpPct}% meer leven en ${FIRE.dmgPct}% meer schade.`, '#ffcf6a'));
+  g.after(1.6, () => g.ui.banner(`Het vuur van ${ISLE[o.id].the}${world.land.name} brandt weer`, `Voor altijd: ${FIRE.hpPct}% meer leven en ${FIRE.dmgPct}% meer schade.`, '#ffcf6a'));
   if (next) g.after(6.5, () => g.ui.msg(`In de verte wordt een donkere vlek zichtbaar. ${next.name} staat nu op de zeekaart.`, '#8fe8ff'));
   checkReady(g);
   checkAchievements(g);

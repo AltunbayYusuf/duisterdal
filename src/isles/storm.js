@@ -43,7 +43,7 @@ const land = {
 };
 
 export const storm = {
-  id: 'storm', name: 'Stormkust', land,
+  id: 'storm', name: 'Stormkust', the: 'de ', land,
   camp: { name: 'Stormhaven', x: 0, z: 132 },
   /** Wat er op de zeekaart staat. pos = plek op de kaart, van 0 tot 1. */
   chart: { pos: [0.6, 0.66], text: 'Zwarte rotsen, onweer, en een piratenvloot die niet wil blijven liggen.', warn: 'Hier slaat de bliksem in waar je staat. Blijf bewegen als de grond oplicht.' },

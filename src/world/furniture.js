@@ -3,6 +3,7 @@
 import { T } from '../gfx/textures.js';
 import { blend, shade } from '../gfx/build.js';
 import { rand, pick } from '../core/util.js';
+import * as isles from '../isles/rooms.js';
 
 const W = -0.75, HALF = Math.PI / 2, BONE = '#e4d8bc', GOLD = '#ffcf3e', IRON = '#4a4e58', WOOD = '#7a5634', { ceil, cos, max, min, sin } = Math;
 const flame = (x, y, z, c, s = 1) => [[0.16 * s, 0.26 * s, 0.16 * s, x, y + 0.1 * s, z, c, T.PLAIN, { glow: 2 }], [0.08 * s, 0.2 * s, 0.08 * s, x, y + 0.28 * s, z, '#fff0c8', T.PLAIN, { glow: 2.3 }]];
@@ -160,6 +161,7 @@ export const PIECES = {
   net: (c) => { const y = max(2.5, c.h - 1.5); return { parts: [...[-1, -0.6, -0.2, 0.2, 0.6, 1].flatMap((q) => [[0.035, 0.035, 1.1, q, y + 0.5 + q * q * 0.35, 0.5, '#b09a68', T.CLOTH, { r: [-0.3, 0, 0], flat: true }], [0.035, 0.035, 1.1, q, y + 0.5 + q * q * 0.35, -0.5, '#b09a68', T.CLOTH, { r: [0.3, 0, 0], flat: true }], [1.1, 0.035, 0.035, 0.5, y + 0.5 + q * q * 0.35, q, '#a08a5a', T.CLOTH, { r: [0, 0, 0.3], flat: true }], [1.1, 0.035, 0.035, -0.5, y + 0.5 + q * q * 0.35, q, '#a08a5a', T.CLOTH, { r: [0, 0, -0.3], flat: true }]]), ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => [0.04, c.h - y - 1, 0.04, a, (c.h + y + 1) / 2, b, '#b09a68', T.CLOTH]), [0.4, 0.16, 0.1, 0.2, y + 0.56, 0.1, '#8fb0c0', T.SCALE, { r: [0, 0.6, 0.4] }], [0.34, 0.14, 0.1, -0.3, y + 0.7, 0, '#a8c0c8', T.SCALE, { r: [0, -0.4, -0.3] }]] }; },
   kwal: (c) => { const y = max(2.7, c.h * rand(0.5, 0.72, c.rng)), k = pick(['#7affd8', '#8ac8ff', '#ff9ae0'], c.rng); return { parts: [[0.6, 0.26, 0.6, 0, y, 0, k, T.SKIN, { glow: 0.8 }], [0.42, 0.16, 0.42, 0, y + 0.2, 0, blend(k, '#ffffff', 0.4), T.SKIN, { glow: 1 }], ...[[0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2], [0, 0]].map(([a, b], i) => [0.06, 0.5 + (i % 3) * 0.2, 0.06, a, y - 0.4 - (i % 3) * 0.1, b, k, T.SKIN, { glow: 0.6 }])], lights: [[0, y - 0.4, 0, k, 8, 9]] }; },
   stuurrad: () => ({ parts: [[0.9, 0.16, 0.7, 0, 0.08, 0, '#5a4430', T.PLANK], [0.26, 1.2, 0.3, 0, 0.7, -0.1, '#6a5038', T.PLANK], ...[0, 0.785, 1.57, 2.356].map((a) => [0.07, 1.5, 0.07, 0, 1.35, 0.14, '#8a683f', T.BARK, { r: [0, 0, a] }]), ...Array.from({ length: 8 }, (_, i) => [0.46, 0.1, 0.12, cos(i * 0.785 + 0.39) * 0.55, 1.35 + sin(i * 0.785 + 0.39) * 0.55, 0.14, '#7a5634', T.PLANK, { r: [0, 0, i * 0.785 + 0.39 + HALF] }]), [0.2, 0.2, 0.2, 0, 1.35, 0.16, '#c9a24a', T.METAL]], solid: [[0, 0, 0.45, 0.34, 1.9]] }),
+  ...isles.PIECES,
 };
 
 /** Grote kunst hoog op de achterwand van een bazenkamer: x naar rechts, y omhoog vanaf de vloer, z de kamer in. */
@@ -180,4 +182,5 @@ export const RELIEFS = {
   shadow: (c) => ({ parts: [[4.6, 1.5, 0.3, 0, 6.2, W + 0.16, '#2a1e44', T.MARBLE], [3.2, 2.3, 0.3, 0, 6.2, W + 0.17, '#2a1e44', T.MARBLE], [2, 2, 0.2, 0, 6.2, W + 0.34, '#c56bff', T.CRYSTAL, { r: [0, 0, 0.785], glow: 0.8 }], [0.5, 1.7, 0.2, 0, 6.2, W + 0.46, '#12081e'], ...Array.from({ length: 10 }, (_, i) => { const a = i * 0.6283 + 0.31; return [1.3, 0.26, 0.2, cos(a) * 3.1, 6.2 + sin(a) * 2.2, W + 0.14, c.trim, T.METAL, { r: [0, 0, a] }]; })], lights: [[0, 6.2, 1.5, '#b45cff', 24, 14]] }),
   /** De ramen van de kapiteinshut, met een vis ervoor. */
   wrak: () => ({ parts: [...[-2.6, -0.87, 0.87, 2.6].flatMap((x) => [[1.4, 2.4, 0.06, x, 5.6, W + 0.08, '#5fd8c8', T.WATER, { glow: 0.55 }], [0.1, 2.4, 0.12, x, 5.6, W + 0.12, '#c9a24a', T.METAL], [1.4, 0.1, 0.12, x, 5.6, W + 0.12, '#c9a24a', T.METAL]]), ...[-3.46, -1.73, 0, 1.73, 3.46].map((x) => [0.3, 2.9, 0.3, x, 5.6, W + 0.16, '#6a4e34', T.PLANK]), [7.4, 0.36, 0.44, 0, 7, W + 0.2, '#7a5a3a', T.PLANK], [7.4, 0.36, 0.5, 0, 4.2, W + 0.22, '#7a5a3a', T.PLANK], [1, 0.8, 0.4, 0, 7.7, W + 0.3, '#c9a24a', T.METAL], ...skull(0, 7.4, W + 0.6, 2.4)], lights: [[-2, 5.4, 1.4, '#5fffe0', 16, 12], [2, 5.4, 1.4, '#5fffe0', 16, 12]] }),
+  ...isles.RELIEFS,
 };
