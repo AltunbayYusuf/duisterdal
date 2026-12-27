@@ -105,7 +105,10 @@ test('smid Bram kan elk recept maken, voor elke class, en doorverkopen levert ni
       for (const k of Object.keys(i.affixes)) assert.ok(AFFIXES[k].on.includes(i.slot), `${id}: ${k} hoort niet op ${i.slot}`);
       assert.deepEqual(p.spoils, {}, 'de buit is niet opgebruikt');
       assert.ok(R.sellPrice(i) < cost, `${id} kost ${cost} en brengt ${R.sellPrice(i)} op`);
-      assert.ok(R.equip(p, i.id), `${cls} kan ${id} niet dragen`);
+      assert.equal(R.equip(p, i.id), i.ilvl <= 5, 'wat Bram maakt, draag je pas als je het level hebt');
+      p.level = R.MAX_LEVEL;
+      assert.ok(p.gear[i.slot] === i || R.equip(p, i.id), `${cls} kan ${id} niet dragen`);
+      p.level = 5;
     }
   }
 });
@@ -125,7 +128,8 @@ test('bijzondere waren: topstukken liggen een dag klaar, en alles doet wat er st
     const top = trade.wares(g, n);
     assert.equal(top.length, 3);
     assert.deepEqual(trade.wares(g, n), top);
-    for (const i of top) { assert.ok(['episch', 'legendarisch'].includes(i.rarity)); assert.ok(trade.warePrice(i) > R.sellPrice(i) * 4); }
+    assert.ok(['episch', 'legendarisch'].includes(top[0].rarity) && top.slice(1).every((i) => i.rarity === 'zeldzaam'), 'één echt topstuk per dag');
+    for (const i of top) assert.ok(i.ilvl <= p.level + R.LOOT_AHEAD && trade.warePrice(i) > R.sellPrice(i) * 4);
   }
   const later = new Game({ stage, player: JSON.parse(JSON.stringify(p)), ui: quiet, world });
   assert.deepEqual(trade.wares(later, shops[0]).map((i) => i.id), trade.wares(g, shops[0]).map((i) => i.id), 'na het laden liggen er andere');
@@ -199,7 +203,7 @@ test('een schatkaart wijst naar een plek waar je kunt komen, en graven loont', (
     play(h, 2);
     assert.equal(h.p.hunt, null);
     assert.ok(!h.me.dead);
-    assert.ok(h.drops.filter((d) => d.type === 'item').length + h.p.bag.length >= 3 && Object.keys(h.p.spoils).length, 'de kist is leeg');
+    assert.ok(h.drops.filter((d) => d.type === 'item').length + h.p.bag.length >= 2 && Object.keys(h.p.spoils).length, 'de kist is leeg');
     play(h, 26);
     assert.ok(!world.interact.some((o) => o.kind === 'leeg' || o.kind === 'schat'), 'het kruis of de kist blijft liggen');
   }

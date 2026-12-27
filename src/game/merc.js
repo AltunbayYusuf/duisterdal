@@ -176,7 +176,7 @@ export function hurtMerc(g, raw, level, o = {}) {
   const a = g.merc;
   if (!a || a.dead || g.safe || a.inv > g.t) return 'niets';
   // Hij kan niet zo goed uitwijken als jij, dus hij vangt wat minder
-  const dmg = Math.max(1, Math.round(R.incomingDamage(raw * rand(0.9, 1.1), level, g.p, a.d) * (o.kind === 'melee' ? 0.58 : 0.42) * (a.guard > g.t ? 0.55 : 1)));
+  const dmg = Math.max(1, Math.round(R.incomingDamage(raw * rand(0.9, 1.1), level, g.p, a.d) * (o.kind === 'melee' ? 0.45 : 0.32) * (a.guard > g.t ? 0.55 : 1)));
   a.hp -= dmg;
   a.flash = 0.1;
   a.hurtT = g.t;

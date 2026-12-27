@@ -159,41 +159,41 @@ export const spoilSource = (id) => Object.keys(DROPS).filter((m) => DROPS[m].inc
  * Een recept met `set` maakt een deel van de set van dat gebied dat je nog niet hebt.
  */
 export const CRAFTS = {
-  wolvenmantel: { name: 'Mantel van wolvenvacht', slot: 'cape', zone: 'weide', rare: Z, color: '#8b8f99', trim: '#dfe2e8', affixes: { main: 1.2, vit: 1.2, crit: 1.1 }, need: { wolvenvacht: 5, wolventand: 1 } },
-  slijmstappers: { name: 'Slijmstappers', slot: 'boots', zone: 'weide', rare: Z, color: '#58c94c', trim: '#7a5238', affixes: { speed: 1.4, vit: 1.2 }, need: { slijmklodder: 6, zwijnsleer: 2, slijmkern: 1 } },
-  zwijnenkop: { name: 'Zwijnenkop', slot: 'helm', zone: 'weide', rare: E, color: '#7a5238', trim: '#fff0c8', affixes: { main: 1.3, vit: 1.4, crit: 1.2 }, need: { knortand: 1, zwijnsleer: 4, slagtand: 1 } },
-  gromgrijns: { name: 'Grijns van Grom', slot: 'amulet', zone: 'weide', rare: L, color: '#ffcf3e', trim: '#e8bd4a', affixes: { main: 1.4, vit: 1.3, gold: 2, magic: 1.6, crit: 1.2 }, need: { gromtand: 1, goblinoorbel: 5, geluksbeentje: 1 } },
+  wolvenmantel: { name: 'Mantel van wolvenvacht', slot: 'cape', zone: 'weide', rare: Z, color: '#8b8f99', trim: '#dfe2e8', affixes: { dmgPct: 1.2, hpPct: 1.2, crit: 1.1 }, need: { wolvenvacht: 8, wolventand: 1 } },
+  slijmstappers: { name: 'Slijmstappers', slot: 'boots', zone: 'weide', rare: Z, color: '#58c94c', trim: '#7a5238', affixes: { speed: 1.4, hpPct: 1.2 }, need: { slijmklodder: 10, zwijnsleer: 2, slijmkern: 1 } },
+  zwijnenkop: { name: 'Zwijnenkop', slot: 'helm', zone: 'weide', rare: Z, color: '#7a5238', trim: '#fff0c8', affixes: { dmgPct: 1.3, hpPct: 1.4, crit: 1.2 }, need: { knortand: 1, zwijnsleer: 6, slagtand: 1 } },
+  gromgrijns: { name: 'Grijns van Grom', slot: 'amulet', zone: 'weide', rare: E, color: '#ffcf3e', trim: '#e8bd4a', affixes: { dmgPct: 1.4, hpPct: 1.3, gold: 2, magic: 1.6, crit: 1.2 }, need: { gromtand: 1, goblinoorbel: 8, geluksbeentje: 1 } },
 
-  berenharnas: { name: 'Harnas van berenvacht', slot: 'armor', zone: 'bos', rare: Z, color: '#7a5030', trim: '#c9a06a', affixes: { vit: 1.4, main: 1.2 }, need: { berenvacht: 4, berenklauw: 1 } },
-  webgrepen: { name: 'Webgrepen', slot: 'gloves', zone: 'bos', rare: E, color: '#d8d0e8', trim: '#a03a8a', affixes: { main: 1.3, haste: 1.3, crit: 1.3 }, need: { spinrag: 6, gifklier: 2 } },
-  levendwapen: { of: 'van levend hout', slot: 'weapon', zone: 'bos', rare: L, color: '#7ab85a', trim: '#ffa02e', affixes: { main: 1.5, crit: 1.3, leech: 1.4, poison: 1.6 }, need: { bargklauw: 1, levendhout: 5, barnsteen: 1 } },
-  setbos: { set: 'wolf', zone: 'bos', rare: E, need: { araxtol: 1, spinrag: 4, wolvenvacht: 3 } },
+  berenharnas: { name: 'Harnas van berenvacht', slot: 'armor', zone: 'bos', rare: Z, color: '#7a5030', trim: '#c9a06a', affixes: { hpPct: 1.4, dmgPct: 1.2 }, need: { berenvacht: 6, berenklauw: 1 } },
+  webgrepen: { name: 'Webgrepen', slot: 'gloves', zone: 'bos', rare: Z, color: '#d8d0e8', trim: '#a03a8a', affixes: { dmgPct: 1.3, haste: 1.3, crit: 1.3 }, need: { spinrag: 10, gifklier: 2 } },
+  levendwapen: { of: 'van levend hout', slot: 'weapon', zone: 'bos', rare: E, color: '#7ab85a', trim: '#ffa02e', affixes: { dmgPct: 1.5, crit: 1.3, leech: 1.4, poison: 1.6 }, need: { bargklauw: 1, levendhout: 8, barnsteen: 1 } },
+  setbos: { set: 'wolf', zone: 'bos', rare: E, need: { araxtol: 1, spinrag: 6, wolvenvacht: 5 } },
 
-  krokobroek: { name: 'Broek van krokodillenleer', slot: 'pants', zone: 'moeras', rare: Z, color: '#4f6b3a', trim: '#8fa05f', affixes: { def: 1.4, vit: 1.4 }, need: { krokoleer: 4, krokotraan: 1 } },
-  heksenring: { name: 'Ring van de heksenkring', slot: 'ring', zone: 'moeras', rare: E, color: '#8a5a9a', trim: '#c9a0ff', affixes: { main: 1.3, crit: 1.3, leech: 1.3, xp: 1.4 }, need: { heksenbrouwsel: 4, kristallenbol: 1 } },
-  krokobeet: { name: 'Beet van Krokomuil', slot: 'gloves', zone: 'moeras', rare: L, color: '#6a8a4a', trim: '#f0e8c8', affixes: { main: 1.4, crit: 1.4, critdmg: 1.4, haste: 1.3 }, need: { krokokies: 1, kikkerhuid: 5, bloedrobijn: 1 } },
-  setmoeras: { set: 'slang', zone: 'moeras', rare: E, need: { sliborawrat: 1, veenlap: 4, muggenvleugel: 3 } },
+  krokobroek: { name: 'Broek van krokodillenleer', slot: 'pants', zone: 'moeras', rare: Z, color: '#4f6b3a', trim: '#8fa05f', affixes: { armorPct: 1.4, hpPct: 1.4 }, need: { krokoleer: 6, krokotraan: 1 } },
+  heksenring: { name: 'Ring van de heksenkring', slot: 'ring', zone: 'moeras', rare: E, color: '#8a5a9a', trim: '#c9a0ff', affixes: { dmgPct: 1.3, crit: 1.3, leech: 1.3, xp: 1.4 }, need: { heksenbrouwsel: 6, kristallenbol: 1 } },
+  krokobeet: { name: 'Beet van Krokomuil', slot: 'gloves', zone: 'moeras', rare: L, color: '#6a8a4a', trim: '#f0e8c8', affixes: { dmgPct: 1.4, crit: 1.4, critdmg: 1.4, haste: 1.3 }, need: { krokokies: 1, kikkerhuid: 8, bloedrobijn: 1 } },
+  setmoeras: { set: 'slang', zone: 'moeras', rare: E, need: { sliborawrat: 1, veenlap: 6, muggenvleugel: 5 } },
 
-  slangenhelm: { name: 'Kap van slangenhuid', slot: 'helm', zone: 'woestijn', rare: Z, color: '#c9a23e', trim: '#5e3a1c', affixes: { main: 1.3, cdr: 1.3 }, need: { slangenhuid: 5, cobratand: 1 } },
-  scarabeeamulet: { name: 'Amulet van de scarabee', slot: 'amulet', zone: 'woestijn', rare: E, color: '#e8bd4a', trim: '#2f8fd0', affixes: { main: 1.4, regen: 1.4, magic: 1.6, spell: 1.3 }, need: { scarabee: 1, zwachtel: 5, kleitablet: 1 } },
-  wormwapen: { of: 'van wormtand', slot: 'weapon', zone: 'woestijn', rare: L, color: '#e8d0b0', trim: '#c9702e', affixes: { main: 1.5, critdmg: 1.5, haste: 1.3, poison: 1.7 }, need: { sarlukring: 1, wormtand: 4, gifstekel: 1 } },
-  setwoestijn: { set: 'farao', zone: 'woestijn', rare: E, need: { nefkarmasker: 1, zwachtel: 4, toverzand: 3 } },
+  slangenhelm: { name: 'Kap van slangenhuid', slot: 'helm', zone: 'woestijn', rare: Z, color: '#c9a23e', trim: '#5e3a1c', affixes: { dmgPct: 1.3, cdr: 1.3 }, need: { slangenhuid: 8, cobratand: 1 } },
+  scarabeeamulet: { name: 'Amulet van de scarabee', slot: 'amulet', zone: 'woestijn', rare: E, color: '#e8bd4a', trim: '#2f8fd0', affixes: { dmgPct: 1.4, regen: 1.4, magic: 1.6, spell: 1.3 }, need: { scarabee: 1, zwachtel: 8, kleitablet: 1 } },
+  wormwapen: { of: 'van wormtand', slot: 'weapon', zone: 'woestijn', rare: L, color: '#e8d0b0', trim: '#c9702e', affixes: { dmgPct: 1.5, critdmg: 1.5, haste: 1.3, poison: 1.7 }, need: { sarlukring: 1, wormtand: 6, gifstekel: 1 } },
+  setwoestijn: { set: 'farao', zone: 'woestijn', rare: E, need: { nefkarmasker: 1, zwachtel: 6, toverzand: 5 } },
 
-  sneeuwlaarzen: { name: 'Laarzen van witte vacht', slot: 'boots', zone: 'sneeuw', rare: E, color: '#dfeaf4', trim: '#7fa8c9', affixes: { speed: 1.4, vit: 1.3, main: 1.2 }, need: { wittevacht: 5, ijstand: 1 } },
-  yetimantel: { name: 'Yetimantel', slot: 'cape', zone: 'sneeuw', rare: E, color: '#eef6fb', trim: '#5fa8d8', affixes: { vit: 1.5, main: 1.3, crit: 1.3, critdmg: 1.2 }, need: { yetihaar: 4, yetihoorn: 1 } },
-  ijslinkerhand: { of: 'van eeuwig ijs', slot: 'offhand', zone: 'sneeuw', rare: L, color: '#a8e0ff', trim: '#f4fbff', affixes: { main: 1.4, vit: 1.4, crit: 1.3, cdr: 1.3 }, need: { hrungarvlecht: 1, ijsscherf: 4, golemhart: 1 } },
-  setsneeuw: { set: 'vorst', zone: 'sneeuw', rare: E, need: { sylvatraan: 1, rijpijzer: 4, harpijveer: 3 } },
+  sneeuwlaarzen: { name: 'Laarzen van witte vacht', slot: 'boots', zone: 'sneeuw', rare: E, color: '#dfeaf4', trim: '#7fa8c9', affixes: { speed: 1.4, hpPct: 1.3, dmgPct: 1.2 }, need: { wittevacht: 8, ijstand: 1 } },
+  yetimantel: { name: 'Yetimantel', slot: 'cape', zone: 'sneeuw', rare: E, color: '#eef6fb', trim: '#5fa8d8', affixes: { hpPct: 1.5, dmgPct: 1.3, crit: 1.3, critdmg: 1.2 }, need: { yetihaar: 6, yetihoorn: 1 } },
+  ijslinkerhand: { of: 'van eeuwig ijs', slot: 'offhand', zone: 'sneeuw', rare: L, color: '#a8e0ff', trim: '#f4fbff', affixes: { dmgPct: 1.4, hpPct: 1.4, crit: 1.3, cdr: 1.3 }, need: { hrungarvlecht: 1, ijsscherf: 6, golemhart: 1 } },
+  setsneeuw: { set: 'vorst', zone: 'sneeuw', rare: E, need: { sylvatraan: 1, rijpijzer: 6, harpijveer: 5 } },
 
-  hoornhelm: { name: 'Helm van duivelshoorn', slot: 'helm', zone: 'vulkaan', rare: E, color: '#5a1c1c', trim: '#ff8a3e', affixes: { main: 1.4, crit: 1.3, spell: 1.4 }, need: { duivelshoorn: 6, zielencontract: 1 } },
-  helhanden: { name: 'Klauwen van de hellehond', slot: 'gloves', zone: 'vulkaan', rare: E, color: '#3a2628', trim: '#ff5a1f', affixes: { main: 1.4, haste: 1.4, critdmg: 1.4 }, need: { schroeivacht: 5, hellehondtand: 1 } },
-  magmawapen: { of: 'van gloeiend gesteente', slot: 'weapon', zone: 'vulkaan', rare: L, color: '#ff6a2e', trim: '#4a3a3c', affixes: { main: 1.5, fire: 1.9, critdmg: 1.5, crit: 1.4 }, need: { tharnkern: 1, gloeisteen: 5, magmahart: 1 } },
-  setvulkaan: { set: 'vuur', zone: 'vulkaan', rare: E, need: { ignarokhart: 1, vuurpoeder: 4, magmaklodder: 3 } },
+  hoornhelm: { name: 'Helm van duivelshoorn', slot: 'helm', zone: 'vulkaan', rare: E, color: '#5a1c1c', trim: '#ff8a3e', affixes: { dmgPct: 1.4, crit: 1.3, spell: 1.4 }, need: { duivelshoorn: 10, zielencontract: 1 } },
+  helhanden: { name: 'Klauwen van de hellehond', slot: 'gloves', zone: 'vulkaan', rare: E, color: '#3a2628', trim: '#ff5a1f', affixes: { dmgPct: 1.4, haste: 1.4, critdmg: 1.4 }, need: { schroeivacht: 8, hellehondtand: 1 } },
+  magmawapen: { of: 'van gloeiend gesteente', slot: 'weapon', zone: 'vulkaan', rare: L, color: '#ff6a2e', trim: '#4a3a3c', affixes: { dmgPct: 1.5, fire: 1.9, critdmg: 1.5, crit: 1.4 }, need: { tharnkern: 1, gloeisteen: 8, magmahart: 1 } },
+  setvulkaan: { set: 'vuur', zone: 'vulkaan', rare: E, need: { ignarokhart: 1, vuurpoeder: 6, magmaklodder: 5 } },
 
-  schaduwbroek: { name: 'Broek van schaduwdoek', slot: 'pants', zone: 'schaduw', rare: E, color: '#2a2140', trim: '#8a6ac8', affixes: { main: 1.4, vit: 1.5, regen: 1.4 }, need: { schaduwdoek: 4, sluier: 3, moordlijst: 1 } },
-  gardering: { name: 'Zegelring van de Zwarte Garde', slot: 'ring', zone: 'schaduw', rare: E, color: '#4a3f6e', trim: '#d65cff', affixes: { main: 1.5, crit: 1.4, critdmg: 1.4, leech: 1.4 }, need: { zegelring: 2, zwartstaal: 4 } },
-  zwartharnas: { name: 'Harnas van zwart staal', slot: 'armor', zone: 'schaduw', rare: L, color: '#3a3450', trim: '#d65cff', affixes: { main: 1.5, vit: 1.6, def: 1.5, regen: 1.5 }, need: { alzienpupil: 1, zwartstaal: 6, starendoog: 1 } },
-  setschaduw: { set: 'nacht', zone: 'schaduw', rare: E, need: { kroonscherf: 1, zwartemanen: 3, leegteglas: 4 } },
-  duisterkroon: { name: 'Kroon van Duisterdal', slot: 'helm', zone: 'schaduw', rare: M, color: '#fff0b0', trim: '#c56bff', affixes: { main: 1.7, vit: 1.6, crit: 1.6, spell: 1.6, cdr: 1.5 }, need: { kroonscherf: 3, koningskroon: 1, dodenboek: 1 } },
+  schaduwbroek: { name: 'Broek van schaduwdoek', slot: 'pants', zone: 'schaduw', rare: E, color: '#2a2140', trim: '#8a6ac8', affixes: { dmgPct: 1.4, hpPct: 1.5, regen: 1.4 }, need: { schaduwdoek: 6, sluier: 5, moordlijst: 1 } },
+  gardering: { name: 'Zegelring van de Zwarte Garde', slot: 'ring', zone: 'schaduw', rare: E, color: '#4a3f6e', trim: '#d65cff', affixes: { dmgPct: 1.5, crit: 1.4, critdmg: 1.4, leech: 1.4 }, need: { zegelring: 2, zwartstaal: 6 } },
+  zwartharnas: { name: 'Harnas van zwart staal', slot: 'armor', zone: 'schaduw', rare: L, color: '#3a3450', trim: '#d65cff', affixes: { dmgPct: 1.5, hpPct: 1.6, armorPct: 1.5, regen: 1.5 }, need: { alzienpupil: 1, zwartstaal: 10, starendoog: 1 } },
+  setschaduw: { set: 'nacht', zone: 'schaduw', rare: E, need: { kroonscherf: 1, zwartemanen: 5, leegteglas: 6 } },
+  duisterkroon: { name: 'Kroon van Duisterdal', slot: 'helm', zone: 'schaduw', rare: M, color: '#fff0b0', trim: '#c56bff', affixes: { dmgPct: 1.7, hpPct: 1.6, crit: 1.6, spell: 1.6, cdr: 1.5 }, need: { kroonscherf: 5, koningskroon: 1, dodenboek: 1 } },
 };
 
 /** Bijzondere waren: wat je bij elke winkel voor je goud kunt krijgen, naast gear en drankjes. */
@@ -207,4 +207,4 @@ export const ELIXIRS = {
   vit: { name: 'Elixer van vitaliteit', color: '#ff5ab0' },
   def: { name: 'Elixer van verdediging', color: '#ffcf5a' },
 };
-export const ELIXIR_POINTS = 2;
+export const ELIXIR_POINTS = 1;

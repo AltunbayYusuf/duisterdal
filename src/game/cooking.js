@@ -25,7 +25,7 @@ export function cook(g, id, home = false) {
   const fresh = !p.cooked[id];
   p.cooked[id] = (p.cooked[id] || 0) + 1;
   g.tally('cooked');
-  g.gainXp(Math.round(R.xpNeeded(p.level) * (fresh ? 0.04 : 0.012)));
+  g.gainXp(Math.round(R.xpWorth(p.level) * (fresh ? 0.04 : 0.012)));
   g.sound('cook');
   g.ui.msg(extra ? `${r.name} is klaar, en er is genoeg voor twee porties!` : `${r.name} is klaar. Eet het op vanuit je tas (I).`, '#ffcf8a');
   onEvent(g, 'cook');

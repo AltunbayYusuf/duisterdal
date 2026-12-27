@@ -18,6 +18,7 @@ import { useSkill } from './abilities.js';
 import { clearArms, updateArms } from './arms.js';
 import { updateAllies, setPet, removeAlly, summonWraith } from './allies.js';
 import { makeMob, removeMob, updateMob, separate, wake } from './mobs.js';
+import { callGuards } from './bossroom.js';
 import { updateShots, updateDangers, clearShots, danger, fallingRock } from './shots.js';
 import { updateSpawns, updateCritters, hitCritter, removeCritter, campWait, giantWait } from './spawn.js';
 import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
@@ -91,7 +92,8 @@ export class Game {
     this.me.mana = Math.min(this.d.maxMana, m * this.d.maxMana);
   }
   changed() { this.refresh(); refit(this); this.ui.changed(); }
-  after(delay, fn) { this.timers.push({ at: this.t + delay, fn }); }
+  /** Doet iets over `delay` tellen. Is een vijand nu aan de beurt, dan blijft het zijn aanval, ook straks. */
+  after(delay, fn) { this.timers.push({ at: this.t + delay, fn, who: this.acting }); }
   sound(name, at) { this.audio?.play(name, at && { x: at.x - this.me.x, z: at.z - this.me.z, yaw: this.me.yaw }); }
   shake(v) { this.shakeV = Math.max(this.shakeV, v); }
   tally(k, n = 1) { this.p.tally[k] = (this.p.tally[k] || 0) + n; }
@@ -135,11 +137,11 @@ export class Game {
       case 'spoil': gain(this, e.id, e.n); break;
       default: {
         if (R.bagFull(p)) return false;
-        const better = R.isUpgrade(p, e.item);
+        const help = R.wouldHelp(p, e.item), better = help && R.canWear(p, e.item);
         p.bag.push(e.item);
         if (['legendarisch', 'mythisch'].includes(e.item.rarity)) { this.tally('legendary'); this.sound('legend'); } else this.sound('bag');
-        this.ui.loot(e.item, better);
-        if (better) { this.quick = { id: e.item.id, until: this.t + 9 }; this.tip('snel', 'Betere gear gevonden! Druk op R om die meteen aan te trekken.'); }
+        this.ui.loot(e.item, better, help);
+        if (better) { this.quick = { id: e.item.id, until: this.t + 9 }; this.tip('snel', 'Betere gear gevonden! Druk op R om die meteen aan te trekken.'); } else if (help) this.tip('later', `Dit stuk is te hoog voor jou. Bewaar het tot je level ${R.needLevel(e.item)} bent, dan word je er sterker van.`);
         this.ui.changed();
       }
     }
@@ -175,8 +177,11 @@ export class Game {
     this.fx.ring(me.x, me.y + 0.1, me.z, 4, { color: '#ffe08a', time: 0.8, size: 0.3 });
     this.particles.burst(me.x, me.y + 0.5, me.z, { n: 50, color: ['#ffe08a', '#fff6d0', '#ffcf3e'], speed: 3, up: 5, size: 0.12, life: 1.4, gravity: 3, glow: 2.4, spread: 0.8 });
     this.sound('level');
+    // Ligt er iets in je tas dat je vanaf nu mag dragen?
+    const now = p.bag.filter((i) => R.needLevel(i) > before && R.isUpgrade(p, i)).sort((a, b) => R.itemPower(b, p.cls) - R.itemPower(a, p.cls))[0];
+    if (now) { this.quick = { id: now.id, until: this.t + 20 }; this.after(1.2, () => this.ui.msg(`Je mag nu ${now.name} dragen. Druk op R.`, RARITIES[now.rarity].color)); }
     const skill = CLASSES[p.cls].skills.find((s) => s.at > before && s.at <= p.level);
-    this.ui.banner(`Level ${p.level}!`, skill ? `Nieuwe vaardigheid: ${skill.name}` : 'Verdeel je punten met K', '#ffe08a');
+    this.ui.banner(`Level ${p.level}!`, skill ? `Nieuwe vaardigheid: ${skill.name}` : `${p.points} punten te verdelen. Druk op K en word sterker.`, '#ffe08a');
     this.tip('punten', 'Je hebt punten te verdelen. Druk op K voor je eigenschappen en vaardigheden.');
     checkReady(this);
     this.ui.changed();
@@ -199,21 +204,22 @@ export class Game {
     this.ui.banner(m.name, m.def.line || 'Een reus heeft je gezien!', '#ff6a5a');
   }
   bossPhase(m) {
-    m.immune = this.t + 1.2;
-    m.cd.special = 1.4;
+    m.immune = this.t + 1.4;
+    m.cd.special = 1.6;
     m.skin = null;
     this.sound('roar', m);
     this.shake(0.7);
     this.fx.ring(m.x, m.base + 0.2, m.z, 9, { color: '#ff4a3a', time: 0.6, size: 0.5 });
     if (dist(m, this.me) < 7) this.push(angleTo(m, this.me), 9);
-    this.popup(`${m.name.split(' ')[0]} wordt woedend!`, '#ff6a5a');
+    this.popup(`${m.name.split(' ')[0]} ${m.phase > 2 ? 'is razend! Laatste fase' : 'wordt woedend!'}`, '#ff6a5a');
+    if (!m.giant) callGuards(this, m);
   }
   campCleared(c) {
     c.on = false;
     c.wait = campWait(this);
     const gold = 20 + c.level * 12;
     this.p.gold += gold;
-    this.gainXp(Math.round(R.xpNeeded(c.level) * 0.05));
+    this.gainXp(Math.round(R.xpWorth(c.level) * 0.05));
     this.tally('camps');
     this.ui.banner(`${c.name} bevrijd`, `+${fmt(gold)} goud`, '#9be88a');
     this.sound('questdone');
@@ -520,7 +526,7 @@ export class Game {
       case 'board': refreshBounties(p); this.ui.open('bord'); break;
       case 'abyss': this.ui.open('afgrond'); break;
       case 'way': this.useStone(o); break;
-      case 'dungeon': if (p.bosses.includes(o.zone)) this.ui.open('poort', o.zone); else this.enterDungeon(o.zone); break;
+      case 'dungeon': this.ui.open('poort', o.zone); break;
       case 'leave': this.leaveDungeon(); break;
       case 'next': this.enterAbyss(this.abyss + 1); break;
       case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); this.put(b.x, b.z); this.load(); }); this.sound('portal'); break; }
@@ -548,7 +554,7 @@ export class Game {
       case 'rune': {
         p.runes.push(o.id);
         p.skillPoints++; p.bonusSkill++;
-        this.gainXp(Math.round(R.xpNeeded(Math.max(1, Math.min(p.level, this.area.levelAt(o.x, o.z)))) * 0.15));
+        this.gainXp(Math.round(R.xpWorth(Math.max(1, Math.min(p.level, this.area.levelAt(o.x, o.z)))) * 0.15));
         this.ui.banner('Runensteen gevonden', `${p.runes.length} van de ${this.world.runeCount}. Je krijgt 1 vaardigheidspunt.`, '#7affe8');
         this.particles.burst(o.x, o.y + 2.4, o.z, { n: 40, color: ['#7affe8', '#ffffff'], speed: 3, up: 2, size: 0.12, life: 1.2, gravity: 0, glow: 2.4 });
         this.sound('rune');
@@ -654,7 +660,7 @@ export class Game {
     const { p } = this, me = (this.me = this.hero);
     this.t += dt;
     p.time += dt;
-    for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].at <= this.t) this.timers.splice(i, 1)[0].fn();
+    for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].at <= this.t) { const [x] = this.timers.splice(i, 1); this.acting = x.who; x.fn(); this.acting = null; }
     for (const k in this.buff) if (this.buff[k].until < this.t) { delete this.buff[k]; }
     if (p.food && p.food.until < p.time) { p.food = null; this.ui.msg('Je maaltijd is uitgewerkt.', '#c9c9c9'); this.refresh(); }
     if (p.bless && p.bless.until < p.time) { p.bless = null; this.ui.msg('De zegen van Broeder Anselm is uitgewerkt.', '#c9c9c9'); this.refresh(); }

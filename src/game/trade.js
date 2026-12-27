@@ -90,19 +90,20 @@ export function craft(g, id) {
 // ---------- Bijzondere waren ----------
 const WARE_TIME = 840; // één dag op het eiland
 const round = (v) => Math.round(v / 10) * 10;
-export const warePrice = (i) => round(R.sellPrice(i) * ({ episch: 5, legendarisch: 7 }[i.rarity] || 9));
+export const warePrice = (i) => round(R.sellPrice(i) * ({ zeldzaam: 5, episch: 7, legendarisch: 9 }[i.rarity] || 12));
 /** Het beste van vijf, zodat een topstuk ook echt bij je class past. */
 const finest = (p, make) => Array.from({ length: 5 }, make).sort((a, b) => R.itemPower(b, p.cls) - R.itemPower(a, p.cls))[0];
 /** Drie topstukken per winkel, elke dag andere. Ze blijven liggen als je het spel sluit. */
 export function wares(g, npc) {
   const { p } = g, zone = NPCS[npc].zone, now = p.wares[npc];
   if (now && now.until > p.time) return now.items;
-  const level = Math.max(p.level + 1, zone ? ZONES[zone].levels[0] : 2), cls = p.cls, set = Object.keys(SETS).find((s) => SETS[s].zone === zone), unique = R.uniqueFor(level, 'legendarisch', { cls, zone });
+  const { cls } = p, level = R.shopLevel(p, zone), set = Object.keys(SETS).find((s) => SETS[s].zone === zone), unique = R.uniqueFor(level, 'legendarisch', { cls, zone });
   const type = pick(['helm', 'armor', 'gloves', 'pants', 'boots', 'cape', 'amulet', 'ring']), kind = pick(CLASSES[cls].affinity);
+  const rich = Math.random() < 0.3; // niet elke dag ligt er iets legendarisch
   const items = [
-    finest(p, () => R.makeItem(level, 'legendarisch', unique ? { unique } : { cls, type })),
-    finest(p, () => R.makeItem(level, 'episch', { cls, type: 'weapon', kind })),
-    finest(p, () => R.makeItem(level, 'episch', set ? { cls, set } : { cls, type })),
+    finest(p, () => (rich ? R.makeItem(level, 'legendarisch', unique ? { unique } : { cls, type }) : R.makeItem(level, 'episch', set ? { cls, set } : { cls, type }))),
+    finest(p, () => R.makeItem(level, 'zeldzaam', { cls, type: 'weapon', kind })),
+    finest(p, () => R.makeItem(level, 'zeldzaam', { cls, type: rich ? pick(['cape', 'amulet', 'ring']) : type })),
   ];
   p.wares[npc] = { until: p.time + WARE_TIME, items };
   return items;

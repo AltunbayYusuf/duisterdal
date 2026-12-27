@@ -105,7 +105,11 @@ export class Hud {
   popup(text, color) { add($('popups'), 'popup', `<span style="color:${color}">${escapeHtml(text)}</span>`, 1300, 4); }
   progress(text) { add($('log'), 'line goal', `<span>${escapeHtml(text)}</span>`, 2600, 4); }
   streak(n) { const el = $('streak'); put(el, 'html', `<b>${n}</b> op rij!<small>+${Math.min(50, (n - 1) * 5)}% XP</small>`); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-  loot(item, better) { add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}, ${fmt(R.cash(this.g.p, R.sellPrice(item)))} goud waard${better ? ' <em>beter dan je huidige</em>' : ''}</small></span>`, better ? 7000 : 4600); }
+  /** Gear gevonden. better: nu al beter dan wat je draagt. help: dat wordt het zodra je het level hebt. */
+  loot(item, better, help) {
+    const need = R.needLevel(item), note = better ? ' <em>beter dan je huidige</em>' : help ? ` <em class="later">beter, vanaf level ${need}</em>` : '';
+    add($('toasts'), 'toast', `<img src="${itemIcon(item)}" alt=""><span style="color:${itemColor(item)}">${escapeHtml(item.name)}<small>${RARITIES[item.rarity].name}, level ${item.ilvl}, ${fmt(R.cash(this.g.p, R.sellPrice(item)))} goud waard${note}</small></span>`, note ? 7000 : 4600);
+  }
   /** Buit: gelijke stukken tellen op in één melding. */
   spoil(id, n, fresh) {
     const now = performance.now(), s = SPOILS[id], old = (this.spoils ||= {})[id];
@@ -180,7 +184,8 @@ export class Hud {
     put($('esstext'), 'text', fmt(p.essence));
     const pts = p.points + p.skillPoints;
     put($('points'), 'hidden', !pts);
-    if (pts) put($('points'), 'text', `${pts} ${pts === 1 ? 'punt' : 'punten'} te verdelen (K)`);
+    if (pts) put($('points'), 'text', p.points > 5 ? `Je kunt veel sterker: verdeel ${p.points} punten (K)` : `${pts} ${pts === 1 ? 'punt' : 'punten'} te verdelen (K)`);
+    put($('points'), 'class', p.points > 5 ? 'veel' : '');
     const [a, b] = $('pips').children;
     for (const [i, el] of [a, b].entries()) put(el, '--v', i < me.dashes ? '1' : i === me.dashes ? (me.dashCd / 1.7).toFixed(2) : '0');
     if (DASHES === 2) put($('guard'), 'hidden', !(me.block || me.guard < 0.99));
@@ -290,7 +295,10 @@ export class Hud {
     if (!on) { this.bossGhost = 1; return; }
     const v = clamp(b.hp / b.maxHp, 0, 1), bar = el.querySelector('.bar');
     this.bossGhost = Math.max(v, (this.bossGhost ?? 1) - dt * 0.12);
-    put($('bossname'), 'html', `${escapeHtml(b.name)} <small>level ${b.level}</small>`);
+    // Bij elk streepje begint een nieuwe fase: twee bij een eindbaas, één bij een reus
+    const n = b.giant ? 2 : 3;
+    put($('bossname'), 'html', `${escapeHtml(b.name)} <small>level ${b.level}, fase ${b.phase} van ${n}</small>`);
+    el.querySelectorAll('s').forEach((s, i) => { put(s, 'hidden', i > n - 2); put(s, '--at', `${((i + 1) / n) * 100}%`); });
     put(bar, '--v', v.toFixed(4));
     put(bar, '--g', this.bossGhost.toFixed(4));
     put(bar, 'class', `bar${b.immune > this.g.t ? ' immune' : ''}`);

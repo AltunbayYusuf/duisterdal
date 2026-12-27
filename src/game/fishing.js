@@ -152,7 +152,7 @@ function land(g, f) {
   const m = mesh(fishParts(d.look), false), s = clamp(cm / 90, 0.45, 1.5), yaw = Math.random() * 6;
   m.scale.setScalar(s);
   g.fx.add(m, 0.75, (k) => { m.position.set(at.x + (me.x - at.x) * k * 0.85, at.y + Math.sin(k * 2.6) * 2.1, at.z + (me.z - at.z) * k * 0.85); m.rotation.set(0, yaw + k * 3, Math.sin(k * 20) * 0.5); });
-  g.gainXp(Math.round(R.xpNeeded(p.level) * ([0.012, 0.025, 0.05, 0.15][d.rare] + (fresh ? 0.03 : 0))));
+  g.gainXp(Math.round(R.xpWorth(p.level) * ([0.012, 0.025, 0.05, 0.15][d.rare] + (fresh ? 0.03 : 0))));
   g.tally('fish');
   if (d.rare >= 2) g.tally('bigfish');
   g.ui.banner(d.name, `${cm} cm${fresh ? ', nieuw in je visboek' : record ? ', je grootste tot nu toe' : ''}`, RARE[d.rare][1]);

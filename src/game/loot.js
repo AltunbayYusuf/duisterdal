@@ -107,23 +107,27 @@ export function treasure(gold, luck = 0, rng = Math.random) {
   return TREASURES.filter((id) => spoilValue(id) <= goal).at(-1) || TREASURES[0];
 }
 
+/** Kans op betere buit: van je gear, en van hoe zwaar deze kerker is. */
+export const dungeonLuck = (g, zone, hard = 0) => g.d.magic + (g.abyss ? g.abyss * 4 : zone ? R.tierLuck(zone) : 0) + (HARD[hard].luck || 0);
+/** Uit welke tabel het zoveelste stuk van een eindbaas komt: op Heldhaftig en Mythisch is het eerste stuk het beste. */
+export const bossTable = (hard, i = 0) => (i === 0 && HARD[hard].loot) || 'boss';
+
 /** Wat een verslagen vijand laat vallen. */
 export function dropLoot(g, m) {
-  const { p, d } = g, H = HARD[g.hard], luck = d.magic + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), at = [m.x, m.y + 0.5, m.z], ctx = { cls: p.cls, luck, zone: m.zone, hard: g.hard };
-  const item = (table, lvl, c = ctx) => drop(g, ...at, { type: 'item', item: R.lootItem(table, Math.min(lvl, p.level + 3) + (H.ilvl || 0), c) });
+  const { p, d } = g, H = HARD[g.hard], luck = dungeonLuck(g, g.dungeon ? m.zone : null, g.hard), at = [m.x, m.y + 0.5, m.z], ctx = { cls: p.cls, luck, zone: m.zone, hard: g.hard };
+  const item = (table, lvl, c = ctx) => drop(g, ...at, { type: 'item', item: R.lootItem(table, R.lootLevel(p, lvl + (H.ilvl || 0)), c) });
   dropSpoils(g, m, at, luck);
   if (m.boss) {
-    const table = m.giant ? 'elite' : m.kind === 'schaduwkoning' ? 'final' : 'boss';
-    for (let i = 0; i < (m.giant ? 2 : 3); i++) item(table === 'elite' ? (i ? 'elite' : 'boss') : i === 0 && H.loot ? H.loot : table, m.level, { ...ctx, boss: true });
+    for (let i = 0, n = m.giant ? 1 : 2 + (g.hard > 1) + (m.kind === 'schaduwkoning'); i < n; i++) item(bossTable(g.hard, i), m.level, { ...ctx, boss: true });
     for (let i = 0; i < 4; i++) drop(g, ...at, { type: i % 2 ? 'mana' : 'hp', n: 1 });
     drop(g, ...at, { type: 'essence', n: Math.round((5 + m.level * 0.7) * (1 + g.hard * 0.7)) });
     const pet = Object.keys(PETS).find((k) => PETS[k].from === m.zone);
     if (!m.giant && pet && !p.pets.includes(pet) && (Math.random() < 0.3 || (p.kills[m.kind] || 0) >= 3)) g.gainPet(pet);
     return;
   }
-  if (m.kind === 'schatgoblin') { for (let i = 0; i < 3; i++) drop(g, ...at, { type: 'spoil', id: treasure(20 + m.level * 9, luck), n: 1 }); for (let i = 0; i < 2; i++) item('elite', m.level + 1); for (let i = 0; i < 8; i++) g.gold(...at, Math.round(m.gold / 5)); drop(g, ...at, { type: 'essence', n: 4 + Math.round(m.level / 3) }); return; }
-  if (m.elite) { item('elite', m.level + 1); if (Math.random() < 0.6) drop(g, ...at, { type: 'essence', n: 2 + Math.round(m.level / 6) }); }
-  else if (Math.random() < 0.13 * (1 + luck / 260)) item('mob', m.level);
+  if (m.kind === 'schatgoblin') { for (let i = 0; i < 3; i++) drop(g, ...at, { type: 'spoil', id: treasure(20 + m.level * 9, luck), n: 1 }); item('elite', m.level + 1); for (let i = 0; i < 8; i++) g.gold(...at, Math.round(m.gold / 5)); drop(g, ...at, { type: 'essence', n: 4 + Math.round(m.level / 3) }); return; }
+  if (m.elite) { if (Math.random() < 0.4) item('elite', m.level + 1); if (Math.random() < 0.6) drop(g, ...at, { type: 'essence', n: 2 + Math.round(m.level / 6) }); }
+  else if (Math.random() < 0.05 * (1 + luck / 400)) item('mob', m.level);
   if (Math.random() < 0.09) drop(g, ...at, { type: 'hp', n: 1 });
   if (Math.random() < 0.06) drop(g, ...at, { type: 'mana', n: 1 });
   if (Math.random() < 0.05) drop(g, ...at, { type: 'essence', n: 1 + Math.round(m.level / 9) });
@@ -131,9 +135,9 @@ export function dropLoot(g, m) {
 
 /** Inhoud van een schatkist. rich = hoeveel keer zoveel waard als een gewone. */
 export function chestLoot(g, c) {
-  const { p, d } = g, k = c.big ? 2 : c.rich || 1, H = HARD[c.dungeon ? g.hard : 0], ctx = { cls: p.cls, luck: d.magic + (c.big ? 40 : c.rich ? 25 : 0) + (g.abyss ? g.abyss * 4 : 0) + (H.luck || 0), zone: c.zone, boss: c.big, hard: c.dungeon ? g.hard : 0 }, lvl = Math.min(c.level, p.level + 3) + (H.ilvl || 0), y = c.y + 0.9;
-  const n = c.big ? 3 : c.rich || Math.random() < 0.35 ? 2 : 1;
-  for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? (i === 0 && H.loot) || 'boss' : c.rich && !i ? 'elite' : 'chest', lvl, ctx) }));
+  const { p, d } = g, k = c.big ? 2 : c.rich || 1, hard = c.dungeon ? g.hard : 0, H = HARD[hard], ctx = { cls: p.cls, luck: dungeonLuck(g, c.dungeon ? c.zone : null, hard) + (c.rich ? 25 : 0), zone: c.zone, boss: c.big, hard }, lvl = R.lootLevel(p, c.level + (H.ilvl || 0)), y = c.y + 0.9;
+  const n = c.big && !(g.abyss % 5) ? 2 : c.big || c.rich || Math.random() < 0.65 ? 1 : 0; // in de Afgrond ligt de volle schat alleen bij een eindbaas
+  for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? bossTable(hard, i) : c.rich ? 'elite' : 'chest', lvl, ctx) }));
   const gold = Math.round((14 + lvl * 7) * (c.big ? 3 : k) * (1 + d.gold / 100));
   for (let i = 0; i < 6; i++) g.after(i * 0.07, () => g.gold(c.x, y, c.z, Math.ceil(gold / 6)));
   // Schatten om te verkopen, en soms wat de vijanden hier in de buurt verstopt hebben

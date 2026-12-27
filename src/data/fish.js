@@ -54,10 +54,12 @@ export const RODS = [
 
 export const GOODS = { vlees: { name: 'Vlees', from: 'Van dieren in het wild' }, kruid: { name: 'Geurkruid', from: 'Groeit overal op het eiland, zoek de lichtjes' } };
 
+/** Leven per seconde van een maaltijd: genoeg om op elk level te merken. */
+const soak = (L) => 2 + Math.round(L * 0.15 + L * L * 0.02);
 /** Recepten. need: vis = eender welke vis, anders een soort of een ingrediënt. Een gerecht werkt 20 minuten. */
 export const RECIPES = {
-  gebakken: { name: 'Gebakken visje', need: { vis: 1 }, text: (L) => `+${2 + Math.round(L * 0.25)} leven per seconde`, bonus: (L) => ({ regen: 2 + Math.round(L * 0.25) }), color: '#e8b85a' },
-  visstoof: { name: 'Visstoof', need: { vis: 2, kruid: 1 }, text: (L) => `+${6 + Math.round(L * 0.7)} vitaliteit en ${1 + Math.round(L * 0.12)} leven per seconde`, bonus: (L) => ({ vit: 6 + Math.round(L * 0.7), regen: 1 + Math.round(L * 0.12) }), color: '#c9602e' },
+  gebakken: { name: 'Gebakken visje', need: { vis: 1 }, text: (L) => `+${soak(L)} leven per seconde`, bonus: (L) => ({ regen: soak(L) }), color: '#e8b85a' },
+  visstoof: { name: 'Visstoof', need: { vis: 2, kruid: 1 }, text: (L) => `+18% leven en ${Math.round(soak(L) / 2)} leven per seconde`, bonus: (L) => ({ hpPct: 18, regen: Math.round(soak(L) / 2) }), color: '#c9602e' },
   kruidenbout: { name: 'Kruidenbout', need: { vlees: 2, kruid: 1 }, text: () => '+11% schade', bonus: () => ({ dmgPct: 11 }), color: '#a8482e' },
   jagersspies: { name: 'Jagersspies', need: { vlees: 1, vis: 1 }, text: () => '+9% aanvalssnelheid en +4% kritieke kans', bonus: () => ({ haste: 9, crit: 4 }), color: '#c98f4a' },
   palingsoep: { name: 'Palingsoep', need: { paling: 1, kruid: 2 }, text: () => '+10% loopsnelheid en +5% kans om te ontwijken', bonus: () => ({ speed: 10, dodge: 5 }), color: '#7a8a4a' },
@@ -67,6 +69,6 @@ export const RECIPES = {
   zonnesalade: { name: 'Zonnesalade', need: { zonnevis: 1, kruid: 2 }, text: () => '+60% manaherstel en 8% kortere afkoeltijd', bonus: () => ({ manaPct: 60, cdr: 8 }), color: '#ffb02e' },
   vuurkoi: { name: 'Koi uit de vlammen', need: { vuurkoi: 1, vlees: 1 }, text: () => '+18% schade van vaardigheden en +30% brandschade', bonus: () => ({ spell: 18, burn: 30 }), color: '#ff5a1f' },
   schimmensoep: { name: 'Schimmensoep', need: { schimvis: 2, kruid: 2 }, text: () => '+8% kritieke kans en +30% kritieke schade', bonus: () => ({ crit: 8, critdmg: 30 }), color: '#8a6ac0' },
-  koningsmaal: { name: 'Koningsmaal', need: { tonijn: 1, vlees: 2, kruid: 3 }, text: (L) => `+8% schade, +${4 + Math.round(L * 0.5)} vitaliteit, +12% XP en 2% levensdiefstal`, bonus: (L) => ({ dmgPct: 8, vit: 4 + Math.round(L * 0.5), xp: 12, leech: 2 }), color: '#ffe08a' },
+  koningsmaal: { name: 'Koningsmaal', need: { tonijn: 1, vlees: 2, kruid: 3 }, text: () => '+8% schade, +14% leven, +12% XP en 2% levensdiefstal', bonus: () => ({ dmgPct: 8, hpPct: 14, xp: 12, leech: 2 }), color: '#ffe08a' },
 };
 export const DISH_TIME = 1200;

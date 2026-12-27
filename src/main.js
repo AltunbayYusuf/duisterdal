@@ -187,7 +187,7 @@ function start(n, player) {
   game.snap = true;
   explore(player, game.me.x, game.me.z);
   speed = { sum: 0, n: 0, skip: 90 };
-  input.lock();
+  if (player.fresh3) panels.open('nieuw'); else input.lock(); // eerst de nieuwe regels, en dan pas de muis vast
   setTimeout(() => { if (!input.locked && !panels.name) hud.msg('Draaien: beweeg de muis naar de zijkant, of gebruik de pijltjes.', '#ffe08a'); }, 1400);
   if (!player.quests.done.length && !Object.keys(player.quests.active).length) {
     hud.banner('Duisterdal', 'Praat met burgemeester Alva, bij het grote huis recht voor je', '#ffe08a');

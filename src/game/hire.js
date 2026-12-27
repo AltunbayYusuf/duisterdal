@@ -42,7 +42,7 @@ export const betterFor = (p, id, item) => canWear(id, item) && R.isUpgrade(asPla
 
 export function giveItem(p, id, itemId) {
   const i = p.bag.findIndex((x) => x.id === itemId), item = p.bag[i];
-  if (!item || !canWear(id, item)) return false;
+  if (!item || !canWear(id, item) || !R.canWear(p, item)) return false;
   const { gear } = own(p, id), old = gear[item.slot];
   gear[item.slot] = item;
   if (old) p.bag[i] = old; else p.bag.splice(i, 1);
@@ -73,5 +73,5 @@ export function addBond(p, id, n) {
   return now > was ? now : null;
 }
 /** Het afscheidscadeau hoort bij de hoogste stap. */
-export const giftFor = (p, id) => R.makeItem(p.level + 1, 'legendarisch', { type: MERCS[id].gift, cls: p.cls });
+export const giftFor = (p, id) => R.makeItem(p.level, 'legendarisch', { type: MERCS[id].gift, cls: p.cls });
 export const addDays = (p, id, days) => { own(p, id).days += days; };

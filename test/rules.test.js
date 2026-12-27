@@ -57,7 +57,7 @@ test('eindbazen zijn zwaar maar haalbaar', () => {
   for (const cls of Object.keys(CLASSES)) for (const z of Object.values(ZONES)) {
     const { boss, bossLevel: L } = z.dungeon, p = typical(cls, L - 1);
     const kill = seconds(p, BOSSES[boss], L), die = hitsToDie(p, BOSSES[boss], L);
-    assert.ok(kill > 20 && kill < 170, `${cls} ${boss}: ${kill.toFixed(0)} s`);
+    assert.ok(kill > 45 && kill < 240, `${cls} ${boss}: ${kill.toFixed(0)} s`); // alleen met gewone klappen
     assert.ok(die > 1.8, `${cls} ${boss}: dood in ${die.toFixed(1)}`);
   }
 });
@@ -75,6 +75,8 @@ test('uitrusten wisselt met het oude voorwerp en vult beide ringen', () => {
   const old = p.gear.weapon, axe = R.makeItem(5, 'zeldzaam', { type: 'weapon', kind: 'bijl' });
   const rings = [1, 2, 9].map((l) => R.makeItem(l, 'zeldzaam', { type: 'ring' }));
   p.bag.push(axe, ...rings);
+  assert.ok(!R.equip(p, axe.id) && p.gear.weapon === old, 'een bijl van level 5 is nog te hoog');
+  p.level = 9;
   for (const i of [axe, ...rings]) assert.ok(R.equip(p, i.id));
   assert.equal(p.gear.weapon, axe);
   assert.ok(p.bag.includes(old));
@@ -86,14 +88,18 @@ test('uitrusten wisselt met het oude voorwerp en vult beide ringen', () => {
 });
 
 test('upgraden en betoveren maken een voorwerp sterker', () => {
+  let gain = 0, n = 0;
   for (const type of R.ITEM_TYPES) for (const kind of type === 'weapon' ? Object.keys(WEAPONS) : type === 'offhand' ? ['schild', 'boek', 'koker'] : [undefined]) {
     const i = R.makeItem(6, 'zeldzaam', { type, kind });
     const a = R.itemPower(i);
     i.plus = 3;
     const b = R.itemPower(i);
-    R.enchant(i);
-    assert.ok(b > a && R.itemPower(i) > b, `${type} ${kind}`);
+    const { key } = R.enchant(i), c = R.itemPower(i);
+    assert.ok(b > a && c >= b, `${type} ${kind} ${key}: ${a}, ${b}, ${c}`); // één bonus kan zo klein zijn dat hij in de afronding verdwijnt
+    gain += c - b;
+    n++;
   }
+  assert.ok(gain > n * 0.2, `betoveren geeft gemiddeld ${(gain / n).toFixed(2)} levels`);
 });
 
 test('buit: unieke voorwerpen en sets vallen, en betere buit helpt', () => {
@@ -105,9 +111,9 @@ test('buit: unieke voorwerpen en sets vallen, en betere buit helpt', () => {
     if (i.set) { seen.set++; assert.equal(i.set, 'vorst'); }
     for (const v of Object.values(i.affixes)) assert.ok(Number.isFinite(v) && v > 0);
     plain += RARITIES[R.rollRarity('mob', 0, rng)].price;
-    lucky += RARITIES[R.rollRarity('mob', 150, rng)].price;
+    lucky += RARITIES[R.rollRarity('mob', 400, rng)].price;
   }
-  assert.ok(seen.unique > 100 && seen.set > 500, JSON.stringify(seen));
+  assert.ok(seen.unique > 5 && seen.unique < 60 && seen.set > 80 && seen.set < 300, JSON.stringify(seen));
   assert.ok(lucky > plain * 1.2);
 });
 

@@ -24,7 +24,7 @@ export function makeMob(g, kind, x, z, o = {}) {
   const mul = (k) => (elite || []).reduce((v, e) => v * (e[k] || 1), 1), H = g.dungeon && g.hard ? HARD[g.hard] : { hp: 1, dmg: 1, reward: 1 };
   const rig = makeModel({ ...def.model, scale });
   const m = {
-    kind, def, ai: def.ai || {}, level, elite, boss, giant: giant ? kind : null, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
+    kind, def, ai: def.ai || {}, level, elite, boss, phase: 1, giant: giant ? kind : null, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
     name: elite ? `${elite.map((e, i) => (i ? e.name.toLowerCase() : e.name)).join(' ')} ${def.name}` : def.name,
     x, z, base: 0, y: 0, hov: 0, r: rig.radius, h: rig.height, rig, yaw: rand(0, 6.28), kx: 0, kz: 0,
     maxHp: Math.round(s.maxHp * mul('hp') * H.hp), dmg: s.dmg * mul('dmg') * H.dmg, xp: (boss ? plain.xp * R.BOSS_REWARD * (giant ? 0.8 : 1) : o.minion ? 0 : s.xp) * H.reward, gold: (boss ? plain.gold * R.BOSS_REWARD : s.gold) * H.reward,

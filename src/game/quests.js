@@ -9,7 +9,7 @@ import { cleared, countHard } from './hard.js';
 import { bondRank } from './hire.js';
 import { count as built } from './village.js';
 import { GIANT_SPOTS, VILLAGE } from '../world/layout.js';
-import { fmt, pick, polar, randInt } from '../core/util.js';
+import { clamp, fmt, pick, polar, randInt } from '../core/util.js';
 
 export const questDef = (p, id) => QUESTS[id] || p.quests.offers[id];
 
@@ -133,7 +133,7 @@ export function finish(g, id) {
   if (r.glider && !p.glider) { p.glider = '#c8402e'; g.ui.banner('Je hebt zweefvleugels!', 'Spring ergens vanaf en houd spatie vast', '#bff0ff'); }
   if (r.rod && p.rod < r.rod) { p.rod = r.rod; g.ui.banner('Je hebt een hengel!', 'Ga aan het water staan, kijk ernaar en druk op E', '#8fdcff'); }
   let item = null;
-  if (r.item) { item = R.makeItem(q.grow ? p.level : Math.max(q.level, Math.min(p.level, q.level + 3)), r.item.rarity, { type: r.item.type, cls: p.cls }); g.give(item); }
+  if (r.item) { item = R.makeItem(q.grow ? p.level : clamp(p.level, q.level - 1, q.level + 3), r.item.rarity, { type: r.item.type, cls: p.cls }); g.give(item); }
   g.gainXp(r.xp);
   g.sound('reward');
   g.changed();
@@ -184,7 +184,7 @@ export function refreshBounties(p, force = false) {
     else {
       const kind = pick(Object.keys(ZONES[zone].mobs)), n = randInt(6, 10);
       if (Object.values(p.quests.offers).some((o) => o.goals[0].mobs?.[0] === kind)) continue;
-      p.quests.offers[id] = { bounty: true, level, name: `${pick(TITLES)}: ${MOBS[kind].name}`, text: pick(BOUNTY_TEXT), goals: [{ type: 'kill', mobs: [kind], n, label: `Dood: ${MOBS[kind].name}` }], reward: { xp: 0.35, gold: 3.5, essence: Math.random() < 0.5 ? 3 + Math.round(level / 2) : 0, ...(Math.random() < 0.35 ? { item: { rarity: 'zeldzaam' } } : {}) } };
+      p.quests.offers[id] = { bounty: true, level, name: `${pick(TITLES)}: ${MOBS[kind].name}`, text: pick(BOUNTY_TEXT), goals: [{ type: 'kill', mobs: [kind], n, label: `Dood: ${MOBS[kind].name}` }], reward: { xp: 0.35, gold: 3.5, essence: Math.random() < 0.5 ? 3 + Math.round(level / 2) : 0, ...(Math.random() < 0.25 ? { item: { rarity: 'ongewoon' } } : {}) } };
     }
   }
 }

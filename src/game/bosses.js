@@ -2,7 +2,8 @@
 import { angleDiff, angleTo, clamp, dist, pick, rand } from '../core/util.js';
 import { hurtPlayer, afflict } from './combat.js';
 import { danger, pool, wave, fire, fallingRock } from './shots.js';
-import { makeMob, walk, turn, swing, blinkTo, shootAt, walkStraight } from './mobs.js';
+import { walk, turn, swing, blinkTo, shootAt, walkStraight } from './mobs.js';
+import { helper, roomTick } from './bossroom.js';
 
 /** Begin een actie die `dur` tellen duurt; tick(dt, t) mag true geven om eerder te stoppen. */
 const act = (m, dur, tick) => { m.act = { t: 0, dur, tick }; };
@@ -25,7 +26,7 @@ const SPECIALS = {
   },
   shock(g, m) {
     swing(m, 1.7, () => {});
-    act(m, 1.8, (dt, t) => { if (t >= 1.02 && !m.act.hit) { m.act.hit = true; for (let i = 0; i < (m.phase2 ? 2 : 1); i++) g.after(i * 0.75, () => { if (!m.dead) wave(g, { x: m.x, y: m.base, z: m.z, from: m.r, dmg: m.dmg * 1.1, level: m.level, color: '#ffd27a' }); }); g.shake(0.4); g.sound('thud', m); } });
+    act(m, 1.8, (dt, t) => { if (t >= 1.02 && !m.act.hit) { m.act.hit = true; for (let i = 0; i < (m.phase2 ? 2 : 1); i++) g.after(i * 0.75, () => { if (!m.dead) wave(g, { name: m.name, x: m.x, y: m.base, z: m.z, from: m.r, dmg: m.dmg * 1.1, level: m.level, color: '#ffd27a' }); }); g.shake(0.4); g.sound('thud', m); } });
     g.tip('schok', 'Spring over de schokgolf!');
   },
   summon(g, m) {
@@ -35,10 +36,7 @@ const SPECIALS = {
       for (let i = 0; i < (m.phase2 ? 4 : 3); i++) {
         const a = rand(0, 6.28), r = rand(4, 7), x = m.x + Math.sin(a) * r, z = m.z + Math.cos(a) * r;
         if (!g.area.space.free(x, z, 0.6, m.base) || (g.dungeon && !g.dungeon.open(x, z))) continue;
-        const c = makeMob(g, kind, x, z, { level: Math.max(1, m.level - 3), minion: true, awake: true, room: m.room, tiny: true });
-        c.owner = m;
-        c.maxHp = c.hp = Math.round(c.maxHp * 0.6);
-        g.particles.burst(x, c.base + 0.6, z, { n: 16, color: [m.def.model.cloth || '#c56bff', '#ffffff'], speed: 3, up: 2, size: 0.14, life: 0.7, glow: 1.6 });
+        helper(g, m, kind, x, z, { level: m.level - 3, tiny: true, k: 0.6 });
       }
       g.sound('summon', m);
     }, 'shot');
@@ -182,8 +180,9 @@ export function bossThink(g, m, dt, D) {
     return;
   }
   // Te ver weg of je bent dood: terug naar zijn plek en weer heel.
-  if (me.dead || (m.giant && (dist(m, m.home) > 58 || D > 55 || g.safe))) { stop(m); m.awake = false; m.phase2 = false; m.goal = { ...m.home }; cd.move = 12; if (g.boss === m) g.boss = null; return; }
+  if (me.dead || (m.giant && (dist(m, m.home) > 58 || D > 55 || g.safe))) { stop(m); m.awake = false; m.phase2 = m.told = false; m.phase = 1; m.goal = { ...m.home }; cd.move = 12; if (g.boss === m) g.boss = null; return; }
 
+  roomTick(g, m, dt);
   if (m.act) {
     const a = m.act;
     a.t += dt;
@@ -200,7 +199,7 @@ export function bossThink(g, m, dt, D) {
     const list = [...m.def.specials, ...(m.phase2 ? m.def.phase2 || [] : [])].filter((s) => s !== m.last);
     m.last = pick(list);
     SPECIALS[m.last](g, m);
-    cd.special = (m.phase2 ? rand(1.6, 2.8) : rand(2.8, 4.4)) + (m.act?.dur || 0);
+    cd.special = (m.phase > 2 ? rand(1.1, 2) : m.phase2 ? rand(1.6, 2.8) : rand(2.6, 4)) + (m.act?.dur || 0);
     return;
   }
   const reach = m.range + m.r * 0.4;
@@ -209,7 +208,7 @@ export function bossThink(g, m, dt, D) {
     const a = m.yaw;
     danger(g, { shape: 'cone', x: m.x, z: m.z, y: m.base, r: reach + 0.9, angle: a, half: 0.95, time: 0.66, dmg: m.dmg, level: m.level, hit: m.hit, from: m, color: '#ff4a3a', cancel: dead(m) });
     swing(m, 1.1, () => g.sound('whoosh', m));
-    cd.atk = m.phase2 ? rand(0.5, 1) : rand(0.9, 1.6);
+    cd.atk = m.phase > 2 ? rand(0.4, 0.8) : m.phase2 ? rand(0.5, 1) : rand(0.8, 1.4);
     return;
   }
   if (m.def.shot && D > 9 && cd.shot <= 0) {
@@ -217,7 +216,7 @@ export function bossThink(g, m, dt, D) {
     cd.shot = rand(2, 3.4);
     return;
   }
-  if (D > reach * 0.8) walk(g, m, ang, m.speed * (m.phase2 ? 1.2 : 1) * (D > 14 ? 1.35 : 1), dt);
+  if (D > reach * 0.8) walk(g, m, ang, m.speed * (m.phase > 2 ? 1.35 : m.phase2 ? 1.2 : 1) * (D > 14 ? 1.35 : 1), dt);
   else { turn(m, ang, dt * 4); m.move *= 0.8; }
 }
 

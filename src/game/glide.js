@@ -158,7 +158,7 @@ function finishRoute(g, r) {
   stopRoute(g);
   p.routes[w.id] = old ? Math.min(old, time) : time;
   const level = Math.min(p.level + 1, g.world.levelAt(w.x, w.z));
-  if (was < 1) { const n = 40 + level * 12; p.gold += n; g.gainXp(Math.round(R.xpNeeded(level) * 0.1)); won.push(`${fmt(n)} goud`); }
+  if (was < 1) { const n = 40 + level * 12; p.gold += n; g.gainXp(Math.round(R.xpWorth(level) * 0.1)); won.push(`${fmt(n)} goud`); }
   if (was < 2 && now >= 2) { const n = 6 + Math.round(level / 2); p.essence += n; won.push(`${n} essentie`); }
   if (was < 3 && now >= 3) { g.tally('goldFlights'); p.skillPoints++; p.bonusSkill++; won.push('1 vaardigheidspunt'); }
   w.stone.label = windLabel(p, w);

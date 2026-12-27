@@ -1,8 +1,8 @@
 // Pure spelregels, zonder 3D of scherm. Hierop draaien de tests.
-import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TYPES, TYPE_NAMES, LOOT, AFFIXES, SUFFIX, UNIQUES, SETS, SET_TYPES } from '../data/items.js';
+import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TYPES, TYPE_NAMES, LOOT, AFFIXES, SIZE, SUFFIX, UNIQUES, SETS, SET_TYPES, MILES, MILESTONES } from '../data/items.js';
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
 import { BAG_STEP, CRAFTS, ELIXIR_POINTS } from '../data/spoils.js';
-import { ZONES } from '../data/zones.js';
+import { STORY, ZONES } from '../data/zones.js';
 import { bonus as townBonus, bountyFactor, sellFactor, smithFactor } from './village.js';
 import { pick, weighted, clamp } from '../core/util.js';
 
@@ -14,20 +14,27 @@ export const STASH_SIZE = 60;
 export const MAX_PLUS = 10;
 export const POINTS_PER_LEVEL = 3;
 export const MAX_LEVEL = 40;
+/** Wat één punt doet, als deel erbij: schade voor de eigenschap van je wapen, leven en pantser. */
+export const POINT = { main: 0.04, vit: 0.03, def: 0.04 };
 
-export const xpNeeded = (level) => Math.round(42 * level ** 1.62);
+/** Zoveel XP is een opdracht, een ontdekking of een raadsel van dit level ongeveer waard. */
+export const xpWorth = (level) => 42 * level ** 1.62;
+/** Het eerste level gaat vlot. Daarna kost elk level steeds meer werk: vanaf level 10 bijna drie keer zoveel. */
+export const xpNeeded = (level) => Math.round(xpWorth(level) * (1 + 1.9 * (1 - Math.exp((1 - level) / 3.5))));
 
 // ---------- Vijanden ----------
+/** Vanaf level 10 worden vijanden per level sneller sterker, net als jouw gear en je eigenschappen. */
+const late = (level) => Math.exp(0.045 * Math.max(0, level - 10));
 export function mobStats(def, level, { elite = false } = {}) {
   const e = elite ? 1 : 0;
   return {
-    maxHp: Math.round((22 + 6 * level + 6.2 * level * level) * def.hp * (1 + e * 1.6)),
-    dmg: (5 + 2.5 * level + 0.4 * level * level) * def.dmg * (1 + e * 0.3),
-    xp: Math.round((8 + 4 * level + 0.06 * level * level) * (0.6 + 0.4 * def.hp) * (1 + e * 2)),
+    maxHp: Math.round((22 + 6 * level + 6.2 * level * level) * late(level) * def.hp * (1 + e * 1.6)),
+    dmg: (5.5 + 3 * level + 0.47 * level * level) * late(level) * def.dmg * (1 + e * 0.3),
+    xp: Math.round((8 + 4 * level + 0.11 * level * level) * (0.6 + 0.4 * def.hp) * (1 + e * 2)),
     gold: Math.round(0.75 * (3 + 1.5 * level) * (0.6 + 0.4 * def.hp) * (1 + e * 3)), // de rest van de opbrengst zit in de buit
   };
 }
-export const BOSS_REWARD = 11; // zoveel keer de xp en het goud van een gewone mob
+export const BOSS_REWARD = 16; // zoveel keer de xp en het goud van een gewone mob
 
 /** Vijanden boven jouw level slaan veel harder en incasseren meer. Dat maakt gebieden te gevaarlijk. */
 export const damageTakenFactor = (mobLevel, level) => 1 + 0.12 * Math.max(0, mobLevel - level);
@@ -37,9 +44,12 @@ export const xpFactor = (mobLevel, level) => Math.max(0.1, 1 - 0.12 * Math.max(0
 
 // ---------- Voorwerpen ----------
 export const tierOf = (ilvl) => TIERS.filter((t) => t.min <= ilvl).pop();
-export const affixValue = (key, ilvl, roll = 1) => {
-  const v = (AFFIXES[key].a + AFFIXES[key].b * ilvl) * roll;
-  return AFFIXES[key].pct || key === 'regen' ? Math.max(0.1, Math.round(v * 10) / 10) : Math.max(1, Math.round(v));
+/** Hoe sterk gear van een level is. Elk level maakt 6 tot 13% verschil, en daarmee telt het level zwaarder dan de zeldzaamheid. */
+export const gearPower = (ilvl) => 21.6 * (Math.exp(0.05 * ilvl) - 1);
+/** De waarde van een bonus op een stuk gear. `slot` bepaalt hoe groot die is: op een wapen telt hij drie keer zo zwaar. */
+export const affixValue = (key, ilvl, roll = 1, slot = '') => {
+  const A = AFFIXES[key], v = (A.a + A.b * (A.grow ? gearPower(ilvl) : ilvl)) * (SIZE[slot] || 1) * roll;
+  return A.pct || key === 'regen' ? Math.max(0.1, Math.round(v * 10) / 10) : Math.max(1, Math.round(v));
 };
 
 let counter = 0;
@@ -64,7 +74,7 @@ export function makeItem(ilvl, rarity, opts = {}) {
     const u = UNIQUES[opts.unique];
     rarity = u.mythic ? 'mythisch' : 'legendarisch';
     const affixes = {};
-    for (const [k, m] of Object.entries(u.affixes)) affixes[k] = affixValue(k, ilvl, 1.15 * m);
+    for (const [k, m] of Object.entries(u.affixes)) affixes[k] = affixValue(k, ilvl, 1.15 * m, u.type);
     fillAffixes(affixes, u.type, ilvl, RARITIES[rarity].affixes, rng);
     return { id: newId(), slot: u.type, kind: u.kind, ilvl, rarity, affixes, plus: 0, unique: opts.unique, name: u.name };
   }
@@ -72,13 +82,13 @@ export function makeItem(ilvl, rarity, opts = {}) {
   const kind = type === 'weapon' || type === 'offhand' ? opts.kind || kindFor(type, opts.cls, rng) : undefined;
   const affixes = {};
   const jewelry = type === 'ring' || type === 'amulet' || type === 'cape';
-  fillAffixes(affixes, type, ilvl, RARITIES[rarity].affixes + (jewelry ? 1 : 0), rng, opts.cls);
+  fillAffixes(affixes, type, ilvl, RARITIES[rarity].affixes + (jewelry ? 1 : 0), rng);
   const tier = tierOf(ilvl).name;
   const base = (WEAPONS[kind] || OFFHANDS[kind])?.name || TYPE_NAMES[type];
   let name = `${tier} ${base.toLowerCase()}`;
   if (opts.set) name = `${base} ${SETS[opts.set].of}`;
   else if (rarity !== 'gewoon' && Object.keys(affixes).length) {
-    const best = Object.keys(affixes).sort((a, b) => affixes[b] / affixValue(b, ilvl) - affixes[a] / affixValue(a, ilvl))[0];
+    const best = Object.keys(affixes).sort((a, b) => affixes[b] / affixValue(b, ilvl, 1, type) - affixes[a] / affixValue(a, ilvl, 1, type))[0];
     name += ` ${SUFFIX[best]}`;
   }
   const item = { id: newId(), slot: type, kind, ilvl, rarity, affixes, plus: 0, name };
@@ -86,25 +96,33 @@ export function makeItem(ilvl, rarity, opts = {}) {
   return item;
 }
 
-function fillAffixes(affixes, type, ilvl, count, rng, cls) {
+function fillAffixes(affixes, type, ilvl, count, rng) {
   while (Object.keys(affixes).length < count) {
     const pool = affixPool(type, affixes);
     if (!Object.keys(pool).length) return;
-    // De hoofdeigenschap van je class komt wat vaker voor.
-    const main = CLASSES[cls]?.main;
-    if (main && pool[main]) pool[main] *= 2;
-    for (const s of ['str', 'agi', 'int']) if (main && s !== main && pool[s]) pool[s] *= 0.45;
     const k = weighted(pool, rng);
-    affixes[k] = affixValue(k, ilvl, 0.8 + rng() * 0.45);
+    affixes[k] = affixValue(k, ilvl, 0.8 + rng() * 0.45, type);
   }
 }
 
-/** Trekt zeldzaamheid uit een tabel; `luck` (procent betere buit) verhoogt de kans op beter spul. */
-export function rollRarity(table, luck = 0, rng = Math.random) {
+/** Zo ver boven je eigen level kan buit liggen. Je bewaart haar dan tot je het level hebt. */
+export const LOOT_AHEAD = 4;
+export const lootLevel = (p, level) => clamp(Math.round(level), 1, Math.min(MAX_LEVEL, p.level + LOOT_AHEAD));
+/** Een winkel verkoopt gear van jouw level. In het kamp van een zwaarder gebied ligt al iets voor later. */
+export const shopLevel = (p, zone) => Math.max(p.level, zone ? lootLevel(p, ZONES[zone].levels[0]) : 1);
+/** Hoe zwaarder de kerker, hoe meer kans op goede buit: de laatste kerker geeft ruim twee keer zo vaak episch als de eerste. */
+export const tierLuck = (zone) => 30 * Math.max(0, STORY.indexOf(zone));
+/** Geluk helpt het beste spul het meest. */
+const LUCK = { zeldzaam: 0.5, episch: 1, legendarisch: 1.4, mythisch: 1.6 };
+/** De kansen van een tabel in procenten, met alles meegerekend. */
+export function odds(table, luck = 0) {
   const w = { ...LOOT[table] };
-  for (const r of ['zeldzaam', 'episch', 'legendarisch', 'mythisch']) if (w[r]) w[r] *= 1 + luck / 100;
-  return weighted(w, rng);
+  for (const [r, k] of Object.entries(LUCK)) if (w[r]) w[r] *= 1 + (luck / 100) * k;
+  const sum = Object.values(w).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(Object.entries(w).map(([r, v]) => [r, (v / sum) * 100]));
 }
+/** Trekt zeldzaamheid uit een tabel; `luck` (procent betere buit) verhoogt de kans op beter spul. */
+export const rollRarity = (table, luck = 0, rng = Math.random) => weighted(odds(table, luck), rng);
 
 /** Welk uniek voorwerp er kan vallen op dit level, of null. ctx: { cls, zone, hard, rng } */
 export function uniqueFor(ilvl, rarity, ctx = {}) {
@@ -132,7 +150,7 @@ export function lootItem(table, ilvl, ctx = {}) {
 }
 
 // ---------- Gemaakt van buit ----------
-const SET_AFFIX = { helm: ['crit', 1.2], armor: ['regen', 1.3], gloves: ['haste', 1.2], pants: ['def', 1.3], boots: ['speed', 1.3] };
+const SET_AFFIX = { helm: ['crit', 1.2], armor: ['regen', 1.3], gloves: ['haste', 1.2], pants: ['armorPct', 1.3], boots: ['speed', 1.3] };
 /** Van buit gemaakte gear hoort bij het zwaarste stuk van haar gebied. */
 export const craftLevel = (id) => ZONES[CRAFTS[id].zone].levels[1] + 1;
 /** Een setrecept maakt het deel dat je nog mist; heb je alles, dan het oudste. */
@@ -147,29 +165,28 @@ export function craftItem(p, id) {
   const c = CRAFTS[id], cls = CLASSES[p.cls], slot = craftSlot(p, id), ilvl = craftLevel(id), worn = p.gear.weapon?.kind;
   const kind = slot === 'weapon' ? (cls.affinity.includes(worn) ? worn : cls.weapon) : slot === 'offhand' ? cls.offhand || 'koker' : undefined;
   const base = (WEAPONS[kind] || OFFHANDS[kind])?.name || TYPE_NAMES[slot], affixes = {};
-  for (const [k, roll] of c.set ? [['main', 1.2], ['vit', 1.2], SET_AFFIX[slot]] : Object.entries(c.affixes)) { const key = k === 'main' ? cls.main : k; affixes[key] = affixValue(key, ilvl, roll); }
+  for (const [k, roll] of c.set ? [['dmgPct', 1.2], ['hpPct', 1.2], SET_AFFIX[slot]] : Object.entries(c.affixes)) affixes[k] = affixValue(k, ilvl, roll, slot);
   return { id: newId(), slot, kind, ilvl, rarity: c.rare, affixes, plus: 0, name: c.set ? `${base} ${SETS[c.set].of}` : c.of ? `${base} ${c.of}` : c.name, craft: id, ...(c.set ? { set: c.set } : {}) };
 }
 export const craftPrice = (id, p) => Math.round(((4 + 2.6 * craftLevel(id)) * RARITIES[CRAFTS[id].rare].price * 0.9 * smithFactor(p)) / 5) * 5;
 
-/** De basiswaarden van een voorwerp, inclusief zeldzaamheid en smid-upgrades. */
+/** De basiswaarden van een voorwerp: het level bepaalt ze, met een beetje zeldzaamheid en de verbeteringen van de smid. */
 export function itemStats(item) {
-  const m = RARITIES[item.rarity].mult * (1 + 0.07 * item.plus);
-  const L = item.ilvl;
+  const m = RARITIES[item.rarity].mult * (1 + 0.04 * item.plus), L = item.ilvl, G = gearPower(L);
   switch (item.slot) {
-    case 'weapon': return { dmg: (6 + 3 * L) * WEAPONS[item.kind].dmg * m };
+    case 'weapon': return { dmg: (6 + 3 * G) * WEAPONS[item.kind].dmg * m };
     case 'offhand':
-      if (item.kind === 'boek') return { mana: (10 + 1.6 * L) * m, spell: (5 + 0.45 * L) * m };
-      if (item.kind === 'koker') return { haste: (5 + 0.28 * L) * m, critdmg: (5 + 0.4 * L) * m };
-      return { armor: (5 + 2.4 * L) * m, hp: (4 + 1.5 * L) * m };
-    case 'helm': return { armor: (3 + 1.4 * L) * m };
-    case 'armor': return { armor: (5 + 2.2 * L) * m, hp: (6 + 2.6 * L) * m };
-    case 'gloves': return { armor: (2 + 0.9 * L) * m };
-    case 'pants': return { armor: (3 + 1.6 * L) * m, hp: (3 + 1.2 * L) * m };
-    case 'boots': return { armor: (2 + 1 * L) * m };
-    case 'cape': return { armor: (1 + 0.7 * L) * m, hp: (3 + 1.2 * L) * m };
-    case 'amulet': return { hp: (5 + 1.6 * L) * m, mana: (6 + 0.8 * L) * m };
-    default: return { hp: (6 + 2 * L) * m };
+      if (item.kind === 'boek') return { spell: (4 + 0.5 * G) * m, mana: (10 + 1.6 * L) * m, hp: (4 + 1.5 * G) * m };
+      if (item.kind === 'koker') return { haste: (3 + 0.22 * G) * m, critdmg: (5 + 0.4 * G) * m, hp: (4 + 1.5 * G) * m };
+      return { armor: (5 + 2.4 * G) * m, hp: (4 + 1.5 * G) * m };
+    case 'helm': return { armor: (3 + 1.5 * G) * m, hp: (3 + 0.9 * G) * m };
+    case 'armor': return { armor: (5 + 2.2 * G) * m, hp: (6 + 2.2 * G) * m };
+    case 'gloves': return { armor: (2 + 1 * G) * m, dmgPct: (1 + 0.1 * G) * m };
+    case 'pants': return { armor: (3 + 1.6 * G) * m, hp: (3 + 1.2 * G) * m };
+    case 'boots': return { armor: (2 + 1.2 * G) * m, hp: (3 + 1.1 * G) * m };
+    case 'cape': return { armor: (1 + 0.8 * G) * m, hp: (4 + 1.5 * G) * m };
+    case 'amulet': return { hp: (5 + 1.6 * G) * m, mana: (6 + 0.8 * L) * m, spell: (1 + 0.12 * G) * m };
+    default: return { hp: (5 + 1.4 * G) * m, dmgPct: (1 + 0.08 * G) * m };
   }
 }
 
@@ -181,17 +198,42 @@ export const allAffixes = (item) => {
 
 export const affixName = (key) => (AFFIXES[key].pct ? '% ' : ' ') + AFFIXES[key].name;
 
-const WORTH = { str: 3, agi: 3, int: 3, vit: 2.6, def: 1.8, crit: 5, critdmg: 1.3, haste: 4, spell: 2.5, leech: 9, cdr: 4, mana: 0.5, regen: 5, thorns: 0.5, fire: 1.4, ice: 1.4, poison: 1.4, shock: 1.4, speed: 4, gold: 0.4, magic: 0.7, xp: 1.4 };
-/** Eén getal om voorwerpen snel mee te vergelijken. Met `cls` telt de eigen hoofdeigenschap mee. */
-export function itemPower(item, cls) {
-  const s = itemStats(item);
-  const main = CLASSES[cls]?.main;
-  let v = (s.dmg ? s.dmg / WEAPONS[item.kind].speed / 1.6 : 0) + (s.armor || 0) + (s.hp || 0) * 0.35 + (s.mana || 0) * 0.4 + (s.spell || 0) * 2 + (s.haste || 0) * 3 + (s.critdmg || 0) * 0.8;
-  if (cls && item.slot === 'weapon' && !CLASSES[cls].affinity.includes(item.kind)) v *= 0.8;
-  for (const [k, a] of Object.entries(allAffixes(item))) v += a * (WORTH[k] || 1) * (main && ['str', 'agi', 'int'].includes(k) && k !== main ? 0.15 : 1);
-  if (item.unique) v *= 1.12;
-  return Math.max(1, Math.round(v));
+/** Hoe sterk een held is in één getal: uitdelen en incasseren samen, plus een beetje voor handige extra's. */
+export function might(p, d = derive(p)) {
+  const crit = 1 + d.crit * (d.critMult - 1), hit = (d.dmg * crit + d.fire + d.ice + d.shock + d.poison * 1.5) * (d.hasteMult / d.weapon.speed);
+  const out = hit * 0.6 + (d.power * crit * 0.5) / d.cdMult + d.thorns * 0.1;
+  const life = (d.maxHp + 10 * (d.regen + (hit * d.leech) / 100)) / (1 - armorReduction(d.armor, p.level)) / d.takenMult;
+  return Math.sqrt(out * life) * (1 + d.speed * 0.003 + d.gold * 0.0004 + d.magic * 0.001 + d.xp * 0.002 + d.maxMana * 0.0002) * 1.05 ** d.powers.size;
 }
+const dressed = (p, slot, item) => might({ ...p, gear: { ...p.gear, [slot]: item } });
+
+const RATED = new WeakMap();
+/** Een doorsnee held van dit level, met gewone gear. Daarmee wegen we losse voorwerpen. */
+function mannequin(cls, level) {
+  const c = CLASSES[cls], n = (level - 1) * POINTS_PER_LEVEL, plain = (slot, kind) => ({ slot, kind, ilvl: level, rarity: 'gewoon', affixes: {}, plus: 0 }), gear = {};
+  for (const [s, { type }] of Object.entries(SLOTS)) gear[s] = plain(type, type === 'weapon' ? c.weapon : type === 'offhand' ? c.offhand || 'koker' : undefined);
+  return { cls, level, stats: { str: 0, agi: 0, int: 0, def: Math.round(n * 0.1), vit: Math.round(n * 0.35), [c.main]: Math.round(n * 0.55) }, ranks: {}, gear, bosses: [], giants: [] };
+}
+/**
+ * Het level van een gewoon stuk dat even sterk is als dit voorwerp. Zo zie je in één getal dat een legendarisch
+ * stuk van een laag level het aflegt tegen een gewoon stuk van een hoog level. `cls` is de class die het draagt.
+ */
+export function itemPower(item, cls) {
+  const key = `${cls}|${item.plus}|${item.ench ? item.ench.key + item.ench.val : ''}`, had = RATED.get(item);
+  if (had?.key === key) return had.v;
+  const who = CLASSES[cls] ? cls : Object.keys(CLASSES).find((c) => CLASSES[c].affinity.includes(item.kind) || CLASSES[c].offhand === item.kind) || 'krijger';
+  const p = mannequin(who, clamp(item.ilvl, 1, MAX_LEVEL)), kind = item.slot === 'weapon' && !CLASSES[who].affinity.includes(item.kind) ? CLASSES[who].weapon : item.kind;
+  const goal = dressed(p, item.slot, item), at = (ilvl) => dressed(p, item.slot, { slot: item.slot, kind, ilvl, rarity: 'gewoon', affixes: {}, plus: 0 });
+  let lo = 0, hi = 90;
+  for (let i = 0; i < 11; i++) { const mid = (lo + hi) / 2; if (at(mid) < goal) lo = mid; else hi = mid; }
+  const v = Math.max(1, Math.round(lo * 10) / 10);
+  RATED.set(item, { key, v });
+  return v;
+}
+/** Vanaf dit level mag je iets dragen. */
+export const needLevel = (item) => Math.min(MAX_LEVEL, item.ilvl);
+export const canWear = (p, item) => p.level >= needLevel(item);
+
 
 /** Wat Bram van je buit maakte, brengt half zoveel op: je maakt het om te dragen. */
 export const sellPrice = (i) => Math.round((6 + i.ilvl * 3.9) * RARITIES[i.rarity].price * (1 + i.plus * 0.2) * (i.craft ? 0.5 : 1));
@@ -212,8 +254,8 @@ export const respecPrice = (level) => (level < 8 ? 0 : level * 30);
 export function enchant(item, rng = Math.random) {
   const pool = affixPool(item.slot, item.affixes);
   if (item.ench) delete pool[item.ench.key];
-  const key = weighted(Object.keys(pool).length ? pool : { vit: 1 }, rng);
-  item.ench = { key, val: affixValue(key, item.ilvl, 0.9 + rng() * 0.5) };
+  const key = weighted(Object.keys(pool).length ? pool : { hpPct: 1 }, rng);
+  item.ench = { key, val: affixValue(key, item.ilvl, 0.9 + rng() * 0.5, item.slot) };
   return item.ench;
 }
 
@@ -235,16 +277,49 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
     bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
     rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
     copied: null, spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null, riddles: {}, pages: [], mercs: {}, hire: null,
-    village: { paid: {}, tax: 0, quiz: 0, asked: 0 }, bless: null,
+    village: { paid: {}, tax: 0, quiz: 0, asked: 0 }, bless: null, sys: SYSTEM,
     quests: { active: {}, done: [], bounties: 0, offers: {}, track: null }, abyss: 0, clock: 0.3, time: 0, home: 'dorp', seen: {}, tips: {}, bonusSkill: 0,
   };
+}
+
+/** Nummer van het gearsysteem. Vanaf 3 telt het level het zwaarst, en komen kracht en vitaliteit alleen van je punten. */
+const SYSTEM = 3;
+// Bonussen van gear uit systeem 2: [a, b] van toen, en waar kracht, magie, vitaliteit en verdediging nu onder vallen.
+const OLD = { str: [1, 0.2], agi: [1, 0.2], int: [1, 0.2], vit: [1, 0.2], def: [1, 0.2], crit: [1.5, 0.07], critdmg: [6, 0.4], haste: [2.5, 0.12], spell: [4, 0.3], leech: [0.8, 0.04], cdr: [2, 0.1], mana: [6, 1], regen: [0.5, 0.12], thorns: [3, 1.3], fire: [2, 0.7], ice: [2, 0.6], poison: [2, 0.7], shock: [2, 0.7], speed: [3, 0.12], gold: [8, 0.5], magic: [5, 0.35], xp: [2, 0.1] };
+const NOW = { str: 'dmgPct', agi: 'dmgPct', int: 'dmgPct', vit: 'hpPct', def: 'armorPct' };
+/** Rekent een stuk gear uit systeem 2 om. Naam, soort, level en zeldzaamheid blijven; elke bonus houdt zijn geluk van toen. */
+export function renew(i) {
+  if (!i) return i;
+  const { ilvl, slot } = i, luck = (k, v) => clamp(v / (OLD[k][0] + OLD[k][1] * ilvl), 0.7, 2.6), affixes = {}, spare = [];
+  for (const [k, v] of Object.entries(i.affixes)) {
+    const key = NOW[k] || k;
+    if (!OLD[k]) affixes[k] = v; else if (key in affixes) spare.push(luck(k, v)); else affixes[key] = affixValue(key, ilvl, luck(k, v), slot);
+  }
+  // Twee keer schade past niet op één stuk: de tweede wordt een andere bonus
+  for (const roll of spare) { const k = Object.keys(AFFIXES).find((a) => AFFIXES[a].on.includes(slot) && !(a in affixes)); if (k) affixes[k] = affixValue(k, ilvl, roll, slot); }
+  const e = i.ench && OLD[i.ench.key] && { key: NOW[i.ench.key] || i.ench.key };
+  if (e) e.val = affixValue(e.key, ilvl, luck(i.ench.key, i.ench.val), slot);
+  return { ...i, affixes, ...(e ? { ench: e } : {}) };
+}
+const each = (o, f) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, f(v)]));
+/** Een held van voor systeem 3: alle gear krijgt de nieuwe cijfers, en voor elk elixer komt er een punt bij om zelf te verdelen. */
+function toSystem3(p) {
+  p.gear = each(p.gear, renew);
+  p.bag = p.bag.map(renew);
+  p.stash = p.stash.map(renew);
+  p.mercs = each(p.mercs, (m) => ({ ...m, gear: each(m.gear, renew) }));
+  p.wares = {};
+  p.points += Object.values(p.elixirs || {}).reduce((a, b) => a + b, 0);
+  p.sys = SYSTEM;
+  p.fresh3 = true; // het spel legt de nieuwe regels één keer uit
+  return p;
 }
 
 /** Zet een bewaard spel van versie 1 om. De speler kiest daarna een class. */
 export function migrate(s) {
   if (s.v === 2) {
-    const base = newPlayer(s.cls, s.name);
-    return { ...base, ...s, stats: { ...base.stats, ...s.stats }, gear: { ...base.gear, weapon: null, offhand: null, ...s.gear }, potions: { ...base.potions, ...s.potions }, quests: { ...base.quests, ...s.quests } };
+    const base = newPlayer(s.cls, s.name), p = { ...base, ...s, stats: { ...base.stats, ...s.stats }, gear: { ...base.gear, weapon: null, offhand: null, ...s.gear }, potions: { ...base.potions, ...s.potions }, quests: { ...base.quests, ...s.quests } };
+    return s.sys >= SYSTEM ? p : toSystem3(p);
   }
   const p = newPlayer('krijger', 'Held');
   const fix = (i) => i && { ...i, affixes: { ...i.affixes }, plus: i.plus || 0 };
@@ -254,7 +329,7 @@ export function migrate(s) {
   });
   for (const k of ['weapon', 'helm', 'armor', 'boots', 'ring']) if (s.gear?.[k]) p.gear[k] = fix(s.gear[k]);
   for (const z of p.bosses) if (z === 'weide') p.horse = true;
-  return p;
+  return toSystem3(p);
 }
 
 export const skillRank = (p, id) => p.ranks[id] || 0;
@@ -299,12 +374,14 @@ export function setCounts(p) {
   return n;
 }
 
+/** Hoeveel je van een eigenschap hebt: van je class, je eigen punten en elixers. Hieraan hangen de mijlpalen. */
+export const ownStat = (p, k) => CLASSES[p.cls].base[k] + p.stats[k] + (p.elixirs?.[k] || 0) * ELIXIR_POINTS;
 /** Rekent alles samen: class, punten, talenten, gear, sets, eten, zegen en het dorp. */
 export function derive(p) {
   const c = CLASSES[p.cls];
-  const t = { armorPct: 0, dmgPct: 0, takenPct: 0, critdmg: 0, crit: 0, haste: 0, spell: 0, leech: 0, cdr: 0, mana: 0, manaPct: 0, regen: 0, thorns: 0, fire: 0, ice: 0, poison: 0, shock: 0, speed: 0, gold: 0, magic: 0, xp: 0, pierce: 0, pet: 0, elite: 0, burn: 0, chill: 0, manashield: 0, back: 0, venom: 0, dodge: 0 };
+  const t = { armorPct: 0, hpPct: 0, dmgPct: 0, takenPct: 0, critdmg: 0, crit: 0, haste: 0, spell: 0, leech: 0, cdr: 0, mana: 0, manaPct: 0, regen: 0, thorns: 0, fire: 0, ice: 0, poison: 0, shock: 0, speed: 0, gold: 0, magic: 0, xp: 0, pierce: 0, pet: 0, elite: 0, burn: 0, chill: 0, manashield: 0, back: 0, venom: 0, dodge: 0 };
   const total = { ...c.base };
-  for (const k of Object.keys(STATS)) total[k] += p.stats[k] + (p.elixirs?.[k] || 0) * ELIXIR_POINTS;
+  for (const k of Object.keys(STATS)) total[k] = ownStat(p, k);
   const add = (key, v) => { if (key in STATS) total[key] += v; else if (key in t) t[key] += v; };
 
   let armor = 0, hp = 0, weaponDmg = 5;
@@ -315,7 +392,7 @@ export function derive(p) {
     armor += s.armor || 0;
     hp += s.hp || 0;
     if (s.dmg) weaponDmg = s.dmg;
-    for (const k of ['mana', 'spell', 'haste', 'critdmg']) t[k] += s[k] || 0;
+    for (const k of ['mana', 'spell', 'haste', 'critdmg', 'dmgPct']) t[k] += s[k] || 0;
     for (const [k, v] of Object.entries(allAffixes(item))) add(k, v);
     if (item.unique) powers.add(UNIQUES[item.unique].power);
   }
@@ -330,6 +407,7 @@ export function derive(p) {
     const r = skillRank(p, passive.id);
     if (r) for (const [k, v] of Object.entries(passive.per)) add(k, v * r);
   }
+  for (const k of Object.keys(STATS)) MILES.forEach((need, i) => { if (ownStat(p, k) >= need) for (const [b, v] of Object.entries(MILESTONES[k][i].bonus)) add(b, v); });
   if (p.food) for (const [k, v] of Object.entries(p.food.bonus)) add(k, v);
   if (p.rest) add('xp', p.rest.xp);
   if (p.bless) for (const [k, v] of Object.entries(p.bless.bonus)) add(k, v);
@@ -342,13 +420,13 @@ export function derive(p) {
 
   const kind = p.gear.weapon?.kind;
   const weapon = WEAPONS[kind] || { ...WEAPONS.zwaard, name: 'Vuisten', range: 2.2, dmg: 0.6 };
-  const mainFactor = (k) => 1 + total[k] * 0.03;
+  const mainFactor = (k) => 1 + total[k] * POINT.main;
   const affinity = c.affinity.includes(kind) ? 1.1 : 1;
   const more = 1 + t.dmgPct / 100;
-  armor = (armor + total.def * 3) * (1 + t.armorPct / 100);
+  armor = (armor + 2 * total.def) * (1 + total.def * POINT.def) * (1 + t.armorPct / 100);
   return {
     ...t, total, powers, sets, weapon, kind,
-    maxHp: Math.round(100 + 8 * (p.level - 1) + total.vit * 10 + hp),
+    maxHp: Math.round((90 + 8 * (p.level - 1) + hp) * (1 + total.vit * POINT.vit) * (1 + t.hpPct / 100)),
     maxMana: Math.round(60 + 2 * (p.level - 1) + total.int * 3 + t.mana),
     manaRegen: (3 + 0.05 * p.level + total.int * 0.03) * (1 + t.manaPct / 100),
     dmg: weaponDmg * mainFactor(weapon.stat) * affinity * more, // per klap
@@ -396,7 +474,7 @@ export function slotFor(p, item) {
 
 export function equip(p, id) {
   const i = p.bag.findIndex((x) => x.id === id);
-  if (i < 0) return false;
+  if (i < 0 || !canWear(p, p.bag[i])) return false;
   const item = p.bag[i], slot = slotFor(p, item);
   const old = p.gear[slot];
   p.gear[slot] = item;
@@ -410,13 +488,13 @@ export function unequip(p, slot) {
   p.gear[slot] = null;
   return true;
 }
-export const isUpgrade = (p, item) => {
-  const worn = p.gear[slotFor(p, item)];
-  return itemPower(item, p.cls) > (worn ? itemPower(worn, p.cls) : 0);
-};
+/** Word je sterker van dit stuk? Zolang je het level nog niet hebt, telt het niet als verbetering. */
+export const isUpgrade = (p, item) => canWear(p, item) && wouldHelp(p, item);
+/** Hetzelfde, maar dan los van je level: ook voor wat je pas later kunt dragen. */
+export const wouldHelp = (p, item) => dressed(p, slotFor(p, item), item) > might(p) * 1.0005;
 
 /** Beloning van een opdracht in echte getallen. */
 export function questReward(q, p) {
-  return { ...q.reward, xp: Math.round((q.reward.xp || 0) * xpNeeded(q.level)), gold: Math.round((q.reward.gold || 0) * (12 + q.level * 9) * (q.bounty ? bountyFactor(p) : 1)) };
+  return { ...q.reward, xp: Math.round((q.reward.xp || 0) * xpWorth(q.level)), gold: Math.round((q.reward.gold || 0) * (12 + q.level * 9) * (q.bounty ? bountyFactor(p) : 1)) };
 }
 export { ITEM_TYPES, SLOTS };

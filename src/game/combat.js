@@ -79,9 +79,19 @@ export function hurtMob(g, m, amount, o = {}) {
   }
   if (!dot && o.kind !== 'ally') g.hitMark = { t: g.t, crit, kill: m.hp <= 0 };
   if (m.def.ai?.flee && !dot) { g.gold(m.x, m.y + 1, m.z, Math.round(m.gold * 0.12) + 1); }
-  if (m.boss && m.hp < m.maxHp / 2 && !m.phase2) { m.phase2 = true; g.bossPhase(m); }
+  if (m.boss) nextPhase(g, m);
   if (m.hp <= 0) killMob(g, m);
   return amount;
+}
+
+/** Een eindbaas heeft drie fases, een reus in het wild twee. Ook de hardste klap slaat geen fase over. */
+function nextPhase(g, m) {
+  const stop = (m.giant ? [0.5] : [0.667, 0.333])[m.phase - 1];
+  if (!stop || m.hp > m.maxHp * stop) return;
+  if (!m.giant) m.hp = Math.max(m.hp, Math.round(m.maxHp * (stop - 0.05)));
+  m.phase++;
+  m.phase2 = true;
+  g.bossPhase(m);
 }
 
 /** Levensdiefstal, elementen en bijzondere krachten van je wapen. */

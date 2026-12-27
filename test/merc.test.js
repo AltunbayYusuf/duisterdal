@@ -114,9 +114,11 @@ test('gear geven: alleen wat hij kan dragen, ruilen, terugnemen, en het beste ho
   const p = player('jager', 12);
   for (const s of ['weapon', 'offhand', 'helm', 'armor', 'gloves', 'pants', 'boots', 'cape', 'amulet', 'ring', 'ring2']) p.gear[s] = R.makeItem(12, 'episch', { type: s === 'ring2' ? 'ring' : s, cls: 'jager', kind: { weapon: 'boog', offhand: 'koker' }[s] });
   const make = (type, kind, level = 11, rarity = 'zeldzaam') => R.makeItem(level, rarity, { type, kind, cls: 'krijger' });
-  const ring = make('ring'), staff = make('weapon', 'staf'), hammer = make('weapon', 'hamer'), helm = make('helm'), better = make('helm', undefined, 14, 'episch'), locked = make('boots'), mine = make('armor', undefined, 20, 'legendarisch');
+  const ring = make('ring'), staff = make('weapon', 'staf'), hammer = make('weapon', 'hamer'), helm = make('helm'), better = make('helm', undefined, 12, 'episch'), high = make('helm', undefined, 16), locked = make('boots'), mine = make('armor', undefined, 12, 'mythisch');
   locked.lock = true;
-  p.bag = [ring, staff, hammer, helm, better, locked, mine];
+  p.bag = [ring, staff, hammer, helm, better, locked, mine, high];
+  assert.equal(T.giveItem(p, 'dirk', high.id), false, 'ook voor hem geldt het level');
+  p.bag.pop();
   assert.equal(T.giveItem(p, 'dirk', ring.id), false, 'een ring draagt hij niet');
   assert.equal(T.giveItem(p, 'dirk', staff.id), false, 'met een staf kan Dirk niets');
   assert.ok(T.canWear('linde', staff));

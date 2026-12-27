@@ -1,6 +1,5 @@
 // Diensten in het dorp en de kampen: winkel, smid, betoveraar, herberg, stal, leermeester en opslag.
 import * as R from './rules.js';
-import { ZONES } from '../data/zones.js';
 import { NPCS } from '../data/quests.js';
 import { RARITY_ORDER } from '../data/items.js';
 import { CLASSES } from '../data/classes.js';
@@ -19,10 +18,10 @@ export function pay(g, gold, essence = 0) {
 
 // ---------- Winkel ----------
 export function shopStock(g, npc) {
-  const { p } = g, zone = NPCS[npc].zone, level = Math.max(p.level, zone ? ZONES[zone].levels[0] : 1), s = g.shops[npc];
+  const { p } = g, zone = NPCS[npc].zone, level = R.shopLevel(p, zone), s = g.shops[npc];
   if (s && g.t - s.at < 540 && Math.abs(s.level - level) < 2) return s.items;
   const items = [];
-  for (let i = 0; i < 8; i++) items.push(R.makeItem(Math.max(1, level + (i % 3) - 1), R.rollRarity('shop', zone ? 25 : 0), { cls: p.cls, ...(i < 2 ? { type: 'weapon', kind: CLASSES[p.cls].affinity[i % CLASSES[p.cls].affinity.length] } : {}) }));
+  for (let i = 0; i < 8; i++) items.push(R.makeItem(Math.max(1, level - (i % 3)), R.rollRarity('shop', zone ? 25 : 0), { cls: p.cls, ...(i < 2 ? { type: 'weapon', kind: CLASSES[p.cls].affinity[i % CLASSES[p.cls].affinity.length] } : {}) }));
   g.shops[npc] = { at: g.t, level, items };
   return items;
 }
@@ -72,8 +71,8 @@ export function buyBack(g, id) {
   g.sound('buy');
   g.changed();
 }
-/** Spul dat je niet mist: niet op slot, geen verbetering en hoogstens zo zeldzaam. */
-export const junk = (p, upTo = 'ongewoon') => p.bag.filter((i) => !i.lock && !i.unique && !i.set && RARITY_ORDER.indexOf(i.rarity) <= RARITY_ORDER.indexOf(upTo) && !R.isUpgrade(p, i));
+/** Spul dat je niet mist: niet op slot, nu en later geen verbetering, en hoogstens zo zeldzaam. */
+export const junk = (p, upTo = 'ongewoon') => p.bag.filter((i) => !i.lock && !i.unique && !i.set && RARITY_ORDER.indexOf(i.rarity) <= RARITY_ORDER.indexOf(upTo) && !R.wouldHelp(p, i));
 export function sellJunk(g, upTo) {
   const list = junk(g.p, upTo);
   if (!list.length) return;
@@ -130,7 +129,7 @@ export function enchant(g, id) {
 // ---------- Herberg ----------
 const FOOD_TIME = 900;
 export const MEALS = {
-  stoofpot: { name: 'Stoofpot', text: (L) => `+${4 + Math.round(L * 0.6)} vitaliteit`, bonus: (L) => ({ vit: 4 + Math.round(L * 0.6) }) },
+  stoofpot: { name: 'Stoofpot', text: () => '+12% leven', bonus: () => ({ hpPct: 12 }) },
   gebraad: { name: 'Everzwijn van het spit', text: () => '+8% schade', bonus: () => ({ dmgPct: 8 }) },
   pannenkoek: { name: 'Stapel pannenkoeken', text: () => '+12% XP', bonus: () => ({ xp: 12 }) },
   soep: { name: 'Pittige uiensoep', text: () => '+6% kritieke kans', bonus: () => ({ crit: 6 }) },

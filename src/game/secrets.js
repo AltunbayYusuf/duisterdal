@@ -14,7 +14,7 @@ export function hidden(p, zone, { abyss = 0, hard = 0 } = {}, rng = Math.random)
   return { rank, riddle: nextRiddle(p, rng), secrets: 1, page: !p.pages.includes(zone) };
 }
 
-const learn = (g, k) => g.gainXp(Math.round(R.xpNeeded(Math.max(1, Math.min(g.p.level, g.area.level))) * k));
+const learn = (g, k) => g.gainXp(Math.round(R.xpWorth(Math.max(1, Math.min(g.p.level, g.area.level))) * k));
 
 /** Een klap tegen een muur met barsten. Drie klappen, en hij is open. */
 export function hitWall(g, w) {

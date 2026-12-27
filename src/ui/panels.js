@@ -4,7 +4,7 @@ import * as town from '../game/town.js';
 import * as Q from '../game/quests.js';
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
 import { ARMS, ARM_STEP, armRank } from '../data/arms.js';
-import { RARITIES, SETS, SLOTS, STATS, UNIQUES, WEAPONS } from '../data/items.js';
+import { MILES, MILESTONES, RARITIES, SETS, SLOTS, STATS, UNIQUES, WEAPONS } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
 import { DISH_TIME, FISH, GOODS, RARE, RECIPES, RODS } from '../data/fish.js';
 import * as kitchen from '../game/cooking.js';
@@ -23,7 +23,7 @@ import { OUTPOSTS, STORY, ZONES } from '../data/zones.js';
 import { HALF, SIZE } from '../world/terrain.js';
 import { abyssStarts, abyssLevel } from '../game/game.js';
 import { setPet } from '../game/allies.js';
-import { itemColor } from '../game/loot.js';
+import { bossTable, dungeonLuck, itemColor } from '../game/loot.js';
 import { QUALITY } from '../gfx/stage.js';
 import { heroModel } from '../gfx/gear.js';
 import { dishIcon, drawModel, elixirIcon, fishIcon, homeIcon, houseIcon, projectIcon, rodIcon, skillColor, skillIcon, spoilIcon, thingIcon } from '../gfx/icons.js';
@@ -36,7 +36,7 @@ import { known } from '../game/fog.js';
 import { button, coin, cost, describe, describeSpoil, dps, ess, meter, num, slot, spoilSlot } from './parts.js';
 import { clamp, escapeHtml as esc, fmt, pick } from '../core/util.js';
 
-const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde', huurling: 'Huurling', dorp: 'Het dorp laten groeien' };
+const TITLES = { tas: 'Tas', held: 'Jouw held', logboek: 'Logboek', kaart: 'Kaart van Duisterdal', menu: 'Menu', opslag: 'Opslagkist', bord: 'Prikbord', afgrond: 'De Afgrond', reizen: 'Reissteen', poort: 'De poort', koken: 'Koken', huis: 'Jouw huis', bed: 'Slapen', werkbank: 'Werkbank', blad: 'Een oude bladzijde', huurling: 'Huurling', dorp: 'Het dorp laten groeien', nieuw: 'Groeien werkt voortaan anders' };
 export const KEYS = [['ZQSD / WASD', 'lopen'], ['Muis', 'rondkijken'], ['Linkermuisknop', 'aanvallen, en in de lucht een duikaanval'], ['Rechtermuisknop', 'blokken, of richten met boog en staf'], ['Spatie', 'springen, en vasthouden om te zweven'], ['Shift', 'wegduiken'], ['1 2 3 4', 'vaardigheden'], ['C', 'vaardigheid van je wapen'], ['F', 'levensdrank'], ['G', 'manadrank'], ['E', 'praten, openen, plukken en vissen'], ['R', 'betere gear meteen aantrekken'], ['H', 'op je paard'], ['T', 'stadsportaal naar het dorp'], ['I', 'tas'], ['V', 'je huurling'], ['K', 'eigenschappen en vaardigheden'], ['J', 'logboek'], ['M', 'kaart'], ['Esc', 'menu']];
 const DOES = { shop: ['Kopen en verkopen', 'kopen'], smith: ['Gear verbeteren, of maken van je buit', 'smid'], enchant: ['Gear betoveren', 'betover'], inn: ['Eten en slapen', 'herberg'], stable: ['Paarden bekijken', 'stal'], trainer: ['Opnieuw leren of van class wisselen', 'leer'], fish: ['Vis verkopen en hengels kopen', 'vissen'], hire: ['Inhuren, gear geven en verhalen', 'huur'], town: ['Het dorp laten groeien', 'dorp'], bless: ['Een zegen vragen', 'zegen'], quiz: ['Het raadsel van vandaag', 'raadsel'] };
 
@@ -56,6 +56,7 @@ export class Panels {
   open(name, data) {
     if (!name) return this.close();
     const fresh = this.name !== name;
+    if (this.name === 'nieuw') delete this.g.p.fresh3;
     this.name = name;
     this.data = data;
     if (name === 'praat') { this.view = 'begin'; this.line = pick(NPCS[data].lines); this.did = null; }
@@ -70,6 +71,7 @@ export class Panels {
   }
   close() {
     if (!this.name) return;
+    if (this.name === 'nieuw') delete this.g.p.fresh3;
     this.name = null;
     this.el.hidden = this.hover.hidden = true;
     document.body.classList.remove('paneel');
@@ -124,7 +126,7 @@ export class Panels {
       const i = this.items.get(item.dataset.item), { p } = this.g, worn = Object.values(p.gear).includes(i), act = item.dataset.do, price = { koop: R.buyPrice, topstuk: trade.warePrice }[act];
       const merc = (act === 'mercAan' || act === 'mercUit') && this.data, who = merc ? { ...p, ...team.asPlayer(p, merc) } : p;
       if (merc && i) html = describe(who, i, { worn: act === 'mercUit', worth: true, of: MERCS[merc].short, hint: act === 'mercUit' ? 'Klik om terug te nemen.' : `Klik om aan ${MERCS[merc].short} te geven. Rechtsklik: op slot.` });
-      else if (i) html = describe(p, i, { worn, price: price?.(i), worth: !['verkoop', 'terug', 'koop', 'topstuk'].includes(act), hint: { topstuk: 'Klik om te kopen.', kijk: 'Dit maakt Bram ervan.', draag: 'Klik om aan te trekken. Rechtsklik: op slot. Shift en klik: afbreken.', uit: 'Klik om uit te doen.', koop: 'Klik om te kopen.', verkoop: `Klik om te verkopen voor ${fmt(R.cash(p, R.sellPrice(i)))} goud.`, terug: `Klik om terug te kopen voor ${fmt(R.uncash(p, R.sellPrice(i)))} goud.`, breek: `Klik om af te breken: ${R.salvageValue(i)} essentie.`, bewaar: 'Klik om op te bergen.', haal: 'Klik om in je tas te stoppen.' }[item.dataset.do] });
+      else if (i) html = describe(p, i, { worn, price: price?.(i), worth: !['verkoop', 'terug', 'koop', 'topstuk'].includes(act), hint: { topstuk: 'Klik om te kopen.', kijk: 'Dit maakt Bram ervan.', draag: R.canWear(p, i) ? 'Klik om aan te trekken. Rechtsklik: op slot. Shift en klik: afbreken.' : `Bewaar dit tot je level ${R.needLevel(i)} bent. Rechtsklik: op slot. Shift en klik: afbreken.`, uit: 'Klik om uit te doen.', koop: 'Klik om te kopen.', verkoop: `Klik om te verkopen voor ${fmt(R.cash(p, R.sellPrice(i)))} goud.`, terug: `Klik om terug te kopen voor ${fmt(R.uncash(p, R.sellPrice(i)))} goud.`, breek: `Klik om af te breken: ${R.salvageValue(i)} essentie.`, bewaar: 'Klik om op te bergen.', haal: 'Klik om in je tas te stoppen.' }[item.dataset.do] });
     } else if (spoil) html = describeSpoil(this.g.p, spoil.dataset.spoil, { buit: 'Klik: alles verkopen. Shift en klik: één stuk. Rechtsklik: op slot.', buitTerug: 'Klik om terug te kopen.' }[spoil.dataset.do] || (this.name === 'tas' ? 'Rechtsklik: op slot, dan gaat het niet mee als je alles verkoopt.' : ''));
     else if (this.name === 'kaart' && e.target.id === 'bigmap') html = this.mapTip(e);
     else if (tip) html = tip.dataset.tip;
@@ -135,6 +137,7 @@ export class Panels {
     hover.style.left = `${e.clientX + 22 + w > innerWidth ? Math.max(6, e.clientX - w - 16) : e.clientX + 22}px`;
     hover.style.top = `${clamp(e.clientY - 20, 6, Math.max(6, innerHeight - h - 6))}px`;
   }
+  tooHigh(i) { this.g.sound('nope'); this.g.ui.msg(`${i.name}: pas te dragen vanaf level ${R.needLevel(i)}. Jij bent level ${this.g.p.level}.`, '#ff9a6a'); }
   lock(id) { const i = this.items.get(id); if (i && !Object.values(this.g.p.gear).includes(i)) { i.lock = !i.lock; this.g.audio?.play('click'); this.render(); } }
 
   // ---------- Wat knoppen doen ----------
@@ -142,7 +145,7 @@ export class Panels {
     huur(arg) { const [id, days] = arg.split(':'); if (hire(this.g, id, Number(days)) && this.name === 'praat') this.close(); },
     houding(v) { this.g.p.hire.close = v === 'dicht'; },
     naarhuis() { const { g } = this, id = g.p.hire.id; this.close(); goHome(g); g.ui.msg(`${MERCS[id].short} gaat terug naar het vuur.`, '#ffcf8a'); },
-    mercAan(id) { const { g } = this; if (team.giveItem(g.p, this.data, id)) { g.sound('equip'); g.changed(); } },
+    mercAan(id) { const { g } = this, i = this.items.get(id); if (team.giveItem(g.p, this.data, id)) { g.sound('equip'); g.changed(); } else if (i && !R.canWear(g.p, i)) this.tooHigh(i); },
     mercUit(slotName) { const { g } = this; if (team.takeItem(g.p, this.data, slotName)) { g.sound('equip'); g.changed(); } else g.ui.msg('Je tas is vol.', '#ff8a6a'); },
     mercBest() { const { g } = this, n = team.giveBest(g.p, this.data); if (!n) return; g.sound('equip'); g.changed(); g.ui.msg(`${MERCS[this.data].short} trekt ${n} ${n > 1 ? 'stukken' : 'stuk'} aan.`, '#9be88a'); },
     sluit() { this.close(); },
@@ -154,10 +157,10 @@ export class Panels {
     draag(id, e) {
       const { g } = this, i = this.items.get(id);
       if (e.shiftKey) { if (i.lock) return g.ui.msg('Dit voorwerp zit op slot.', '#c9c9c9'); return town.salvage(g, id); }
-      if (R.equip(g.p, id)) { g.sound('equip'); g.changed(); }
+      if (R.equip(g.p, id)) { g.sound('equip'); g.changed(); } else if (i && !R.canWear(g.p, i)) this.tooHigh(i);
     },
     uit(s) { const { g } = this; if (R.unequip(g.p, s)) { g.sound('equip'); g.changed(); } else g.ui.msg('Je tas is vol.', '#ff8a6a'); },
-    sorteer() { const { p } = this.g, o = Object.keys(RARITIES); p.bag.sort((a, b) => o.indexOf(b.rarity) - o.indexOf(a.rarity) || R.itemPower(b, p.cls) - R.itemPower(a, p.cls)); },
+    sorteer() { const { p } = this.g; p.bag.sort((a, b) => R.canWear(p, b) - R.canWear(p, a) || R.itemPower(b, p.cls) - R.itemPower(a, p.cls)); },
     besteAan() { const { g } = this; let n = 0; for (let again = true; again && n < 30;) { again = false; const best = g.p.bag.filter((i) => R.isUpgrade(g.p, i)).sort((a, b) => R.itemPower(b, g.p.cls) - R.itemPower(a, g.p.cls))[0]; if (best) { R.equip(g.p, best.id); again = true; n++; } } g.sound(n ? 'equip' : 'nope'); g.changed(); },
     rommel(upTo) { town.salvageJunk(this.g, upTo); },
     punt(k, e) { const { p } = this.g; for (let i = 0; i < (e.shiftKey ? 5 : 1) && p.points > 0; i++) { p.stats[k]++; p.points--; } this.g.changed(); },
@@ -223,13 +226,13 @@ export class Panels {
   tas() {
     const { g } = this, { p, d } = g, gear = (s) => (p.gear[s] ? slot(p.gear[s], { do: 'uit', arg: s }) : `<div class="slot empty" data-tip="${SLOTS[s].name}: leeg"><small>${SLOTS[s].name}</small></div>`);
     const sets = Object.entries(d.sets).filter(([, n]) => n > 1).map(([s, n]) => `<span style="color:${SETS[s].trim}">${SETS[s].name} ${n}/5</span>`).join('');
-    const bag = Array.from({ length: R.bagSize(p) }, (_, i) => (p.bag[i] ? slot(p.bag[i], { do: 'draag', up: R.isUpgrade(p, p.bag[i]) }) : '<div class="slot empty"></div>')).join('');
+    const bag = Array.from({ length: R.bagSize(p) }, (_, i) => (p.bag[i] ? slot(p.bag[i], { do: 'draag', p }) : '<div class="slot empty"></div>')).join('');
     return `<div class="cols bagcols"><section><div class="doll"><div>${['helm', 'armor', 'gloves', 'pants', 'boots'].map(gear).join('')}</div><canvas data-model="held" width="230" height="330"></canvas><div>${['amulet', 'cape', 'ring', 'ring2'].map(gear).join('')}</div></div>
       <div class="hands">${gear('weapon')}${gear('offhand')}</div><div class="sets">${sets}</div>
       <dl class="mini"><dt>Schade per seconde</dt><dd>${fmt(dps(d))}</dd><dt>Leven</dt><dd>${d.maxHp}</dd><dt>Pantser</dt><dd>${d.armor}</dd><dt>Kritieke kans</dt><dd>${num(d.crit * 100)}%</dd></dl></section>
       <section><h3>${p.bag.length} van de ${R.bagSize(p)} vakjes vol</h3><div class="bag">${bag}</div>
       <div class="row">${button('Beste aantrekken', 'besteAan', '', { cls: 'gold' })}${button('Sorteren', 'sorteer')}${button('Rommel afbreken', 'rommel', 'ongewoon', { tip: 'Breekt gewone en ongewone gear af die niet beter is dan wat je draagt. Je krijgt er essentie voor.' })}</div>
-      <p class="dim">Klik: aantrekken. Rechtsklik: op slot zetten. Shift en klik: afbreken voor essentie.</p>${this.loot()}${this.food()}</section></div>`;
+      <p class="dim">Klik: aantrekken. Rechtsklik: op slot. Shift en klik: afbreken voor essentie. Het getal is het level dat je nodig hebt. Groen pijltje: beter dan wat je draagt. Oranje pijltje: beter zodra je dat level hebt.</p>${this.loot()}${this.food()}</section></div>`;
   }
 
   /** Buit van vijanden en uit kisten, met wat ze samen waard is. */
@@ -248,7 +251,12 @@ export class Panels {
   // ---------- Held ----------
   held() {
     const { p, d } = this.g, c = CLASSES[p.cls];
-    const stat = (k) => `<li data-tip="${esc(STATS[k].info)} per punt"><span>${STATS[k].name}${k === c.main ? ' <em>belangrijkst</em>' : ''}<small>${STATS[k].info}</small></span><b>${Math.round(d.total[k])}</b>${p.points ? `<button class="plus" data-do="punt" data-arg="${k}">+</button>` : ''}</li>`;
+    // Wat drie punten erbij je nu opleveren, zodat je ziet waarom verdelen telt
+    const gain = (k) => { const b = R.derive({ ...p, stats: { ...p.stats, [k]: p.stats[k] + R.POINTS_PER_LEVEL } }); return [['schade per seconde', dps], ['kracht van vaardigheden', (x) => x.power], ['leven', (x) => x.maxHp], ['pantser', (x) => x.armor], ['mana', (x) => x.maxMana]].map(([n, f]) => [n, f(b) - f(d)]).filter(([, v]) => v >= 1).slice(0, 2).map(([n, v]) => `+${fmt(v)} ${n}`).join(' en ') || 'bijna niets'; };
+    const stat = (k) => {
+      const own = R.ownStat(p, k), i = MILES.findIndex((n) => own < n), list = MILES.map((n, j) => `<li class="${own >= n ? 'ok' : 'dim'}">Bij ${n}: ${MILESTONES[k][j].text}</li>`).join('');
+      return `<li data-tip="${esc(`<h4>${STATS[k].name}</h4><p>${STATS[k].info} per punt.</p><p>${R.POINTS_PER_LEVEL} punten erbij geeft jou nu ${gain(k)}.</p><ul>${list}</ul>`)}"><span>${STATS[k].name}${k === c.main ? ' <em>belangrijkst</em>' : ''}<small>${STATS[k].info}</small><span class="miles">${MILES.map((n) => `<i class="${own >= n ? 'on' : ''}"></i>`).join('')}<small>${i < 0 ? 'alle mijlpalen gehaald' : `bij ${MILES[i]}: ${MILESTONES[k][i].text}`}</small></span></span><b>${Math.round(d.total[k])}</b>${p.points ? `<button class="plus" data-do="punt" data-arg="${k}">+</button>` : ''}</li>`;
+    };
     const more = [['Schade per klap', fmt(d.dmg)], ['Schade per seconde', fmt(dps(d))], ['Leven', fmt(d.maxHp)], ['Mana', fmt(d.maxMana)], ['Mana per seconde', num(d.manaRegen)], ['Pantser', `${d.armor} (${Math.round(R.armorReduction(d.armor, p.level) * 100)}% minder schade)`], ['Kritieke kans', `${num(d.crit * 100)}%`], ['Kritieke schade', `${Math.round(d.critMult * 100)}%`], ['Aanvalssnelheid', `+${Math.round((d.hasteMult - 1) * 100)}%`], ['Kortere afkoeltijd', `${Math.round((1 - d.cdMult) * 100)}%`], ['Loopsnelheid', `${Math.round((d.moveSpeed / 6.6) * 100)}%`], ...[['leech', 'Levensdiefstal', '%'], ['regen', 'Leven per seconde', ''], ['thorns', 'Doornenschade', ''], ['gold', 'Meer goud', '%'], ['magic', 'Betere buit', '%'], ['xp', 'Meer XP', '%']].filter(([k]) => d[k]).map(([k, n, u]) => [n, `${num(d[k])}${u}`])];
     const pips = (r) => `<div class="pipsrow">${Array.from({ length: MAX_RANK }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('')}</div>`;
     const forms = (s, r) => `<div class="forms">${[s, ...s.forms].map((f, n) => { const open = r >= FORM_RANKS[n]; return `<button class="${R.formOf(p, s) === n ? 'on' : ''}${open ? '' : ' lock'}"${open ? ` data-do="vorm" data-arg="${s.id}:${n}"` : ''} data-tip="${esc(open ? f.text(Math.max(1, r)) : `${f.text(FORM_RANKS[n])} Komt vrij op rang ${FORM_RANKS[n]}.`)}">${f.name}${open ? '' : ` <small>rang ${FORM_RANKS[n]}</small>`}</button>`; }).join('')}</div>`;
@@ -259,7 +267,7 @@ export class Panels {
     };
     const others = Object.entries(ARMS).filter(([k]) => k !== d.kind).map(([k, s]) => `<img src="${skillIcon(s.id)}" style="--bg:${skillColor(s.id)}" alt="${s.name}" data-tip="${esc(`<h4>${s.name}</h4><small>Met een ${WEAPONS[k].name.toLowerCase()}</small><p>${s.text(Math.max(1, armRank(p.level)))}</p>`)}">`).join('');
     const passive = (s) => { const r = R.skillRank(p, s.id); return `<div class="passive"><b>${s.name}</b>${pips(r)}<small>${s.text}</small>${R.canRank(p, s.id) ? `<button class="plus" data-do="rang" data-arg="${s.id}">+</button>` : ''}</div>`; };
-    return `<div class="cols"><section><h3>${esc(p.name)}, ${c.name.toLowerCase()} van level ${p.level}</h3><p class="${p.points ? 'gold' : 'dim'}">${p.points} eigenschapspunten over${p.points > 4 ? ' <small>(shift en klik voor 5 tegelijk)</small>' : ''}</p><ul class="stats">${['str', 'agi', 'int', 'vit', 'def'].map(stat).join('')}</ul><dl class="mini long">${more.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl></section>
+    return `<div class="cols"><section><h3>${esc(p.name)}, ${c.name.toLowerCase()} van level ${p.level}</h3><p class="${p.points ? 'gold' : 'dim'}">${p.points} eigenschapspunten over${p.points > 4 ? ' <small>(shift en klik voor 5 tegelijk)</small>' : ''}</p><p class="dim">Gear geeft je geen kracht of vitaliteit: die komen alleen van je punten. Bij ${MILES.slice(0, -1).join(', ')} en ${MILES.at(-1)} krijg je een extra bonus.</p><ul class="stats">${['str', 'agi', 'int', 'vit', 'def'].map(stat).join('')}</ul><dl class="mini long">${more.map(([n, v]) => `<dt>${n}</dt><dd>${v}</dd>`).join('')}</dl></section>
       <section><h3>Vaardigheden</h3><p class="${p.skillPoints ? 'gold' : 'dim'}">${p.skillPoints} vaardigheidspunten over</p>${c.skills.map(skill).join('')}<h3>Vaardigheid van je wapen</h3>${d.kind ? arm(d.kind) : '<p class="dim">Je hebt nu geen wapen vast.</p>'}<div class="armrow"><span>Met een ander wapen</span>${others}</div><h3>Talenten</h3><div class="passives">${c.passives.map(passive).join('')}</div></section></div>`;
   }
 
@@ -397,7 +405,7 @@ export class Panels {
     if (was) return was.ok ? `<h3>Goed geraden!</h3><p class="say">"${pick(['Zie je wel. Lezen helpt.', 'Heel goed. Ik zet je naam op het bord.', 'Dat had zelfs Dirk niet geweten. Nou ja, Dirk weet niets.'])}"</p><div class="reward"><b>+${fmt(was.xp)} XP</b>${ess(was.essence)}</div>` : `<h3>Dat is het niet</h3><p class="say">"Het goede antwoord was: ${was.right.charAt(0).toLowerCase()}${was.right.slice(1)}. Morgen heb ik een nieuw raadsel voor je."</p>`;
     if (!V.quizReady(p)) return `<h3>Tot morgen</h3><p class="say">"Eén raadsel per dag. Anders gaat het te hard."</p><p class="dim">Over ${Math.ceil((p.village.quiz - p.time) / 60)} minuten heeft Juf Roza een nieuw raadsel.</p>`;
     const { q, answers } = V.question(p);
-    return `<h3>Het raadsel van vandaag</h3><p class="say">"${q}"</p>${answers.map((x) => `<button class="line" data-do="raad" data-arg="${esc(x)}"><i>?</i><span>${x}</span></button>`).join('')}<p class="dim">Je mag één keer raden. Het goede antwoord levert ${fmt(Math.round(r.xp * R.xpNeeded(p.level)))} XP en ${r.essence} essentie op.</p>`;
+    return `<h3>Het raadsel van vandaag</h3><p class="say">"${q}"</p>${answers.map((x) => `<button class="line" data-do="raad" data-arg="${esc(x)}"><i>?</i><span>${x}</span></button>`).join('')}<p class="dim">Je mag één keer raden. Het goede antwoord levert ${fmt(Math.round(r.xp * R.xpWorth(p.level)))} XP en ${r.essence} essentie op.</p>`;
   }
 
   // ---------- Huurlingen ----------
@@ -422,7 +430,7 @@ export class Panels {
     const { p } = this.g, list = p.bag.filter((i) => team.canWear(id, i)), of = (s) => (k.gear[s] ? slot(k.gear[s], { do: 'mercUit', arg: s }) : `<div class="slot empty" data-tip="${SLOTS[s].name}: eigen spullen"><small>${s === 'gloves' ? 'Handen' : SLOTS[s].name}</small></div>`);
     return `<h3>${M.short} draagt</h3><div class="bag wide">${WEARS.map(of).join('')}</div>
       <div class="row">${button(best.length ? `Geef het beste uit je tas (${best.length})` : list.some((i) => team.betterFor(p, id, i)) ? 'De rest kun je zelf ook gebruiken' : 'Niets beters in je tas', 'mercBest', '', { cls: 'gold', off: !best.length, tip: 'Alleen wat beter is dan wat hij draagt, en wat je zelf niet nodig hebt. Wat op slot staat, blijft in je tas.' })}</div>
-      <h3>In je tas <small>klik om te geven</small></h3><div class="bag wide">${list.map((i) => slot(i, { do: 'mercAan', up: team.betterFor(p, id, i) })).join('')}</div>${list.length ? '' : `<p class="dim">Je hebt niets bij je dat ${M.short} kan dragen.</p>`}
+      <h3>In je tas <small>klik om te geven</small></h3><div class="bag wide">${list.map((i) => slot(i, { do: 'mercAan', p, up: team.betterFor(p, id, i) })).join('')}</div>${list.length ? '' : `<p class="dim">Je hebt niets bij je dat ${M.short} kan dragen.</p>`}
       <p class="dim">Alles wat je geeft, blijft van jou. Klik erop om het terug te nemen, ook als ${M.short} niet met je meeloopt.</p>`;
   }
   merc_verhaal(id, M, { rank, k }) {
@@ -438,14 +446,14 @@ export class Panels {
     const stock = town.shopStock(g, this.data);
     for (const i of stock) this.items.set(i.id, i);
     const potion = (k, n) => `<div class="ware"><img src="${thingIcon(k)}" alt=""><span>${n}<small>je hebt er ${p.potions[k]}</small></span>${button(`1 stuk ${cost(pr, 0, p)}`, 'drank', `${k}:1`)}${button(`5 stuks ${cost(pr * 5, 0, p)}`, 'drank', `${k}:5`)}</div>`;
-    return `${nav}<div class="grid2">${potion('hp', 'Levensdrank')}${potion('mana', 'Manadrank')}</div><div class="shop">${stock.map((i) => `<div>${slot(i, { do: 'koop', up: R.isUpgrade(p, i) })}<span style="color:${itemColor(i)}">${esc(i.name)}</span>${button(cost(R.buyPrice(i), 0, p), 'koop', i.id, { off: p.gold < R.buyPrice(i) })}</div>`).join('') || '<p class="dim">Uitverkocht. Kom later terug.</p>'}</div><p class="dim">De voorraad verandert na een tijdje. Een groen pijltje betekent: beter dan wat je draagt.</p>`;
+    return `${nav}<div class="grid2">${potion('hp', 'Levensdrank')}${potion('mana', 'Manadrank')}</div><div class="shop">${stock.map((i) => `<div>${slot(i, { do: 'koop', p })}<span style="color:${itemColor(i)}">${esc(i.name)}</span>${button(cost(R.buyPrice(i), 0, p), 'koop', i.id, { off: p.gold < R.buyPrice(i) })}</div>`).join('') || '<p class="dim">Uitverkocht. Kom later terug.</p>'}</div><p class="dim">De voorraad verandert na een tijdje. Een groen pijltje betekent: beter dan wat je draagt. Is het pijltje oranje, dan heb je het level nog niet.</p>`;
   }
   /** Verkopen: buit en gear, elk met een knop voor alles tegelijk. */
   selling() {
     const { p } = this.g, list = trade.spoilsOf(p), sum = trade.worth(p, trade.loose(p)), low = town.junk(p), high = town.junk(p, 'episch'), total = (l) => l.reduce((s, i) => s + R.cash(p, R.sellPrice(i)), 0);
     return `<h3>Buit <small>klik verkoopt alles van die soort, shift en klik één stuk</small></h3><div class="bag wide">${list.map((id) => spoilSlot(p, id, { do: 'buit' })).join('') || '<p class="dim">Je hebt geen buit bij je. Vijanden en schatkisten laten die vallen.</p>'}</div>
       ${list.length ? `<div class="row">${button(`Alle buit verkopen ${coin(sum)}`, 'alleBuit', '', { cls: 'gold', off: !sum, tip: 'Trofeeën van reuzen en bazen en wat je op slot zet (rechtsklik) blijven in je tas.' })}</div>` : ''}
-      <h3>Gear</h3><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'verkoop', up: R.isUpgrade(p, i) })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div>
+      <h3>Gear</h3><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'verkoop', p })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div>
       <div class="row">${button(`Rommel verkopen (${low.length}) ${low.length ? coin(total(low)) : ''}`, 'verkoopRommel', 'ongewoon', { off: !low.length, tip: 'Gewone en ongewone gear die niet beter is dan wat je draagt.' })}${button(`Ook zeldzaam en episch (${high.length}) ${high.length ? coin(total(high)) : ''}`, 'verkoopRommel', 'episch', { off: high.length === low.length, tip: 'Alles tot en met episch dat niet beter is dan wat je draagt. Setdelen, unieke voorwerpen en wat op slot staat, hou je.' })}</div>`;
   }
   /** Dure topstukken en handige dingen voor wie goud over heeft. */
@@ -453,19 +461,19 @@ export class Panels {
     const { p } = this.g, top = trade.wares(this.g, this.data), left = Math.ceil((p.wares[this.data].until - p.time) / 60), bag = trade.bagPrice(p), el = trade.elixirPrice(p), fp = trade.featherPrice(p.level), ep = trade.essencePrice(p.level);
     for (const i of top) this.items.set(i.id, i);
     const ware = (img, name, text, price, act, arg = '', off = '') => `<div class="ware"><img src="${img}" alt=""><span>${name}<small>${text}</small></span>${off ? `<small class="ok">${off}</small>` : button(cost(price, 0, p), act, arg, { off: p.gold < price })}</div>`;
-    return `<h3>Topstukken <small>over ${left} ${left > 1 ? 'minuten' : 'minuut'} liggen er andere</small></h3><div class="shop">${top.map((i) => `<div>${slot(i, { do: 'topstuk', up: R.isUpgrade(p, i) })}<span style="color:${itemColor(i)}">${esc(i.name)}</span>${button(cost(trade.warePrice(i), 0, p), 'topstuk', i.id, { off: p.gold < trade.warePrice(i) })}</div>`).join('') || '<p class="dim">Alles is verkocht. Morgen ligt er weer iets nieuws.</p>'}</div>
+    return `<h3>Topstukken <small>over ${left} ${left > 1 ? 'minuten' : 'minuut'} liggen er andere</small></h3><div class="shop">${top.map((i) => `<div>${slot(i, { do: 'topstuk', p })}<span style="color:${itemColor(i)}">${esc(i.name)}</span>${button(cost(trade.warePrice(i), 0, p), 'topstuk', i.id, { off: p.gold < trade.warePrice(i) })}</div>`).join('') || '<p class="dim">Alles is verkocht. Morgen ligt er weer iets nieuws.</p>'}</div>
       <h3>Handig</h3><div class="grid2">${ware(thingIcon('tas'), 'Grotere tas', `${BAG_STEP} vakjes erbij, nu heb je er ${R.bagSize(p)}`, bag, 'groteTas', '', bag ? '' : 'Groter kan niet')}${ware(thingIcon('veer'), 'Feniksveer', `Je staat meteen weer op als je sterft, zonder goud te verliezen. Je hebt er ${p.feathers} van de ${FEATHER_MAX}.`, fp, 'veer', '', p.feathers >= FEATHER_MAX ? 'Je hebt er genoeg' : '')}${ware(thingIcon('essentie'), `${trade.ESSENCE_PACK} essentie`, 'Voor de smid en de betoveraar', ep, 'essentie')}${ware(thingIcon('kaart'), 'Schatkaart', p.hunt ? `Zoek eerst het rode kruis in ${ZONES[p.hunt.zone].name}. Het staat op je kaart (M).` : 'Zet een rood kruis op je kaart. Graaf daar een volle schatkist op, maar kijk uit voor bewakers.', mapPrice(p.level), 'schatkaart', '', p.hunt ? 'Gekocht' : '')}</div>
       <h3>Elixers <small>voor altijd sterker, elk volgend elixer kost wat meer</small></h3><div class="grid2">${Object.entries(ELIXIRS).map(([k, e]) => ware(elixirIcon(k), e.name, `+${ELIXIR_POINTS} ${STATS[k].name.toLowerCase()}${p.elixirs[k] ? `, al ${p.elixirs[k]} gedronken` : ''}`, el, 'elixer', k)).join('')}</div>`;
   }
-  pickItems(act = 'kies') { const { p } = this.g, one = (i) => slot(i, { do: act, sel: this.sel === i.id, up: R.isUpgrade(p, i) }); return `<h3>Gedragen</h3><div class="bag wide">${Object.values(p.gear).filter(Boolean).map((i) => slot(i, { do: act, sel: this.sel === i.id })).join('')}</div><h3>In je tas</h3><div class="bag wide">${p.bag.map(one).join('') || '<p class="dim">Je tas is leeg.</p>'}</div>`; }
+  pickItems(act = 'kies') { const { p } = this.g, one = (i) => slot(i, { do: act, sel: this.sel === i.id, p }); return `<h3>Gedragen</h3><div class="bag wide">${Object.values(p.gear).filter(Boolean).map((i) => slot(i, { do: act, sel: this.sel === i.id })).join('')}</div><h3>In je tas</h3><div class="bag wide">${p.bag.map(one).join('') || '<p class="dim">Je tas is leeg.</p>'}</div>`; }
   d_smid() {
     const { g } = this, { p } = g, nav = this.tabs([['beter', 'Verbeteren'], ['maak', 'Van buit maken'], ['breek', 'Afbreken']], 'beter'), t = this.tab[this.name + this.data];
     if (t === 'maak') return nav + this.crafting();
-    if (t === 'breek') { const a = town.junk(p, 'ongewoon'), b = town.junk(p, 'zeldzaam'); return `${nav}<p class="dim">Afgebroken gear geeft essentie. Daarmee kun je verbeteren en betoveren.</p><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'breek', up: R.isUpgrade(p, i) })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div><div class="row">${button(`Rommel afbreken (${a.length})`, 'rommel', 'ongewoon', { off: !a.length })}${button(`Ook zeldzaam (${b.length})`, 'rommel', 'zeldzaam', { off: !b.length })}</div>`; }
+    if (t === 'breek') { const a = town.junk(p, 'ongewoon'), b = town.junk(p, 'zeldzaam'); return `${nav}<p class="dim">Afgebroken gear geeft essentie. Daarmee kun je verbeteren en betoveren.</p><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'breek', p })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div><div class="row">${button(`Rommel afbreken (${a.length})`, 'rommel', 'ongewoon', { off: !a.length })}${button(`Ook zeldzaam (${b.length})`, 'rommel', 'zeldzaam', { off: !b.length })}</div>`; }
     const i = this.items.get(this.sel);
-    let side = '<p class="dim">Kies iets om te verbeteren. Elke plus geeft 7% meer kracht, tot +10. Vanaf +4 heb je ook essentie nodig.</p>';
+    let side = '<p class="dim">Kies iets om te verbeteren. Elke plus maakt het stuk 4% sterker, tot +10. Vanaf +4 heb je ook essentie nodig.</p>';
     if (i) {
-      const c = R.upgradePrice(i, p), max = i.plus >= R.MAX_PLUS, a = R.itemStats(i), b = R.itemStats({ ...i, plus: i.plus + 1 }), names = { dmg: 'Schade', armor: 'Pantser', hp: 'Leven', mana: 'Mana', spell: 'Vaardigheden %', haste: 'Snelheid %', critdmg: 'Kritieke schade %' };
+      const c = R.upgradePrice(i, p), max = i.plus >= R.MAX_PLUS, a = R.itemStats(i), b = R.itemStats({ ...i, plus: i.plus + 1 }), names = { dmg: 'Schade', armor: 'Pantser', hp: 'Leven', mana: 'Mana', spell: 'Vaardigheden %', haste: 'Snelheid %', critdmg: 'Kritieke schade %', dmgPct: 'Schade %' };
       side = `<div class="got">${slot(i)}<h3 style="color:${itemColor(i)}">${esc(i.name)} +${i.plus}</h3></div>${max ? '<p class="gold">Beter dan dit wordt het niet.</p>' : `<dl class="mini">${Object.keys(a).map((k) => `<dt>${names[k]}</dt><dd>${num(a[k])} <span class="up">naar ${num(b[k])}</span></dd>`).join('')}</dl>${button(`Verbeter naar +${i.plus + 1} ${cost(c.gold, c.essence, p)}`, 'verbeter', i.id, { cls: 'gold big' })}`}`;
     }
     return `${nav}<div class="cols"><section class="scroll">${this.pickItems()}</section><section>${side}</section></div>`;
@@ -473,7 +481,7 @@ export class Panels {
   /** Gear die Bram van je buit maakt, per gebied. Je ziet vooraf precies wat je krijgt. */
   crafting() {
     const { p } = this.g, ids = trade.knownCrafts(p);
-    const card = (id) => { const i = R.craftItem(p, id), can = trade.canCraft(p, id), price = R.craftPrice(id, p); this.items.set(i.id, i); return `<div class="card recipe${can ? ' done' : ''}">${slot(i, { do: 'kijk', up: R.isUpgrade(p, i) })}<div><b style="color:${itemColor(i)}">${esc(i.name)}</b><small>${RARITIES[i.rarity].name}${CRAFTS[id].set ? `, een deel dat je nog mist` : ''}${p.crafted[id] ? ', al eens gemaakt' : ''}</small><ul>${Object.entries(CRAFTS[id].need).map(([k, n]) => { const h = trade.have(p, k); return `<li class="${h >= n ? 'ok' : ''}" data-spoil="${k}"><img src="${spoilIcon(k)}" alt="">${SPOILS[k].name} ${Math.min(h, 99)}/${n}</li>`; }).join('')}</ul></div>${button(cost(price, 0, p), 'maak', id, { cls: can ? 'gold' : '', off: !can || p.gold < price })}</div>`; };
+    const card = (id) => { const i = R.craftItem(p, id), can = trade.canCraft(p, id), price = R.craftPrice(id, p); this.items.set(i.id, i); return `<div class="card recipe${can ? ' done' : ''}">${slot(i, { do: 'kijk', p })}<div><b style="color:${itemColor(i)}">${esc(i.name)}</b><small>${RARITIES[i.rarity].name}${CRAFTS[id].set ? `, een deel dat je nog mist` : ''}${p.crafted[id] ? ', al eens gemaakt' : ''}</small><ul>${Object.entries(CRAFTS[id].need).map(([k, n]) => { const h = trade.have(p, k); return `<li class="${h >= n ? 'ok' : ''}" data-spoil="${k}"><img src="${spoilIcon(k)}" alt="">${SPOILS[k].name} ${Math.min(h, 99)}/${n}</li>`; }).join('')}</ul></div>${button(cost(price, 0, p), 'maak', id, { cls: can ? 'gold' : '', off: !can || p.gold < price })}</div>`; };
     return `<p class="dim">Breng Bram je buit en hij maakt er iets van. Ga met je muis over het plaatje om te zien wat je krijgt, en over de buit om te zien waar je die vindt.</p><div class="scroll">${STORY.filter((z) => ids.some((id) => CRAFTS[id].zone === z)).reverse().map((z) => `<h3>${ZONES[z].name} <small>gear van level ${ZONES[z].levels[1] + 1}</small></h3><div class="grid2">${ids.filter((id) => CRAFTS[id].zone === z).map(card).join('')}</div>`).join('')}</div>`;
   }
   d_betover() {
@@ -523,26 +531,46 @@ export class Panels {
       <h3>Een andere class</h3><p>Je houdt je level, je gear en je opdrachten. Je punten krijg je terug.</p><div class="grid3">${Object.entries(CLASSES).filter(([c]) => c !== p.cls).map(([c, k]) => `<div class="card"><b style="color:${k.color}">${k.name}</b><small>${k.desc}</small>${button(this.sure === c ? 'Zeker weten? Klik nog eens' : `Word ${k.name.toLowerCase()} ${pr ? cost(pr * 2, 0, p) : '(gratis)'}`, 'leer', c, { cls: this.sure === c ? 'bad' : '' })}</div>`).join('')}</div>`;
   }
 
+  /** Eén keer, voor een held van voor de nieuwe regels: wat er anders is, met een voorbeeld uit de eigen gear. */
+  nieuw() {
+    const { p } = this.g, all = [...Object.values(p.gear), ...p.bag].filter(Boolean), top = all.filter((i) => ['legendarisch', 'mythisch', 'episch'].includes(i.rarity)).sort((a, b) => Object.keys(RARITIES).indexOf(b.rarity) - Object.keys(RARITIES).indexOf(a.rarity) || b.ilvl - a.ilvl)[0];
+    const rule = (icon, head, text) => `<div class="rule"><img src="${thingIcon(icon)}" alt=""><div><b>${head}</b><small>${text}</small></div></div>`;
+    return `<p>Al je gear, goud en opdrachten zijn er nog. De regels zijn wel nieuw.</p>${top ? `<div class="got">${slot(top)}<span><span style="color:${itemColor(top)}">${esc(top.name)}</span><small>${RARITIES[top.rarity].name}, level ${top.ilvl}. Nu zo sterk als een gewoon stuk van level ${Math.round(R.itemPower(top, p.cls))}.</small></span></div>` : ''}
+      ${rule('tas', 'Het level van gear telt het zwaarst', 'Zeldzaam is nog steeds beter, maar een gewoon stuk van een hoog level verslaat een legendarisch stuk van een laag level.')}
+      ${rule('sleutel', 'Je hebt het level nodig om iets te dragen', 'Vind je iets van een hoger level, dan bewaar je het tot je zover bent.')}
+      ${rule('vuist', 'Je punten maken het verschil', `Kracht, magie en vitaliteit komen alleen nog van je eigen punten. Bij ${MILES.slice(0, -1).join(', ')} en ${MILES.at(-1)} punten krijg je een extra bonus.`)}
+      ${rule('essentie', 'Goede buit is veel zeldzamer', 'Hoe zwaarder de kerker, hoe hoger het level van de buit en hoe meer kans op episch en legendarisch. De poort laat je de kansen zien.')}
+      ${rule('hp', 'Eindbazen vechten in drie fases', 'Ze roepen wachters, en hun kamer vecht mee. Kijk naar de vlekken op de grond en blijf bewegen.')}
+      <div class="row">${button(p.points ? `Verdeel je ${p.points} punten` : 'Bekijk mijn punten', 'open', 'held', { cls: 'gold big' })}${button('Verder spelen', 'sluit')}</div>`;
+  }
+
   // ---------- Opslag, prikbord, Afgrond en reizen ----------
-  opslag() { const { p } = this.g; return `<div class="cols"><section class="scroll"><h3>In de kist (${p.stash.length}/${R.STASH_SIZE})</h3><div class="bag wide">${p.stash.map((i) => slot(i, { do: 'haal', up: R.isUpgrade(p, i) })).join('') || '<p class="dim">Nog leeg. Klik op iets in je tas om het op te bergen.</p>'}</div></section><section class="scroll"><h3>In je tas (${p.bag.length}/${R.bagSize(p)})</h3><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'bewaar', up: R.isUpgrade(p, i) })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div></section></div>`; }
+  opslag() { const { p } = this.g; return `<div class="cols"><section class="scroll"><h3>In de kist (${p.stash.length}/${R.STASH_SIZE})</h3><div class="bag wide">${p.stash.map((i) => slot(i, { do: 'haal', p })).join('') || '<p class="dim">Nog leeg. Klik op iets in je tas om het op te bergen.</p>'}</div></section><section class="scroll"><h3>In je tas (${p.bag.length}/${R.bagSize(p)})</h3><div class="bag wide">${p.bag.map((i) => slot(i, { do: 'bewaar', p })).join('') || '<p class="dim">Je tas is leeg.</p>'}</div></section></div>`; }
   bord() {
     const { p } = this.g, ids = Object.keys(p.quests.offers);
     if (this.did?.r.item) this.items.set(this.did.r.item.id, this.did.r.item);
     return `${this.did ? `<p class="ok">Premie opgehaald: ${esc(this.did.q.name)}</p>${this.did.r.item ? `<div class="got">${slot(this.did.r.item)}<span style="color:${itemColor(this.did.r.item)}">${esc(this.did.r.item.name)}</span></div>` : ''}` : ''}<div class="grid3 notes">${ids.map((id) => { const q = p.quests.offers[id], on = p.quests.active[id], ready = on && Q.isReady(p, id); return `<div class="note${ready ? ' ready' : ''}"><h3>${esc(q.name)}</h3><small>level ${q.level}</small><p>${esc(q.text)}</p>${this.goalsOf(id)}${this.reward(q)}${ready ? button('Beloning ophalen', 'lever', id, { cls: 'gold' }) : on ? '<p class="dim">Mee bezig</p>' : button('Aannemen', 'neem', id)}</div>`; }).join('')}</div><div class="row">${button(`Nieuwe briefjes ${cost(10 * p.level, 0, p)}`, 'nieuw')}</div>`;
   }
-  /** Bij de poort van een kerker waarvan je de baas al kent: kies hoe zwaar het mag worden. */
+  /** De kansen op buit van een eindbaas als gekleurde balk, met de beste soorten in woorden. */
+  lootOdds(zone, hard, level) {
+    const o = R.odds(bossTable(hard), dungeonLuck(this.g, zone, hard)), one = (r) => `<span style="color:${RARITIES[r].color}">${RARITIES[r].name.toLowerCase()} ${num(o[r])}%</span>`;
+    return `<div class="odds"><p>Gear van level <b>${R.lootLevel(this.g.p, level)}</b>, beste stuk:</p><div class="oddsbar">${Object.entries(o).map(([r, v]) => `<i style="--c:${RARITIES[r].color};--w:${v.toFixed(2)}"></i>`).join('')}</div><small>${Object.keys(o).reverse().slice(0, 3).map(one).join(', ')}</small></div>`;
+  }
+  /** Bij de poort van een kerker: wat je er vindt, hoe zwaar het is, en als je de baas al kent een zwaardere versie. */
   poort() {
     const { p } = this.g, zone = this.data, done = cleared(p, zone), rec = p.hard[zone] || {};
     const card = (h, i) => {
       const def = hardDef(p, zone, i), open = canEnter(p, zone, i), curses = modsFor(p, zone, i), best = rec[`t${i}`];
-      return `<div class="gatecard${open ? '' : ' off'}" style="--c:${h.color}"><h3>${h.name}</h3><small>level ${def.levels[0]} tot ${def.bossLevel}</small><p>${h.text}</p>${curses.length ? `<ul>${curses.map((k) => `<li><b>${MODS[k].name}</b> ${MODS[k].text}</li>`).join('')}</ul>` : ''}${best ? `<p class="ok">Gehaald, snelste tijd ${clockTime(best)}</p>` : ''}${open ? button('Ga naar binnen', 'kerker', i, { cls: 'gold' }) : `<p class="bad">Speel eerst ${HARD[i - 1].name} uit</p>`}</div>`;
+      return `<div class="gatecard${open ? '' : ' off'}" style="--c:${h.color}"><h3>${h.name}</h3><small class="${p.level < def.bossLevel - 1 ? 'bad' : ''}">vijanden van level ${def.levels[0]} tot ${def.bossLevel}</small><p>${h.text}</p>${this.lootOdds(zone, i, def.bossLevel + (h.ilvl || 0))}${curses.length ? `<ul>${curses.map((k) => `<li><b>${MODS[k].name}</b> ${MODS[k].text}</li>`).join('')}</ul>` : ''}${best ? `<p class="ok">Gehaald, snelste tijd ${clockTime(best)}</p>` : ''}${open ? button('Ga naar binnen', 'kerker', i, { cls: 'gold' }) : `<p class="bad">Speel eerst ${HARD[i - 1].name} uit</p>`}</div>`;
     };
     const loot = Object.values(UNIQUES).find((u) => u.hard && u.from === zone);
-    return `<p>${BOSSES[ZONES[zone].dungeon.boss].name} is hier al eens verslagen${done > 1 ? ', zelfs op Mythisch' : done ? ', ook op Heldhaftig' : ''}. Hoe zwaar mag het worden?</p><div class="gates">${HARD.map(card).join('')}</div>${loot ? `<p>Alleen op Heldhaftig en Mythisch te vinden: <b style="color:${RARITIES.legendarisch.color}">${loot.name}</b>. <small>${loot.text}</small></p>` : ''}`;
+    const boss = BOSSES[ZONES[zone].dungeon.boss].name, at = ZONES[zone].dungeon.bossLevel, todo = p.points ? `<p class="bad">Je hebt nog ${p.points} ${p.points > 1 ? 'eigenschapspunten' : 'eigenschapspunt'} over. Zonder die punten win je dit gevecht bijna niet. ${button('Punten verdelen', 'open', 'held')}</p>` : '';
+    const intro = done < 0 ? `<p>Achter de laatste deur wacht <b>${boss}</b>, level ${at}. Een eindbaas vecht in drie fases: hij roept wachters, en zijn kamer vecht mee. Jij bent level ${p.level}${p.level < at - 1 ? ', en dat is nog laag' : ''}.</p>` : `<p>${boss} is hier al eens verslagen${done > 1 ? ', zelfs op Mythisch' : done ? ', ook op Heldhaftig' : ''}. Hoe zwaar mag het worden?</p>`;
+    return `${intro}${todo}<div class="gates">${HARD.map(card).join('')}</div>${loot ? `<p>Alleen op Heldhaftig en Mythisch te vinden: <b style="color:${RARITIES.legendarisch.color}">${loot.name}</b>. <small>${loot.text}</small></p>` : ''}`;
   }
   afgrond() {
     const { p } = this.g, list = abyssStarts(p), n = list.includes(this.pickFloor) ? this.pickFloor : (this.pickFloor = list.at(-1)), L = abyssLevel(n);
-    return `<p>Een kerker zonder bodem. Elke verdieping is zwaarder dan de vorige, en de buit wordt ook steeds beter. Elke vijfde verdieping wacht er een eindbaas. Sterf je, dan sta je weer boven.</p><p>Diepste verdieping: <b class="gold">${p.abyss || 'nog geen'}</b></p><h3>Waar wil je beginnen?</h3><div class="row wrap">${list.map((x) => button(`Verdieping ${x}`, 'verdieping', x, { cls: x === n ? 'gold' : '' })).join('')}</div><p class="${L > p.level + 2 ? 'bad' : 'dim'}">Vijanden van level ${L}. Jij bent level ${p.level}.</p><div class="row">${button('Daal af', 'daal', '', { cls: 'gold big' })}</div>`;
+    return `<p>Een kerker zonder bodem. Elke verdieping is zwaarder dan de vorige, en de buit wordt ook steeds beter. Elke vijfde verdieping wacht er een eindbaas. Sterf je, dan sta je weer boven.</p><p>Diepste verdieping: <b class="gold">${p.abyss || 'nog geen'}</b></p><h3>Waar wil je beginnen?</h3><div class="row wrap">${list.map((x) => button(`Verdieping ${x}`, 'verdieping', x, { cls: x === n ? 'gold' : '' })).join('')}</div><p class="${L > p.level + 2 ? 'bad' : 'dim'}">Vijanden van level ${L}. Jij bent level ${p.level}. Buit tot level ${R.lootLevel(p, L)}.</p><div class="row">${button('Daal af', 'daal', '', { cls: 'gold big' })}</div>`;
   }
   reizen() {
     const { p } = this.g, at = this.data, card = (id, n, z, lv) => (id === 'dorp' || p.visited.includes(id) ? `<button class="card go${id === at ? ' done' : ''}" data-do="reis" data-arg="${id}"${id === at ? ' disabled' : ''}><b>${n}</b><small>${z}</small><small class="${p.level < lv - 1 ? 'bad' : ''}">${lv ? `vanaf level ${lv}` : 'veilig'}</small>${id === at ? '<small class="ok">Je bent hier</small>' : ''}</button>` : `<div class="card off"><b>???</b><small>${z}</small><small>Vind eerst de reissteen</small></div>`);

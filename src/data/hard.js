@@ -2,8 +2,8 @@
 // up = minstens zoveel levels boven de eindbaas, en zoveel boven jezelf. ilvl = extra level van de buit.
 export const HARD = [
   { name: 'Normaal', color: '#c9c9c9', text: 'Zoals je de kerker kent.' },
-  { name: 'Heldhaftig', color: '#6fb0ff', hp: 1.3, dmg: 1.18, reward: 1.4, luck: 50, ilvl: 1, up: [2, 0], mods: 1, loot: 'held', text: 'Vijanden van jouw level, met meer leven en 1 vloek. De eindbaas laat gegarandeerd iets episch vallen.' },
-  { name: 'Mythisch', color: '#ff5ad0', hp: 1.7, dmg: 1.35, reward: 1.9, luck: 120, ilvl: 3, up: [5, 2], mods: 2, loot: 'mythe', text: 'Vijanden boven jouw level en 2 vloeken. De beste buit van het spel.' },
+  { name: 'Heldhaftig', color: '#6fb0ff', hp: 1.3, dmg: 1.18, reward: 1.4, luck: 45, ilvl: 1, up: [2, 0], mods: 1, loot: 'held', text: 'Vijanden van jouw level, met meer leven en 1 vloek. Buit van een hoger level, en veel meer kans op episch.' },
+  { name: 'Mythisch', color: '#ff5ad0', hp: 1.7, dmg: 1.35, reward: 1.9, luck: 110, ilvl: 2, up: [5, 2], mods: 2, loot: 'mythe', text: 'Vijanden boven jouw level en 2 vloeken. De beste buit van het spel.' },
 ];
 
 /** Vloeken: elke kerker heeft er twee klaarstaan. Ze wisselen als je de kerker op Heldhaftig of Mythisch uitspeelt. */

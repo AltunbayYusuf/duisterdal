@@ -215,6 +215,7 @@ export function updateDangers(g, dt) {
   const { me } = g;
   for (let i = g.dangers.length - 1; i >= 0; i--) {
     const e = g.dangers[i];
+    if (!e) continue; // sneuvelt de baas aan je doornen, dan is alles in één keer weg
     e.t += dt;
     if (e.cancel?.()) { if (e.mark) g.fx.remove(e.mark); g.dangers.splice(i, 1); continue; }
     if (e.t < e.time) continue;
@@ -228,6 +229,7 @@ export function updateDangers(g, dt) {
   }
   for (let i = g.pools.length - 1; i >= 0; i--) {
     const e = g.pools[i];
+    if (!e) continue;
     e.t += dt;
     if (e.t > e.time) { g.pools.splice(i, 1); continue; }
     e.tick += dt;
@@ -240,7 +242,9 @@ export function updateDangers(g, dt) {
     }
   }
   for (let i = g.waves.length - 1; i >= 0; i--) {
-    const w = g.waves[i], D = dist(w, me);
+    const w = g.waves[i];
+    if (!w) continue;
+    const D = dist(w, me);
     w.R += w.speed * dt;
     if (w.R > w.max) { g.waves.splice(i, 1); continue; }
     if (w.done || me.dead || Math.abs(D - w.R) > 0.75 || Math.abs(me.y - w.y) > 2.5) continue;

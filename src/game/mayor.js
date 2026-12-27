@@ -104,7 +104,7 @@ export function answer(g, text) {
   p.village.quiz = p.time + DAY;
   p.village.asked++;
   if (!ok) { g.sound('nope'); g.changed(); return { ok, right }; }
-  const r = V.quizReward(p.level), xp = Math.round(r.xp * R.xpNeeded(p.level));
+  const r = V.quizReward(p.level), xp = Math.round(r.xp * R.xpWorth(p.level));
   p.essence += r.essence;
   g.gainXp(xp);
   g.tally('quiz');

@@ -13,10 +13,14 @@ import { escapeHtml as esc, fmt } from '../core/util.js';
 export const num = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
 export const dps = (d) => (d.dmg / d.weapon.speed) * d.hasteMult * (1 + d.crit * (d.critMult - 1));
 
-/** Vakje met een voorwerp. o: { do, id2, worn, cls, sel } */
+/**
+ * Vakje met een voorwerp. o: { do, arg, sel, up, p }. Met de speler `p` erbij komt er een pijltje op als je er sterker van wordt,
+ * en zie je of je het level al hebt om het te dragen.
+ */
 export function slot(item, o = {}) {
   if (!item) return `<div class="slot empty">${o.empty || ''}</div>`;
-  return `<button class="slot r-${item.rarity}${o.sel ? ' sel' : ''}${item.lock ? ' lock' : ''}" style="--c:${itemColor(item)}" data-item="${item.id}"${o.do ? ` data-do="${o.do}" data-arg="${o.arg ?? item.id}"` : ''}><img src="${itemIcon(item)}" alt="${esc(item.name)}">${item.plus ? `<i>+${item.plus}</i>` : ''}${o.up ? '<em></em>' : ''}<small>${item.ilvl}</small></button>`;
+  const high = o.p && !R.canWear(o.p, item), up = o.up ?? (o.p && R.wouldHelp(o.p, item));
+  return `<button class="slot r-${item.rarity}${o.sel ? ' sel' : ''}${item.lock ? ' lock' : ''}${high ? ' high' : ''}" style="--c:${itemColor(item)}" data-item="${item.id}"${o.do ? ` data-do="${o.do}" data-arg="${o.arg ?? item.id}"` : ''}><img src="${itemIcon(item)}" alt="${esc(item.name)}">${item.plus ? `<i>+${item.plus}</i>` : ''}${up ? '<em></em>' : ''}<small>${item.ilvl}</small></button>`;
 }
 
 /** Vakje met buit. o: { do, n } */
@@ -44,6 +48,7 @@ const base = (item) => {
   if (s.spell) out.push(`<b>+${num(s.spell)}%</b> schade van vaardigheden`);
   if (s.haste) out.push(`<b>+${num(s.haste)}%</b> aanvalssnelheid`);
   if (s.critdmg) out.push(`<b>+${num(s.critdmg)}%</b> kritieke schade`);
+  if (s.dmgPct) out.push(`<b>+${num(s.dmgPct)}%</b> schade`);
   return out.map((x) => `<li>${x}</li>`).join('');
 };
 
@@ -54,11 +59,17 @@ export function compare(p, item) {
     .map(([n, f, u = '']) => { const v = f(b) - f(a); return Math.abs(v) < (u ? 0.05 : 0.5) ? '' : `<li class="${(n === 'afkoeltijd' ? -v : v) > 0 ? 'up' : 'down'}">${v > 0 ? '+' : '-'}${u ? num(Math.abs(v)) : fmt(Math.abs(v))}${u} ${n}</li>`; }).join('');
 }
 
+/** Vanaf welk level je het draagt, en hoe sterk het is vergeleken met gewone gear. Zeldzaam is mooi, maar het level telt het zwaarst. */
+function strength(p, item) {
+  const need = R.needLevel(item), v = Math.round(R.itemPower(item, p.cls)), plain = item.rarity === 'gewoon' && !item.plus && !item.ench;
+  return `<p class="need${p.level < need ? ' bad' : ''}">Vanaf level <b>${need}</b>${p.level < need ? `, jij bent level ${p.level}` : ''}</p>${plain ? '' : `<p class="power">Zo sterk als een gewoon stuk van level <b>${v}</b></p>`}`;
+}
+
 /** Volledige uitleg van een voorwerp. o: { worn, price, essence, hint } */
 export function describe(p, item, o = {}) {
   const r = RARITIES[item.rarity], u = UNIQUES[item.unique], s = SETS[item.set], w = WEAPONS[item.kind], own = !w || CLASSES[p.cls].affinity.includes(item.kind), n = s ? R.setCounts(p)[item.set] || 0 : 0;
   return `<h4 style="color:${itemColor(item)}">${esc(item.name)}${item.plus ? ` +${item.plus}` : ''}</h4>
-    <small>${r.name}${s ? ', setdeel' : ''} · ${(w || OFFHANDS[item.kind])?.name || TYPE_NAMES[item.slot]} · level ${item.ilvl}</small>
+    <small>${r.name}${s ? ', setdeel' : ''} · ${(w || OFFHANDS[item.kind])?.name || TYPE_NAMES[item.slot]}</small>${strength(p, item)}
     <ul>${base(item)}</ul><ul class="affix">${Object.entries(item.affixes).map(([k, v]) => row(k, v)).join('')}${item.ench ? row(item.ench.key, item.ench.val).replace('<li>', '<li class="ench">Betovering: ') : ''}</ul>
     ${u ? `<p class="unique">${u.text}</p>` : ''}
     ${w && !o.of ? `<p class="arm"><b>${ARMS[item.kind].name}</b> <kbd>C</kbd> ${ARMS[item.kind].text(Math.max(1, armRank(p.level)))}</p>` : ''}
