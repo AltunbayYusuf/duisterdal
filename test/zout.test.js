@@ -422,7 +422,7 @@ test('elk uniek voorwerp van de Spiegelvlakte doet wat er staat', () => {
   const by = Object.fromEntries([...Object.entries(zout.uniques).map(([k, u]) => [u.power, k]), ...Object.entries(zout.sets).flatMap(([k, o]) => Object.values(o.bonus).filter((b) => b.power).map((b) => [b.power, k]))]);
   assert.deepEqual(Object.keys(by).sort(), ['again', 'doppel', 'prism', 'splinter', 'veil']);
   const dummy = (g, x = 3, z = 0, o = {}) => { const m = foe(g, 'zoutklomp', x, z, o); m.maxHp = m.hp = LIFE; m.st.stun = { until: 1e9 }; return m; };
-  const on = (cls, power) => { const g = field(cls, by[power]); assert.ok(g.d.powers.has(power), power); return g; };
+  const on = (cls, power) => { const g = field(cls, by[power]); assert.ok(g.d.powers.has(power), power); Object.assign(g.d, { fire: 0, ice: 0, poison: 0, shock: 0 }); return g; }; // zonder toevallige extra's op de gear, want bliksem springt soms over op een ander
   // Het spiegelbeeld slaat na elke derde klap mee
   let g = on('krijger', 'doppel'), m = dummy(g, 2), near = dummy(g, 3.4);
   const lost = [];
@@ -438,7 +438,7 @@ test('elk uniek voorwerp van de Spiegelvlakte doet wat er staat', () => {
   assert.ok(m.hp < LIFE && far.hp === LIFE, 'splinters');
   // De Hoed van Niemand: stilstaan maakt je onzichtbaar, en je eerste klap daarna is veel harder
   g = on('schurk', 'veil'); m = dummy(g, 2.4);
-  const blowNow = () => { m.hp = LIFE; hurtMob(g, m, 100, { kind: 'melee', crit: false }); return LIFE - m.hp; };
+  const blowNow = () => { const { random } = Math; m.hp = LIFE; Math.random = () => 0.5; hurtMob(g, m, 100, { kind: 'melee', crit: false }); Math.random = random; return LIFE - m.hp; }; // twee klappen zonder toeval zijn eerlijk te vergelijken
   play(g, 0.6, () => ({ mx: 1 }), () => hardy(g));
   const plain = blowNow();
   assert.ok(!(g.me.hidden > g.t));
