@@ -9,6 +9,7 @@ import { onKill } from './quests.js';
 import { updateDoom } from './forms.js';
 import { hurtMerc, mercKill } from './merc.js';
 import { begs, finish } from './ways.js';
+import { pop, vanish } from './quirks.js';
 import { died, factor, powers } from '../isles/fights.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
@@ -35,6 +36,8 @@ export const has = (g, m, kind) => m.st[kind]?.until > g.t;
  */
 export function hurtMob(g, m, amount, o = {}) {
   if (m.dead || m.buried || m.gone) return 0;
+  if (m.fake) { vanish(g, m); return 0; }
+  if (m.bubble && o.kind !== 'dot') { pop(g, m); if (!m.awake) wake(g, m); return 0; } // een glazen bel vangt één klap op
   if (!m.awake) {
     if (m.boss && g.dungeon) { if (!(m.waitMsg > g.t)) { m.waitMsg = g.t + 1.5; g.popup('Kom binnen om te vechten!', '#ffcf3e'); } return 0; }
     if (m.boss) g.bossWakes(m); else wake(g, m);
@@ -63,7 +66,7 @@ export function hurtMob(g, m, amount, o = {}) {
     if (has(g, m, 'freeze')) amount *= 1.25;
     if (m.slack > g.t) amount *= 1.5; // zijn veer is afgelopen
     // Een schild vangt klappen van voren op, behalve als de drager zelf uithaalt.
-    if (m.def.ai?.shield && !m.atk && !has(g, m, 'stun') && !has(g, m, 'freeze') && !o.area && Math.abs(angleDiff(angleTo(m, o.kind === 'ally' && o.from ? o.from : me), m.yaw)) < 1.1) {
+    if (m.def.ai?.shield && !m.cracked && !m.atk && !has(g, m, 'stun') && !has(g, m, 'freeze') && !o.area && Math.abs(angleDiff(angleTo(m, o.kind === 'ally' && o.from ? o.from : me), m.yaw)) < 1.1) {
       if (o.heavy) { afflict(g, m, 'stun', 1.2); txt = 'Schild gebroken!'; } else { amount *= 0.3; m.blockT = g.t + 0.4; txt = 'Geblokt'; g.sound('block', m); }
     }
   }
@@ -76,6 +79,7 @@ export function hurtMob(g, m, amount, o = {}) {
   g.float(m, short(amount), dot ? ELEMENT[type] : crit ? '#ffd23e' : ELEMENT[type], crit ? 1.55 : dot ? 0.75 : 1, txt);
   if (!dot) {
     m.flash = 0.09;
+    m.struck = g.t;
     const y = m.y + m.h * 0.6;
     g.particles.burst(m.x, y, m.z, { n: crit ? 14 : 7, color: type === 'phys' ? m.blood : [ELEMENT[type], '#ffffff'], speed: crit ? 4.5 : 3, up: 1.6, size: 0.1, life: 0.5, glow: type === 'phys' ? 1 : 2, floor: m.y });
     g.sound(crit ? 'crit' : 'hit', m);
@@ -226,7 +230,7 @@ export function killMob(g, m) {
 export function hurtPlayer(g, raw, level, o = {}) {
   const { me, d, p } = g;
   if (me.merc) return hurtMerc(g, raw, level, o);
-  if (me.dead || g.safe) return 'niets';
+  if (me.dead || g.safe || o.from?.fake) return 'niets';
   const dot = o.kind === 'dot';
   if (g.mods.has('razend') && o.from?.maxHp && o.from.hp < o.from.maxHp * 0.35) raw *= 1.4;
   if (!dot && o.kind !== 'fall') {

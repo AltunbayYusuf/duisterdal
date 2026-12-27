@@ -75,7 +75,7 @@ export class Fx {
       else if (o.shape === 'cone') { if (d > o.r || Math.abs(Math.atan2(side, along)) > o.half) continue; v = Math.max(d / o.r, Math.abs(Math.atan2(side, along)) / o.half * 0.93); }
       else if (o.shape === 'ring') { if (d > o.r || d < o.r0) continue; v = (d - o.r0) / (o.r - o.r0); }
       else { if (d > o.r) continue; v = d / o.r; }
-      const y = floor(o.x + x, o.z + z);
+      const y = Math.max(floor(o.x + x, o.z + z), this.low ?? -1e9); // op het water, niet eronder
       if (Math.abs(y - o.y) > 2.2) continue;
       const k = pos.length / 3, h = y - o.y + 0.05;
       pos.push(x - s / 2, h, z - s / 2, x - s / 2, h, z + s / 2, x + s / 2, h, z + s / 2, x + s / 2, h, z - s / 2);

@@ -129,7 +129,10 @@ export function move(g, dt, inp) {
   me.stepD = (me.stepD || 0) + (me.grounded ? went : 0);
   if (me.stepD > (me.horse ? 2.6 : 1.9)) {
     me.stepD = 0;
-    g.sound(me.wade ? 'wade' : me.horse ? 'hoof' : 'step');
+    const damp = depth > 0 && !me.wade && me.y < WATER; // enkeldiep, zoals op de zoutvlakte
+    g.sound(me.wade ? 'wade' : damp ? 'plas' : me.horse ? 'hoof' : 'step');
+    if (depth > 0 && me.y < WATER) g.world.sea?.userData.ring(me.x, me.z, me.horse ? 0.8 : 0.5);
+    if (damp) g.particles.burst(me.x, WATER + 0.03, me.z, { n: 3, color: ['#e8f4ff', '#ffffff'], speed: 0.9, up: 1.3, size: 0.045, life: 0.4, spread: 0.2 });
     if (me.wade) g.particles.burst(me.x, WATER + 0.05, me.z, { n: 6, color: ['#bfe8ff', '#ffffff'], speed: 1.6, up: 1.8, size: 0.07, life: 0.5, spread: 0.3 });
   }
 

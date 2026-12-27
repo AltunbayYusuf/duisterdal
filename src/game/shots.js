@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { projectileModel } from '../gfx/fx.js';
 import { angleDiff, dist, rand } from '../core/util.js';
-import { hurtMob, hurtPlayer, afflict, blast } from './combat.js';
+import { hurtMob, hurtPlayer, afflict, blast, has } from './combat.js';
 import { hurtMerc } from './merc.js';
 import { still } from './still.js';
 
@@ -67,12 +67,33 @@ function burstAt(g, s) {
   } else g.particles.burst(s.x, s.y, s.z, { n: solid ? 5 : 8, color: solid ? ['#d8c8a0', '#a89878'] : [s.color, '#ffffff'], speed: 2.4, up: 1, size: 0.07, life: 0.4, glow: solid ? 1 : 2 });
 }
 
+/** Een spiegelschild gooit terug wat je gooit, zolang de drager je aankijkt en niet zelf uithaalt. Na de vierde keer breekt het. */
+function thrownBack(g, m, s) {
+  if (!m.ai.mirror || m.cracked || !m.awake || m.atk || s.heavy || has(g, m, 'stun') || has(g, m, 'freeze') || Math.abs(angleDiff(Math.atan2(-s.vx, -s.vz), m.yaw)) > 1.1) return false;
+  m.cracks = (m.cracks || 0) + 1;
+  g.tip('spiegelschild', 'Een spiegelschild gooit elk schot naar je terug. Wacht tot hij zelf uithaalt, raak hem van achteren, of schiet vier keer: dan breekt zijn spiegel.');
+  if (m.cracks > 3) {
+    m.cracked = true;
+    g.sound('glas', m);
+    g.float(m, 'Spiegel kapot!', '#ffe95a', 1.2);
+    g.particles.burst(m.x + Math.sin(m.yaw) * m.r, m.y + 1.2, m.z + Math.cos(m.yaw) * m.r, { n: 30, color: ['#dff0ff', '#a8c8e8', '#ffffff'], speed: 4, up: 2.6, size: 0.13, life: 0.9, floor: m.y });
+    afflict(g, m, 'stun', 1.6);
+    return false;
+  }
+  m.blockT = g.t + 0.4;
+  g.sound('parry', m);
+  g.float(m, 'Teruggekaatst', '#cfeaff', 0.9);
+  if (!s.ally) fire(g, { x: s.x, y: s.y, z: s.z, to: { x: g.hero.x, y: g.hero.y + 1.1, z: g.hero.z }, speed: 12, kind: SOLID_SHOT.has(s.kind) && s.kind !== 'bomb' ? s.kind : 'orb', color: s.color, size: Math.min(1.6, s.size), dmg: m.dmg * 0.7, level: m.level, name: m.name, who: m, life: 3 });
+  return true;
+}
+
 /** Raakt vijanden; geeft terug of het projectiel stopt. */
 function hitMobs(g, s) {
   for (const m of g.mobs) {
     if (m.dead || m.buried || m.gone || s.done.has(m)) continue;
     if (s.y < m.y - 0.2 || s.y > m.y + m.h + 0.2 || Math.hypot(m.x - s.x, m.z - s.z) > m.r + s.r + 0.16) continue;
     s.done.add(m);
+    if (thrownBack(g, m, s)) return true;
     const head = SOLID_SHOT.has(s.kind) && !s.skill && !s.ally && s.y - m.y > m.rig.headBox.y0;
     if (s.dmg > 0) hurtMob(g, m, s.dmg, { type: s.type, kind: s.ally ? 'ally' : s.skill ? 'skill' : 'shot', crit: s.crit, head, knock: s.knock ?? 2, from: { x: s.x - s.vx, z: s.z - s.vz }, proc: s.proc, heavy: s.heavy });
     s.onHit?.(m, s);

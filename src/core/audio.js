@@ -5,6 +5,8 @@ import { looks } from '../isles/index.js';
 
 const seq = (s, notes, step, dur, o) => notes.forEach((f, i) => s.tone(f, f, dur, { ...o, at: (o?.at || 0) + i * step }));
 const SHARP = { type: 'highpass' };
+/** Tonen die altijd bij elkaar passen, voor alles van glas. */
+const NOTES = [523.3, 587.3, 740, 784, 880, 1046.5, 1174.7, 1480];
 /** Een helder kristal. Altijd precies op toon, anders klopt het lied niet. */
 const bell = (f) => (s) => { s.k = 1; s.tone(f, f, 0.9, { type: 'triangle', v: 0.2 }); s.tone(f * 2, f * 2, 0.6, { type: 'sine', v: 0.1 }); s.tone(f * 3.01, f * 3, 0.25, { type: 'sine', v: 0.05 }); };
 
@@ -30,6 +32,10 @@ const SOUNDS = {
   whoosh: (s) => s.noise(0.36, { type: 'bandpass', f: 320, to: 1700, q: 1, v: 0.42, a: 0.08 }),
   zap: (s) => { s.tone(2000, 180, 0.16, { type: 'sawtooth', v: 0.1 }); for (let i = 0; i < 4; i++) s.noise(0.03, { ...SHARP, f: rand(2400, 5200), v: 0.35, at: i * 0.035 }); },
   ice: (s) => { for (const f of [2093, 2637, 3520]) s.tone(f, f * 0.6, 0.26, { type: 'triangle', v: 0.08, at: rand(0, 0.06) }); s.noise(0.2, { ...SHARP, f: 4200, v: 0.25 }); },
+  glas: (s) => { s.noise(0.09, { ...SHARP, f: 5200, v: 0.4 }); for (let i = 0; i < 9; i++) s.tone(rand(2200, 5200), rand(1800, 4600), rand(0.08, 0.3), { type: 'triangle', v: rand(0.03, 0.09), at: i * rand(0.015, 0.05) }); },
+  klank: (s) => { const f = NOTES[(Math.random() * NOTES.length) | 0]; s.tone(f, f, 1.3, { type: 'sine', v: 0.16 }); s.tone(f * 2.76, f * 2.75, 0.5, { type: 'triangle', v: 0.03 }); },
+  orgel: (s) => { const f = NOTES[(Math.random() * NOTES.length) | 0] / 2; for (const [k, v] of [[1, 0.13], [2, 0.07], [3, 0.03]]) s.tone(f * k, f * k, 2.6, { type: 'sine', v, a: 0.5, vib: 4 }); s.noise(2, { type: 'bandpass', f: f * 4, q: 9, v: 0.1, a: 0.6 }); },
+  schitter: (s) => { for (let i = 0; i < 6; i++) s.tone(rand(3000, 6000), rand(3000, 6000), 0.12, { type: 'sine', v: 0.05, at: i * 0.05 }); },
   flame: (s) => s.noise(0.45, { f: 1500, to: 380, v: 0.45, a: 0.06 }),
   sizzle: (s) => s.noise(0.4, { ...SHARP, f: 3600, v: 0.22 }),
   smoke: (s) => s.noise(0.7, { f: 1500, to: 180, v: 0.45, a: 0.04 }),
@@ -55,6 +61,7 @@ const SOUNDS = {
   // Lopen
   step: (s) => s.step(),
   wade: (s) => s.noise(0.2, { type: 'bandpass', f: rand(500, 800), to: 1300, v: 0.26, a: 0.03 }),
+  plas: (s) => { s.noise(0.1, { type: 'bandpass', f: rand(900, 1300), to: 2300, q: 1.2, v: 0.2, a: 0.012 }); s.tone(rand(700, 1000), 1500, 0.05, { type: 'sine', v: 0.05, at: 0.03 }); },
   splash: (s) => { s.noise(0.5, { type: 'bandpass', f: 1300, to: 320, q: 0.7, v: 0.65 }); s.tone(300, 90, 0.16, { type: 'sine', v: 0.2 }); },
   hoof: (s) => { s.tone(160, 62, 0.06, { type: 'triangle', v: 0.34 }); s.noise(0.03, { f: 1500, v: 0.2 }); s.tone(150, 60, 0.06, { type: 'triangle', v: 0.25, at: 0.11 }); },
   jump: (s) => { s.tone(170, 290, 0.1, { type: 'sine', v: 0.14 }); s.noise(0.07, { f: 700, v: 0.14 }); },
@@ -162,6 +169,7 @@ const SOUNDS = {
 };
 /** Verhouding tussen de geluiden, bijgesteld nadat ze allemaal gemeten waren. */
 const BOOST = {
+  plas: 1.5, glas: 1.6, klank: 1.4, orgel: 1.2,
   swing: 2.8, hit: 3, heavy: 2.6, crit: 2.3, hurt: 2.8, block: 2.8, parry: 1.6, raise: 1.6, bow: 2.6, draw: 2, crossbow: 2.3, cast: 2.6, throw: 2.4, thunk: 2.4, die: 1.8, grunt: 2.3, gob: 1.5, whoosh: 1.6, ice: 1.6, blink: 1.7, spikes: 2.2, zap: 1.4,
   step: 2.2, jump: 1.7, land: 1.5, dash: 2.8, wade: 2, splash: 1.3, coin: 2, buy: 1.8, bag: 2.4, eat: 2.2, equip: 2.8, crate: 2.6, pot: 1.6, salvage: 2.2, key: 1.3, screech: 2.3, metal: 2.4, rattle: 1.6, creak: 1.6, buzz: 1.4, click: 2.2, open: 2.4, close: 2.4, nope: 1.6,
   sikkel: 1.6, wiek: 3, vang: 2, ketting: 1.5, straal: 0.75,

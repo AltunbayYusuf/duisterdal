@@ -144,7 +144,23 @@ const DRAW = {
     }
     return g(0.46 + 0.08 * h(x, y, 111));
   },
+  // ---------- Voor de Spiegelvlakte ----------
+  /** Droge zoutkorst: veelhoeken met een opstaand randje. */
+  SALT: (x, y) => { const c = cells(x, y, 4, 112); return c.edge < 0.8 ? [1.1, 1.1, 1.12, 1] : g(0.9 + 0.07 * soft(x, y, 4, 113) + (h(x, y, 114) > 0.93 ? 0.08 : 0)); },
+  /** Dezelfde korst onder een laagje water: donker, met lichte randen. */
+  CRUST: (x, y) => { const c = cells(x, y, 4, 112), n = soft(x, y, 4, 115); return c.edge < 0.6 ? [1.2, 1.18, 1.22, 1] : c.edge < 1.3 ? g(0.86 + 0.08 * n) : g(0.64 + 0.14 * n + 0.04 * h(x, y, 116)); },
+  /** Een spiegel: schuine banen licht over koel glas. */
+  MIRROR: (x, y) => { const d = (x - y + S * 2) % S, v = y * 0.013; return d > 3 && d < 7 ? [1.2, 1.25, 1.3, 0.93] : d === 8 ? [1.08, 1.12, 1.17, 1] : [0.62 + v, 0.71 + v, 0.82 + v, 1]; },
+  /** Een ruit waar je doorheen kijkt: alleen de rand en een paar glimlichten. */
+  CLEAR: (x, y) => { const d = (x - y + S * 2) % S; return !x || !y || x === 15 || y === 15 ? [1.08, 1.15, 1.22, 1] : d === 5 || d === 6 || (d === 9 && y % 5 > 1) ? [1.2, 1.27, 1.32, 1] : g(1, 0); },
+  /** Geslepen glas: driehoeken die het licht elk anders vangen. */
+  FACET: (x, y) => { const a = x % 8, b = y % 8; return g([0.74, 1, 1.24, 0.88][(a > b ? 1 : 0) + (a + b > 7 ? 2 : 0)], 0.88); },
+  /** Behang voor een paleis: een lelie, en links en rechts altijd precies gelijk. */
+  PAPER: (x, y) => { const m = x > 7 ? 15 - x : x; return g((LILY[15 - y][m] === 'X' ? 1.16 : m < 1 ? 0.72 : 0.84) + 0.05 * h(x >> 1, y >> 1, 117)); },
+  /** Een dansvloer: ruiten van licht en donker marmer. */
+  CHECK: (x, y) => { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5), v = Math.abs(Math.sin(x * 0.5 + y * 0.24 + soft(x, y, 4, 118) * 6)); return g(d === 8 ? 0.78 : d < 8 ? (v < 0.16 ? 0.86 : 1.02 + 0.06 * h(x, y, 119)) : v < 0.2 ? 0.6 : 0.4 + 0.05 * h(x, y, 120)); },
 };
+const LILY = ['........', '.......X', '......XX', '......XX', '.......X', '...X...X', '..XXX..X', '..X..XXX', '.....XXX', '.......X', '.....XXX', '.......X', '.......X', 'X.......', 'XX......', 'X.......'];
 const SKULL = ['.XXXXX..', 'XXXXXXX.', 'X..X..X.', 'X..X..X.', 'XXX.XXX.', '.XXXXX..', '.X.X.X..', '........'];
 const BOOK = [[0.62, 0.16, 0.13], [0.16, 0.3, 0.52], [0.2, 0.42, 0.24], [0.56, 0.4, 0.16], [0.38, 0.2, 0.46], [0.5, 0.46, 0.4]];
 const PANE = [[0.14, 0.34, 1], [0.95, 0.16, 0.26], [1.05, 0.66, 0.14], [0.14, 0.76, 0.86], [0.5, 0.22, 0.95], [0.2, 0.68, 0.34]];

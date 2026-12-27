@@ -10,11 +10,11 @@ const H = TS / 2, STEPS = 4, { abs, hypot, max, min } = Math;
 export const SIDES = [[0, -1, 0, 0, 1, 0], [0, 1, 1, 1, 0, 1], [-1, 0, 0, 1, 0, 0], [1, 0, 1, 0, 1, 1]];
 const mul = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
 /** Hoe diep het is in een afgrond, per soort. */
-export const DOWN = { water: 4.6, gif: 6, lava: 5.4, stekels: 6.6, mist: 9, leegte: 13, zee: 4.2, raderen: 7 };
+export const DOWN = { water: 4.6, gif: 6, lava: 5.4, stekels: 6.6, mist: 9, leegte: 13, zee: 4.2, raderen: 7, spiegels: 8 };
 /** Wat er onderin ligt: [kleur, texture, gloed, kleur van het licht, sterkte]. */
 const BOTTOM = {
   water: ['#2f9a94', T.WATER, 0.16, '#4fe0d0', 7], gif: ['#5a9a2e', T.WATER, 0.2, '#8fe84a', 8], lava: ['#ffffff', T.LAVA, 0, '#ff6a1f', 17], stekels: ['#6a5236', T.SAND, 0, '#ffb45a', 3],
-  mist: ['#5f9ac8', T.ICE, 0.12, '#7ac8ff', 7], leegte: ['#4a2a86', T.CRYSTAL, 0.2, '#9a4cff', 9], zee: ['#1f7a80', T.WATER, 0.16, '#5fffe0', 9], raderen: ['#6a4a38', T.RIVET, 0.1, '#ffa850', 10],
+  mist: ['#5f9ac8', T.ICE, 0.12, '#7ac8ff', 7], leegte: ['#4a2a86', T.CRYSTAL, 0.2, '#9a4cff', 9], zee: ['#1f7a80', T.WATER, 0.16, '#5fffe0', 9], raderen: ['#6a4a38', T.RIVET, 0.1, '#ffa850', 10], spiegels: ['#9ab0dc', T.MIRROR, 0.16, '#c8d0ff', 9],
 };
 
 /** Een bouwdoos per vak van 27 meter, zodat alleen getekend wordt wat in beeld is. */

@@ -123,7 +123,7 @@ export class Space {
 export function solidsOf(parts, x = 0, y = 0, z = 0, quarter = 0) {
   const out = [], co = [1, 0, -1, 0][quarter & 3], si = [0, 1, 0, -1][quarter & 3];
   for (const [w, h, d, px, py, pz, , , o] of parts) {
-    if (o?.c === 0 || o?.leaf) continue;
+    if (o?.c === 0 || (o?.leaf && !o.c)) continue;
     if (o?.r && (o.r[0] || o.r[2]) && !o.c) continue;
     if (!o?.c && (Math.min(w, d) < 0.14 && Math.max(w, d) < 0.5 || h < 0.24 && Math.min(w, d) < 0.8)) continue;
     out.push({ x: px * co + pz * si + x, z: -px * si + pz * co + z, hw: w / 2, hd: d / 2, rot: (o?.r?.[1] || 0) + (quarter * Math.PI) / 2, bottom: py - h / 2 + y, top: py + h / 2 + y });

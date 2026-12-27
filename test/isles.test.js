@@ -37,7 +37,7 @@ const start = (cls = 'krijger', level = 40) => {
   return (last = new Game({ stage, player: p, ui, world: home }));
 };
 const step = (g, inp = {}) => g.update(DT, { mx: 0, mz: 0, yaw: g.me.yaw, pitch: 0, skill: -1, ...inp });
-const play = (g, seconds, each) => { const end = g.t + seconds; for (let i = 0; i < seconds * 90 && g.t < end; i++) { each?.(); step(g); } };
+const play = (g, seconds, each, inp) => { const end = g.t + seconds; for (let i = 0; i < seconds * 90 && g.t < end; i++) { each?.(); step(g, inp?.()); } };
 /** Een spel op eiland `id`, zonder de overtocht af te wachten. */
 const on = (id, cls, level) => { const g = start(cls, level); g.clearArea(); goTo(g, id); ashore(g); return g; };
 
@@ -146,7 +146,7 @@ test('varen: heen en terug, bewaren onderweg, doodgaan en met een poort weer ter
     step(g);
     g.leaveDungeon();
     play(g, 2, () => { me.inv = 1e9; });
-    assert.ok(g.world.land.id === id && Math.hypot(me.x - d.x, me.z - d.z) < 14 && g.world.terrain.height(me.x, me.z) > -0.5, `${id}: voor de deur van de kerker`);
+    assert.ok(g.world.land.id === id && Math.hypot(me.x - d.x, me.z - d.z) < 14 && g.world.terrain.height(me.x, me.z) > -0.6, `${id}: voor de deur van de kerker`);
     crossing(HOME);
     assert.ok(g.zone === 'weide' && p.home === 'dorp');
     // Er blijft niets van een eiland achter
@@ -164,7 +164,7 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
     const care = () => { g.d.maxHp = me.hp = LIFE; me.inv = 1e9; g.weather = { kind: 'helder', left: 99 }; };
     // Op een vrije plek naast iets of iemand gaan staan, en ernaar kijken
     const beside = (o, far = 1.6) => {
-      const { space, terrain } = g.world, spot = Array.from({ length: 12 }, (_, i) => [o.x + Math.sin(i * 0.52) * far, o.z + Math.cos(i * 0.52) * far]).find(([x, z]) => { const y = space.floorAt(x, z, (o.y ?? 0) + 1.2); return Math.abs(y - (o.y ?? y)) < 0.8 && y > -0.2 && space.free(x, z, 0.45, y) && terrain.height(x, z) > -3; });
+      const { space, terrain } = g.world, spot = Array.from({ length: 12 }, (_, i) => [o.x + Math.sin(i * 0.52) * far, o.z + Math.cos(i * 0.52) * far]).find(([x, z]) => { const y = space.floorAt(x, z, (o.y ?? 0) + 1.2); return Math.abs(y - (o.y ?? y)) < 0.8 && y > -0.6 && space.free(x, z, 0.45, y) && terrain.height(x, z) > -3; }); // hooguit tot je enkels in het water
       assert.ok(spot, `geen plek naast ${o.kind || o.id}`);
       g.put(...spot);
       play(g, 0.5, care);
@@ -188,6 +188,23 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
         play(g, 0.5, care);
       },
       barst: (goal) => { for (let i = 0; i < goal.n; i++) g.smash(g.world.breakables[0]); },
+      // Achteruit een herberg in lopen die er alleen is als je niet kijkt
+      fata: () => {
+        const I = g.world.inn, out = I.rot, at = (r) => [I.x + Math.sin(out) * r, I.z + Math.cos(out) * r];
+        g.put(...at(11));
+        step(g, { yaw: out });
+        assert.ok(!I.there, 'wie kijkt, ziet geen herberg');
+        play(g, 0.4, care, () => ({ yaw: out + Math.PI }));
+        assert.ok(I.there, 'wie zich omdraait, heeft hem achter zich staan');
+        play(g, 5, care, () => ({ yaw: out + Math.PI, mx: -Math.sin(out), mz: -Math.cos(out) }));
+        assert.ok(I.inside, 'je loopt er achteruit zo in');
+      },
+      // De spiegels in de tuin draaien tot het licht op de bloem valt
+      straal: () => {
+        const { garden } = g.world;
+        for (const [i, good] of [1, 1, 3, 1].entries()) { beside(garden.knobs[i], 1.3); assert.equal(g.target?.use, 'spiegel'); while (garden.turns[i] !== good) g.interact(); }
+        assert.ok(garden.done);
+      },
       chest: (goal) => { for (const c of g.world.interact.filter((o) => o.kind === 'chest').slice(0, goal.n)) g.openChest(c); },
       rune: () => { for (const r of g.world.interact.filter((o) => o.kind === 'rune')) { g.target = r; g.interact(); } },
       giant: (goal) => { kill(goal.id, { giant: true, boss: true }); },

@@ -3,6 +3,7 @@ import * as R from './rules.js';
 import { MOBS, BOSSES, GIANTS, ELITE } from '../data/mobs.js';
 import { HARD } from '../data/hard.js';
 import { makeModel } from '../gfx/models.js';
+import { heroModel } from '../gfx/gear.js';
 import { dispose } from '../gfx/build.js';
 import { flash, tinted } from '../gfx/material.js';
 import { angleDiff, angleTo, clamp, dist, pick, rand, shuffle } from '../core/util.js';
@@ -13,8 +14,9 @@ import { updateDoom } from './forms.js';
 import { landing, toward } from './steps.js';
 import { quirks } from './quirks.js';
 import { still } from './still.js';
+import { WATER } from '../world/terrain.js';
 
-const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25), STILL = tinted('#ffd9a0', 0.5);
+const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25), STILL = tinted('#ffd9a0', 0.5), PALE = tinted('#a8ccff', 0.42);
 const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth, treant: () => '#6a9a3a', spider: () => '#7ab83a', eye: () => '#b05cff', worm: () => '#8a5a2a', flyer: () => '#a8b83a' };
 
 export function makeMob(g, kind, x, z, o = {}) {
@@ -25,7 +27,7 @@ export function makeMob(g, kind, x, z, o = {}) {
   const scale = (def.model.scale || 1) * (elite ? 1.22 : o.tiny ? 0.8 : 1);
   const s = R.mobStats(def, level, { elite: !!elite }), plain = boss ? R.mobStats({ hp: 1, dmg: 1 }, level) : s;
   const mul = (k) => (elite || []).reduce((v, e) => v * (e[k] || 1), 1), H = g.dungeon && g.hard ? HARD[g.hard] : { hp: 1, dmg: 1, reward: 1 };
-  const rig = makeModel({ ...def.model, scale });
+  const rig = makeModel({ ...def.model, ...(def.model.self ? { ...heroModel(g.p), eyes: def.model.eyes } : null), scale }); // een evenbeeld ziet eruit zoals jij
   const m = {
     kind, def, ai: def.ai || {}, level, elite, boss, phase: 1, giant: giant ? kind : null, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
     name: elite ? `${elite.map((e, i) => (i ? e.name.toLowerCase() : e.name)).join(' ')} ${def.name}` : def.name,
@@ -40,6 +42,7 @@ export function makeMob(g, kind, x, z, o = {}) {
   m.home.y = m.base;
   m.y = m.base + (m.ai.fly || 0);
   m.hov = m.ai.fly || 0;
+  if (def.model.self) m.skin = PALE;
   if (elite) { m.skin = tinted(elite[0].color, 0.2); m.halo = elite[0].color; }
   if (rig.light || elite) m.lamp = g.lights.add({ x, y: m.y + 1, z, color: rig.light && typeof rig.light === 'string' ? rig.light : elite?.[0].color || def.model.skin, power: 5, range: 6 });
   rig.group.position.set(x, m.base, z);
@@ -399,8 +402,11 @@ export function updateMob(g, m, dt) {
   m.y = m.base + m.hov + (m.leap || 0);
   if (m.elite?.some((e) => e.aura) && D < 2.6 && !g.safe) { m.auraT = (m.auraT || 0) + dt; if (m.auraT > 0.8) { m.auraT = 0; hurtPlayer(g, m.dmg * 0.16, m.level, { kind: 'dot', from: m }); } }
 
+  // Kringen in ondiep water, ook van wie je niet kunt zien
+  if (!g.dungeon && D < 45 && m.base < WATER && m.hov < 0.3 && !m.leap && Math.abs(m.walk - (m.ringAt ?? -9)) > 0.9) { m.ringAt = m.walk; g.world.sea?.userData.ring(m.x, m.z, Math.min(0.9, m.r * 0.8)); }
+
   // Beeld
-  const vis = D < 95;
+  const vis = D < 95 && !m.hide;
   rig.group.visible = vis;
   if (m.lamp) { m.lamp.x = m.x; m.lamp.y = m.y + 0.8; m.lamp.z = m.z; m.lamp.power = vis && !m.buried ? 5 : 0; }
   if (!vis) return;

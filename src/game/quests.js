@@ -90,7 +90,7 @@ export function questGoal(g, id) {
     if (['secret', 'riddle', 'riddles', 'duo'].includes(goal.type)) return door(STORY.filter((z) => p.level >= ZONES[z].dungeon.levels[0] - 1).at(-1) || 'weide');
     if (goal.type === 'visit') return on(landOf(goal.zone), () => at(OUTPOSTS[goal.zone], OUTPOSTS[goal.zone].name));
     if (goal.type === 'giant') { const land = landOf(GIANTS[goal.id].zone); return on(land, () => at(LANDS[land].giants[goal.id], GIANTS[goal.id].name)); }
-    if (goal.type === 'find') return on(goal.land, () => at(world.land.pois.find((o) => o.name === goal.poi), goal.poi));
+    if (goal.poi) return on(goal.land, () => at(world.land.pois.find((o) => o.name === goal.poi), goal.poi));
     if (goal.type === 'barst') return on(goal.land, () => { const b = nearest([...world.breakables]); return b && at(b, b.type === 'wekker' ? 'Wekker' : 'Stuifzwam'); });
     if (goal.type === 'vuur') return on(goal.zone, () => { const o = things('vuur'); return o && at(o, 'Het grote vuur'); });
     if (goal.land && goal.land !== here) return on(goal.land, () => null);

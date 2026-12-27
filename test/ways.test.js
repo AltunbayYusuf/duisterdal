@@ -117,6 +117,13 @@ const PLAY = {
     const a = back + (Math.abs(off) > 0.7 ? off - Math.sign(off) * 0.7 : 0), r = b.r + 1.3;
     return go(g, { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r }, b, 0.3)[0];
   },
+  lijst(g, b, k) {
+    // Meelopen met haar beeld in de spiegels, en de lijst stukslaan waar ze blijft staan
+    if (k.open < 0) return go(g, b, b, 5)[0];
+    const [inp, there] = go(g, k.spots[k.open], k.list[k.open], 2.1);
+    if (there) press(g, k.open);
+    return inp;
+  },
 };
 
 test('elke eindbaas heeft een list die je echt kunt uitvoeren, in elke fase', () => {

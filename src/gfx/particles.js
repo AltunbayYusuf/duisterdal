@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { shared } from './material.js';
 import { rgb } from './build.js';
+import { PLAIN } from './mirror.js';
 import { clamp } from '../core/util.js';
 
 const R = Math.random;
@@ -88,7 +89,10 @@ const AIR = {
   sporen: [620, '#ff9ae8', 0.085, 0.085, [0.5, 0.3, 0.3], 2.2, 2.1, 0.9],
   goudstof: [190, '#ffd08a', 0.045, 0.045, [0.1, 0.1, 0.06], 0.9, 1.7, 0.8],
   hapering: [520, '#ffe8b8', 0.11, 0.022, [0.02, 0.02, 0.02], 0.12, 2, 0.75],
+  glinster: [170, '#fff2fa', 0.05, 0.05, [0.25, -0.12, 0.12], 0.9, 2.6, 0.95],
+  schittering: [420, '#fff8e0', 0.07, 0.07, [0.1, 0.1, 0.05], 0.5, 3.2, 1],
 };
+const BLINKS = new Set(['vuurvlieg', 'glinster', 'schittering']);
 
 /** Alles wat door de lucht zweeft, getekend op de videokaart in een doos rond de speler. */
 export class Air {
@@ -101,7 +105,7 @@ export class Air {
   layer(kind) {
     if (this.layers[kind]) return this.layers[kind];
     const [n, color, w, h, vel, wander, glow, alpha] = AIR[kind];
-    const box = kind === 'regen' ? [26, 18, 26] : ['vuurvlieg', 'blad', 'pluis', 'schaduw', 'spoor', 'zwamstof', 'sporen', 'goudstof'].includes(kind) ? [40, 11, 40] : [30, 16, 30];
+    const box = kind === 'regen' ? [26, 18, 26] : ['vuurvlieg', 'blad', 'pluis', 'schaduw', 'spoor', 'zwamstof', 'sporen', 'goudstof', 'glinster', 'schittering'].includes(kind) ? [40, 11, 40] : [30, 16, 30];
     const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1);
     g.index = p.index;
     g.setAttribute('position', p.attributes.position);
@@ -109,7 +113,7 @@ export class Air {
     for (let i = 0; i < seed.length; i++) seed[i] = R();
     g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
     g.instanceCount = n;
-    const u = { uTime: shared.uTime, uColor: { value: new THREE.Color(color).multiplyScalar(glow) }, uSize: { value: new THREE.Vector2(w, h) }, uVel: { value: new THREE.Vector3(...vel) }, uBox: { value: new THREE.Vector3(...box) }, uWander: { value: wander }, uAlpha: { value: 0 }, uBlink: { value: kind === 'vuurvlieg' ? 1 : 0 }, uCam: { value: new THREE.Vector3() }, uLight: { value: 1 } };
+    const u = { uTime: shared.uTime, uColor: { value: new THREE.Color(color).multiplyScalar(glow) }, uSize: { value: new THREE.Vector2(w, h) }, uVel: { value: new THREE.Vector3(...vel) }, uBox: { value: new THREE.Vector3(...box) }, uWander: { value: wander }, uAlpha: { value: 0 }, uBlink: { value: BLINKS.has(kind) ? 1 : 0 }, uCam: { value: new THREE.Vector3() }, uLight: { value: 1 } };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `attribute vec4 aSeed; uniform float uTime, uWander, uBlink; uniform vec2 uSize; uniform vec3 uVel, uBox, uCam; varying float vA;
@@ -128,6 +132,7 @@ export class Air {
       fragmentShader: 'uniform vec3 uColor; uniform float uAlpha, uLight; varying float vA; void main() { gl_FragColor = vec4(uColor * uLight, uAlpha * vA); }',
     }));
     m.frustumCulled = false;
+    m.layers.set(PLAIN);
     m.renderOrder = 4;
     m.userData.alpha = alpha;
     this.scene.add(m);

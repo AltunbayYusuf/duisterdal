@@ -208,7 +208,7 @@ export class Terrain {
       const k = j * SIZE + i, y = h[k], x = i - HALF + 0.5, z = j - HALF + 0.5, r = Math.hypot(x, z);
       const steep = Math.max(Math.abs(y - h[k - 1]), Math.abs(y - h[k + 1]), Math.abs(y - h[k - SIZE]), Math.abs(y - h[k + SIZE]));
       const n = noise(x * 0.11, z * 0.11, 95), f = hash(i, j, 97), beach = waterKind[k] === 9;
-      waterKind[k] = land.liquid || 0;
+      waterKind[k] = land.mirror && !beach && y > -1 ? 3 : land.liquid || 0; // op de zoutvlakte is ondiep water een spiegel
       let s;
       if (land.height) {
         s = beach && y < 1.6 && land.beach !== undefined ? land.beach : land.surface({ x, z, y, steep, n, f });

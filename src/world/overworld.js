@@ -12,12 +12,15 @@ import { HOME, looks } from '../isles/index.js';
 import { placeHarbour } from './ship.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { CLOCKWORK, alarmClock } from './clockwork.js';
+import { LIGHTWORK } from './lightwork.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
+import { PLAIN } from '../gfx/mirror.js';
 import { T } from '../gfx/textures.js';
 import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel, crossMark, beacon, lever, springCap, puffball } from './objects.js';
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
+const MOVING = { ...CLOCKWORK, ...LIGHTWORK };
 const REGROW = 40; // zoveel seconden duurt het voor een kapotte stuifzwam weer opkomt
 const key = (i, j) => (i + 50) * 1000 + j + 50;
 
@@ -32,10 +35,10 @@ const GROUND = {
   schaduw: { [T.DIRT]: ['#3f3458', '#352c4c'], [T.ASH]: ['#564a78', '#413761'], [T.GRASS]: ['#6a4f9c', '#46658a'], [T.STONE]: ['#4f4470', '#433a62'], [T.COBBLE]: ['#6f6490', '#5f5580'] },
   ...looks('ground'),
 };
-const COMMON = { [T.BRICK]: ['#b47e58', '#9c6a4a'], [T.GRASS]: ['#6fb24a', '#93b84c'], [T.DIRT]: ['#a57a4c', '#8f683e'], [T.SAND]: ['#dccb98', '#cfb884'], [T.SNOW]: ['#e2eaf4', '#ccdcee'], [T.STONE]: ['#a2a2a6', '#8f8f95'], [T.COBBLE]: ['#b8b0a4', '#a8a094'], [T.MUD]: ['#6b5b3d', '#544a34'], [T.SANDSTONE]: ['#dca863', '#c98f50'], [T.ICE]: ['#a8dcf4', '#92cbea'], [T.LAVA]: ['#ffffff', '#ffffff'], [T.MAGMA]: ['#6f5f5c', '#5d4f4d'], [T.ASH]: ['#5f5150', '#4a4043'], [T.CRYSTAL]: ['#c56bff', '#a04ae0'] };
+const COMMON = { [T.BRICK]: ['#b47e58', '#9c6a4a'], [T.GRASS]: ['#6fb24a', '#93b84c'], [T.DIRT]: ['#a57a4c', '#8f683e'], [T.SAND]: ['#dccb98', '#cfb884'], [T.SNOW]: ['#e2eaf4', '#ccdcee'], [T.STONE]: ['#a2a2a6', '#8f8f95'], [T.COBBLE]: ['#b8b0a4', '#a8a094'], [T.MUD]: ['#6b5b3d', '#544a34'], [T.SANDSTONE]: ['#dca863', '#c98f50'], [T.ICE]: ['#a8dcf4', '#92cbea'], [T.LAVA]: ['#ffffff', '#ffffff'], [T.MAGMA]: ['#6f5f5c', '#5d4f4d'], [T.ASH]: ['#5f5150', '#4a4043'], [T.CRYSTAL]: ['#c56bff', '#a04ae0'], [T.SALT]: ['#f4f2f6', '#e6e2ee'], [T.CRUST]: ['#cfc6da', '#bdb4cc'] };
 const PAL = ZONE_IDS.map((z) => { const m = {}; for (const k of Object.keys(COMMON)) m[k] = (GROUND[z][k] || COMMON[k]).map((h) => [...rgb(h)]); return m; });
 // Zijkant van een blok: [texture, zone-afhankelijke kleur]
-const SIDE = { [T.GRASS]: T.DIRT, [T.DIRT]: T.DIRT, [T.SAND]: T.SANDSTONE, [T.SNOW]: T.STONE, [T.STONE]: T.STONE, [T.COBBLE]: T.DIRT, [T.BRICK]: T.DIRT, [T.MUD]: T.MUD, [T.SANDSTONE]: T.SANDSTONE, [T.ICE]: T.ICE, [T.LAVA]: T.MAGMA, [T.MAGMA]: T.STONE, [T.ASH]: T.STONE, [T.CRYSTAL]: T.STONE };
+const SIDE = { [T.GRASS]: T.DIRT, [T.DIRT]: T.DIRT, [T.SAND]: T.SANDSTONE, [T.SNOW]: T.STONE, [T.STONE]: T.STONE, [T.COBBLE]: T.DIRT, [T.BRICK]: T.DIRT, [T.MUD]: T.MUD, [T.SANDSTONE]: T.SANDSTONE, [T.ICE]: T.ICE, [T.LAVA]: T.MAGMA, [T.MAGMA]: T.STONE, [T.ASH]: T.STONE, [T.CRYSTAL]: T.STONE, [T.SALT]: T.SALT, [T.CRUST]: T.SALT };
 const FRINGE = new Set([T.GRASS, T.SNOW]);
 const UVS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
@@ -129,13 +132,13 @@ export class Overworld {
     g.position.set(x, y, z);
     g.rotation.y = rot;
     this.group.add(g);
-    this.space.add({ x, z, hw: 0.55, hd: 0.38, rot, top: y + 0.8, bottom: y - 0.5 });
-    this.thing({ kind: 'chest', id, x, y, z, r: 2.4, mesh: g, level: this.levelAt(x, z), zone: this.zoneAt(x, z), label: 'Open de schatkist' });
+    const body = this.space.add({ x, z, hw: 0.55, hd: 0.38, rot, top: y + 0.8, bottom: y - 0.5 });
+    return this.thing({ kind: 'chest', id, x, y, z, r: 2.4, mesh: g, body, level: this.levelAt(x, z), zone: this.zoneAt(x, z), label: 'Open de schatkist' });
   }
 
   addMoving(kind, x, y, z, rot, o) {
     let g;
-    if (CLOCKWORK[kind]) return CLOCKWORK[kind](this, x, y, z, rot, o?.data || {});
+    if (MOVING[kind]) return MOVING[kind](this, x, y, z, rot, o?.data || {});
     if (kind === 'blades') g = blades();
     else if (kind === 'beam') g = lightBeam();
     else if (kind === 'shrine') { g = shrineOrb(); g.userData.y = y; this.thing({ kind: 'shrine', id: `${this.tag}s${Math.round(x)}_${Math.round(z)}`, x, y: y - 1, z, r: 3, mesh: g, label: 'Raak het altaar aan' }); }
@@ -319,9 +322,21 @@ export class Overworld {
       made++;
     }
     for (const w of land.winds) this.addWind(...w);
+    for (const m of land.marks || []) this.addMarks(...m);
     this.scatter();
     this.addHerbs();
     if (land.grows) this.addGrowth(land.grows);
+  }
+
+  /** Palen met een lampje erop, om en om links en rechts van een lijn. */
+  addMarks(x0, z0, x1, z1) {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 7);
+    for (let i = 0; i <= n; i++) {
+      const s = (i % 2 ? 2.7 : -2.7) / L, x = lerp(x0, x1, i / n) + (z1 - z0) * s, z = lerp(z0, z1, i / n) - (x1 - x0) * s, y = this.terrain.height(x, z);
+      if (this.interact.some((o) => dist(o, { x, z }) < 2.4) || !this.space.free(x, z, 0.3, y)) continue;
+      this.plant('baak', x, z, { y, v: i });
+      this.lights.push({ x, y: y + 2.5, z, color: i % 2 ? '#ffc8e0' : '#c8e8ff', power: 5, range: 9 });
+    }
   }
 
   lampAt(x, z, q) { this.plant('lantaarn', x, z, { q }); const a = (q * Math.PI) / 2; this.lights.push({ x: x + 0.4 * Math.cos(a), y: this.terrain.height(x, z) + 1.95, z: z - 0.4 * Math.sin(a), color: '#ffcf7a', power: 15, range: 13 }); }
@@ -533,7 +548,7 @@ export class Overworld {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = cast;
       m.receiveShadow = true;
-      if (src === grass) g.userData.grass = m;
+      if (src === grass) { g.userData.grass = m; m.layers.set(PLAIN); } // gras telt niet mee in een spiegelbeeld, dat scheelt veel werk
       g.add(m);
       yield;
     }
@@ -629,6 +644,7 @@ export class Overworld {
   get loading() { return (this.queue.length + (this.job ? 1 : 0)) / (2 * this.radius + 1) ** 2; }
 
   update(dt, t, cam, night) {
+    this.eye = cam;
     this.focus(cam.x, cam.z);
     this.work(this.queue.length > 30 ? 5 : 2.6);
     const near = this.grassRange ?? 58;

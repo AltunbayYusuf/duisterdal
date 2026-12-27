@@ -120,7 +120,7 @@ export class Game {
     if (!this.area.smash(b)) return;
     const own = find('BREAK', b.type); // een eiland bepaalt zelf wat er gebeurt als zijn planten breken
     if (own) return own(this, b);
-    this.sound(b.type === 'pot' ? 'pot' : 'crate', b);
+    this.sound(b.type === 'pot' || b.type === 'vaas' ? 'pot' : 'crate', b);
     this.tally('smashed');
     const r = Math.random(), L = this.area.level;
     if (r < 0.45) this.gold(b.x, b.y + 0.5, b.z, randInt(1, 3) + Math.round(L * 0.6)); else if (r < 0.55) drop(this, b.x, b.y + 0.5, b.z, { type: 'hp', n: 1 }); else if (r < 0.62) drop(this, b.x, b.y + 0.5, b.z, { type: 'mana', n: 1 });
@@ -529,6 +529,7 @@ export class Game {
   // ---------- Doen ----------
   chestOpen(c) { return c.dungeon ? !!c.used : this.p.chests[c.id] !== undefined && this.p.time - this.p.chests[c.id] < CHEST_WAIT; }
   usable(o) {
+    if (o.off) return false;
     if (o.kind === 'npc' || o.kind === 'bewoner') return !o.away;
     if (o.kind === 'chest') return !this.chestOpen(o);
     if (o.kind === 'rune') return !this.p.runes.includes(o.id);
@@ -590,6 +591,7 @@ export class Game {
       case 'wind': startRoute(this, o.wind); break;
       case 'water': startFish(this); break;
       case 'schip': this.sound('talk'); this.ui.open('zeekaart'); break;
+      case 'eigen': find('USE', o.use)(this, o); break; // iets dat alleen op dat eiland bestaat
       case 'vuur': lightFire(this, o); break;
       case 'kook': this.sound('talk'); this.ui.open('koken', o.home ? 'thuis' : ''); break;
       case 'huis': case 'bed': this.sound('talk'); this.ui.open(o.kind); break;

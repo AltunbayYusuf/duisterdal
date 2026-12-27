@@ -7,6 +7,7 @@ import { solid, flash, tinted, ghostly, glowing } from './material.js';
 import { weaponParts, offhandParts } from './gear.js';
 import { myceel, slak } from './models_zwam.js';
 import { HATS_KOPER, keyParts, ketel, klokkenmaker, trein, watch } from './models_koper.js';
+import { HATS_ZOUT, hannah, krab, niemand, prisma, vlinder, walvis } from './models_zout.js';
 import { clamp, lerp } from '../core/util.js';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -63,6 +64,7 @@ const HUMAN_EYE = '#2a1c14';
 /** Hoofddeksels. s = de maat van het hoofd. */
 const HATS = {
   ...HATS_KOPER,
+  ...HATS_ZOUT,
   bandana: (s, c = '#a83a2e') => [[s + 0.05, 0.15, s + 0.05, 0, s * 0.88, 0, c, T.CLOTH], [s + 0.03, 0.07, s + 0.03, 0, s + 0.02, 0, c, T.CLOTH], [0.13, 0.11, 0.1, 0.05, s * 0.84, -s / 2 - 0.06, shade(c, 0.8), T.CLOTH], [0.08, 0.26, 0.05, 0.1, s * 0.6, -s / 2 - 0.07, c, T.CLOTH, { r: [0.15, 0, 0.3] }], [0.08, 0.2, 0.05, -0.02, s * 0.62, -s / 2 - 0.07, shade(c, 0.9), T.CLOTH, { r: [0.15, 0, -0.2] }]],
   tricorn: (s, c = '#2c2632') => [
     [s + 0.3, 0.05, s + 0.3, 0, s + 0.01, 0, c, T.CLOTH], [s + 0.02, 0.24, s + 0.02, 0, s + 0.13, -0.01, shade(c, 1.15), T.CLOTH],
@@ -456,7 +458,7 @@ function treant(r, m) {
 }
 
 function golem(r, m) {
-  const tex = m.glow === '#ff6a1f' ? T.MAGMA : T.ICE, g = m.glow;
+  const tex = m.salt ? T.SALT : m.glow === '#ff6a1f' ? T.MAGMA : T.ICE, g = m.glow;
   r.joint('torso', 0, 0.74, 0, [[1.06, 0.86, 0.7, 0, 0.5, 0, m.skin, tex], [0.8, 0.3, 0.56, 0, 0, 0, shade(m.skin, 0.85), tex], [0.32, 0.32, 0.08, 0, 0.52, 0.35, g, T.CRYSTAL, { glow: 1.6 }], [0.5, 0.26, 0.5, -0.5, 0.96, 0, m.skin, tex], [0.5, 0.26, 0.5, 0.5, 0.96, 0, m.skin, tex], [0.12, 0.34, 0.12, -0.34, 1.12, -0.2, g, T.CRYSTAL, { glow: 0.8, r: [-0.4, 0, 0.3] }], [0.1, 0.26, 0.1, 0.36, 1.1, -0.2, g, T.CRYSTAL, { glow: 0.8, r: [-0.4, 0, -0.3] }]]);
   r.joint('head', 0, 0.92, 0.12, [[0.46, 0.4, 0.44, 0, 0.18, 0.04, m.skin, tex], [0.12, 0.08, 0.05, -0.11, 0.2, 0.26, g, T.PLAIN, { glow: 2.4 }], [0.12, 0.08, 0.05, 0.11, 0.2, 0.26, g, T.PLAIN, { glow: 2.4 }], [0.5, 0.1, 0.48, 0, 0.36, 0.03, shade(m.skin, 0.8), tex]], r.j.torso);
   for (const k of [-1, 1]) {
@@ -673,7 +675,7 @@ function dragon(r, m) {
   };
 }
 
-const KINDS = { klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
+const KINDS = { hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
 
 export function makeModel(model) {
   const r = new Rig(model);

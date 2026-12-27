@@ -3,6 +3,7 @@ import '@fontsource/jersey-15/latin-400.css';
 import './style.css';
 import { Stage, QUALITY } from './gfx/stage.js';
 import { View } from './gfx/view.js';
+import { Self } from './gfx/self.js';
 import { Overworld } from './world/overworld.js';
 import { WATER } from './world/terrain.js';
 import { Game } from './game/game.js';
@@ -21,7 +22,7 @@ import { clamp, lerp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
 const options = loadOptions();
-let stage, world, game, hud, panels, view, input, audio, slot = 0;
+let stage, world, game, hud, panels, view, self, input, audio, slot = 0;
 
 // ---------- Bewaren ----------
 const save = () => {
@@ -44,7 +45,10 @@ function measure(ms) {
   if (++speed.n < 70) return;
   const avg = speed.sum / speed.n, i = STEPS.indexOf(quality());
   speed = { sum: 0, n: 0, skip: 0 };
-  if (avg > (game ? 27 : 23) && i > 0) {
+  if (avg <= (game ? 27 : 23)) return;
+  // Eerst alleen de weerspiegeling in gewoon water: dat scheelt veel en valt het minst op
+  if (stage.mirrors && QUALITY[quality()].all) { stage.mirrors = options.mirrors = false; saveOptions(options); return; }
+  if (i > 0) {
     options.auto = STEPS[i - 1];
     saveOptions(options);
     applyQuality();
@@ -86,6 +90,7 @@ function drawGame(dt, paused) {
   u.edgeK.value = lerp(u.edgeK.value, edge ? edge[1] : 0, Math.min(1, dt * 6));
   stage.update(paused ? 0 : dt, game.p.clock, moodFor(game, game.snap));
   game.snap = false;
+  self.update(paused ? 0 : dt, game, input.pitch);
   stage.render();
   hud.frame(dt, c, paused);
 }
@@ -179,10 +184,11 @@ function start(n, player) {
       if (k === 'sens') input.sens = v;
       if (k === 'volume') { audio.setVolume(v); audio.play('coin'); }
       if (k === 'music') audio.setMusic(v);
-      if (k === 'quality') { options.auto = null; saveOptions(options); applyQuality(); }
+      if (k === 'quality') { options.auto = options.mirrors = null; stage.mirrors = true; saveOptions(options); applyQuality(); }
     },
   });
   view = new View(stage);
+  self = new Self(stage);
   game.load(500);
   game.snap = true;
   explore(player, game.me.x, game.me.z, game.world.land);
@@ -206,6 +212,7 @@ addEventListener('pointerdown', () => audio?.unlock(), { once: true });
 function boot() {
   audio = new Sound(options);
   stage = new Stage($('game'));
+  stage.mirrors = options.mirrors !== false;
   world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
   stage.useSea(world);
   world.buildFar();

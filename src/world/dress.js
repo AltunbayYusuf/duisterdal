@@ -64,7 +64,7 @@ const HALLS = {
 /** Wat er in de gangen hangt. */
 const ABOVE = { mijn: 'druip', kamp: 'druip', boom: 'wortel', web: 'wortel', eieren: 'wortel', voorhof: 'lianen', water: 'lianen', crypte: 'pegels', schip: 'pegels', ...isles.ABOVE };
 /** Een loper op de vloer van de gangen. */
-const RUNNER = new Set(['heilig', 'zon', 'schip', 'koepel', 'spiegels', 'troon']);
+const RUNNER = new Set(['heilig', 'zon', 'schip', 'koepel', 'spiegels', 'troon', ...Object.keys(isles.SETS).filter((k) => isles.SETS[k].loper)]);
 
 class Dresser {
   constructor(D, floor) {
@@ -216,7 +216,7 @@ function runner({ D, c, theme }, p, q, long, wide) {
 }
 
 /** Wat er in een afgrond gebeurt: vallend water of lava, rotsen, ijsschotsen en drijvend hout. */
-const FALLS = { water: ['#8fe8e4', T.FALL, '#4fe0d0', 0.12], gif: ['#a8e85a', T.FALL, '#8fe84a', 0.2], lava: ['#ffffff', T.LAVA, '#ff6a1f', 0], zee: ['#7ae0d8', T.FALL, '#5fffe0', 0.14], leegte: ['#9a5cf0', T.FALL, '#a85aff', 0.5], mist: ['#a8dcf8', T.ICE, '#8fd8ff', 0.1], raderen: ['#fff0dc', T.FALL, '#ffc88a', 0.3], stekels: ['#e0b070', T.SAND, '#ffb45a', 0] };
+const FALLS = { water: ['#8fe8e4', T.FALL, '#4fe0d0', 0.12], gif: ['#a8e85a', T.FALL, '#8fe84a', 0.2], lava: ['#ffffff', T.LAVA, '#ff6a1f', 0], zee: ['#7ae0d8', T.FALL, '#5fffe0', 0.14], leegte: ['#9a5cf0', T.FALL, '#a85aff', 0.5], mist: ['#a8dcf8', T.ICE, '#8fd8ff', 0.1], raderen: ['#fff0dc', T.FALL, '#ffc88a', 0.3], spiegels: ['#e4dcff', T.FALL, '#d0c8ff', 0.4], stekels: ['#e0b070', T.SAND, '#ffb45a', 0] };
 const COGS = ['#a8784a', '#8a6248', '#6f8a78'].map((c, i) => gear(1, 0.24, c, { axis: 'y', n: 12 + i * 4 }));
 function depths(d, r) {
   const { D, c } = d, m = D.map, kind = D.theme.deep || 'water', [color, tex, light, glow] = FALLS[kind], spots = [], floor = [];
@@ -245,6 +245,7 @@ function depths(d, r) {
     else if (kind === 'zee') D.deco.box([s * 1.4, 0.12, 0.34, x, y + 0.05, z, '#7a5a3a', T.PLANK, { r: [0.05, a, 0.08] }]);
     else if (kind === 'mist') D.deco.box([s * 1.3, 0.3, s, x, y + 0.1, z, '#c8ecff', T.ICE, { r: [0.08, a, 0.06] }]);
     else if (kind === 'raderen') { if (s > 0.9) d.spin({ parts: COGS[Math.floor(a)], s: s * 1.7, axis: 'y', speed: a - 1.5 }, x, z, y + 0.5 + s, 0); }
+    else if (kind === 'spiegels') D.deco.box([s * 0.7, s * 2, 0.1, x, y + s * 0.7, z, a > 1.5 ? '#dce8fa' : '#f4d4e8', a > 1.5 ? T.MIRROR : T.FACET, { r: [0.3, a, 0.4], glow: 0.3 }]);
     else if (kind === 'stekels') D.deco.add(new Builder().parts(PIECES.schedels(c).parts), x, y, z, Math.floor(a), 0.8);
   }
 }

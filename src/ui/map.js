@@ -11,9 +11,10 @@ import { DEEP, STAIR, TS } from '../world/dungeonmap.js';
 import { npcMark, questGoal, tracked } from '../game/quests.js';
 import { MEDALS, medalOf, title } from '../game/glide.js';
 import { known } from '../game/fog.js';
+import { outOfSight } from '../game/quirks.js';
 import { TAU, clamp, hash } from '../core/util.js';
 
-const COLOR = { [T.GRASS]: [104, 172, 74], [T.DIRT]: [150, 112, 72], [T.SAND]: [226, 206, 142], [T.SNOW]: [238, 244, 250], [T.STONE]: [132, 132, 138], [T.COBBLE]: [166, 158, 148], [T.BRICK]: [176, 116, 78], [T.MUD]: [98, 86, 56], [T.SANDSTONE]: [204, 166, 96], [T.ICE]: [168, 220, 246], [T.LAVA]: [255, 106, 20], [T.MAGMA]: [150, 58, 34], [T.ASH]: [92, 82, 88], [T.CRYSTAL]: [200, 80, 240] };
+const COLOR = { [T.GRASS]: [104, 172, 74], [T.DIRT]: [150, 112, 72], [T.SAND]: [226, 206, 142], [T.SNOW]: [238, 244, 250], [T.STONE]: [132, 132, 138], [T.COBBLE]: [166, 158, 148], [T.BRICK]: [176, 116, 78], [T.MUD]: [98, 86, 56], [T.SANDSTONE]: [204, 166, 96], [T.ICE]: [168, 220, 246], [T.LAVA]: [255, 106, 20], [T.MAGMA]: [150, 58, 34], [T.ASH]: [92, 82, 88], [T.CRYSTAL]: [200, 80, 240], [T.SALT]: [240, 236, 244], [T.CRUST]: [196, 212, 236] };
 const TINT = { weide: [1, 1, 1], bos: [0.55, 0.72, 0.55], moeras: [0.78, 0.86, 0.62], woestijn: [1, 1, 1], sneeuw: [1, 1, 1], vulkaan: [1, 0.86, 0.82], schaduw: [0.82, 0.68, 1.2] };
 
 /** De kaart van een eiland; die wordt pas getekend als je haar nodig hebt. */
@@ -28,7 +29,7 @@ function buildMap(t) {
   for (let k = 0; k < SIZE * SIZE; k++) {
     const y = t.h[k], o = k * 4;
     d[o + 3] = 255;
-    if (y < WATER && t.surf[k] !== T.ICE) {
+    if (y < WATER && t.surf[k] !== T.ICE && t.waterKind[k] !== 3) {
       const w = clamp((WATER - y) / 4.5, 0, 1), n = hash(k % SIZE >> 2, (k / SIZE) >> 2, 5) * 6;
       d[o] = 62 - 34 * w + n; d[o + 1] = 142 - 72 * w + n; d[o + 2] = 190 - 60 * w + n;
       continue;
@@ -137,7 +138,7 @@ export class MiniMap {
     const riddle = g.dungeon?.riddle;
     if (riddle && !riddle.done) { const { room } = riddle, [a, b] = at(riddle.cx, riddle.cz); if (this.seen?.has(room.id) || this.seen?.has(room.from.id)) label(x, '?', a, b + 7 * (W / 180), 22 * (W / 180), '#8fe8ff'); }
     for (const m of g.mobs) {
-      if (m.dead || m.buried) continue;
+      if (m.dead || m.buried || outOfSight(g, m)) continue;
       const D = Math.hypot(m.x - me.x, m.z - me.z);
       if (D > 60 || (g.dungeon && !m.awake && D > 14)) continue;
       const [a, b] = at(m.x, m.z), r = m.boss ? 5.5 : m.elite ? 3.8 : 2.7;

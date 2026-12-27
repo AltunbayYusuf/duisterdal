@@ -5,6 +5,7 @@ import { mulberry, rand, pick } from '../core/util.js';
 import { HOODS, hood } from '../gfx/hood.js';
 import { BRASS, COPPER, IRON, IVORY, RUST, VERDI, gear } from '../gfx/gears.js';
 import { looks } from '../isles/index.js';
+import { GLASSWORK, GLASSWORK_SOLID } from './props_zout.js';
 
 const leaf = (w, h, d, x, y, z, c, sway = 0.5) => [w, h, d, x, y, z, c, T.LEAVES, { leaf: true, sway, flat: h < 0.8 }];
 /** Bladerkroon: een dichte kern met luchtige bladeren eromheen. */
@@ -95,6 +96,7 @@ const B = {
     for (let i = 0; i < 3; i++) { const a = i * 2.1 + r(), h = rand(0.7, 1.4, r), x = Math.cos(a) * 0.24, z = Math.sin(a) * 0.24, q = x * 1.7, w = z * 1.7; p.push([0.05, h, 0.05, x, h / 2, z, '#4a8a70', T.BARK], [0.05, 0.05, 0.3, (x + q) / 2, h, (z + w) / 2, '#4a8a70', T.BARK, { r: [0, Math.PI / 2 - a, 0] }], [0.2, 0.24, 0.2, q, h - 0.14, w, c, T.PLAIN, { glow: 1.5 }], [0.28, 0.08, 0.28, q, h - 0.27, w, blend(c, '#ffffff', 0.4), T.PLAIN, { glow: 1.1 }]); }
     return p;
   },
+  ...GLASSWORK,
   // ---------- Koperstad ----------
   /** Een boom van koperen buis, met tandwielen als kruin. */
   koperboom: (r) => {
@@ -224,7 +226,7 @@ export const SOLID = {
   eik: [0.42, 5], berk: [0.32, 5], den: [0.36, 6], sneeuwden: [0.36, 6], donkereik: [0.62, 7], wilg: [0.5, 5], waaiden: [0.36, 4], dood: [0.4, 4], verkoold: [0.4, 4], duister: [0.4, 4], palm: [0.34, 5], cactus: [0.42, 2.6],
   steen: [0.8, 0.95], mossteen: [0.8, 0.95], zandsteen: [0.8, 0.95], ijsblok: [0.8, 0.95], lavasteen: [0.8, 0.95], duistersteen: [0.8, 0.95], boomstam: [0.6, 0.6], stronk: [0.45, 0.5], paddo: [0.32, 2], gloeipaddo: [0.32, 2],
   reuzenzwam: [0.62, 4.6], slankzwam: [0.5, 2.2], plaatboom: [0.6, 4], krulwortel: [0.6, 0.9], mosbult: [0.72, 0.42],
-  koperboom: [0.36, 4], buisboom: [0.74, 3], tandsteen: [0.72, 0.9], buis: [0.4, 1],
+  koperboom: [0.36, 4], buisboom: [0.74, 3], tandsteen: [0.72, 0.9], buis: [0.4, 1], ...GLASSWORK_SOLID,
   kristal: [0.55, 1.8], ijskristal: [0.55, 1.8], gloedkristal: [0.55, 1.8], ton: [0.38, 0.86], krat: [0.5, 0.86], hooibaal: [0.68, 0.9], paal: [0.52, 3.2], lantaarn: [0.2, 2.3], fakkel: [0.14, 2], wegwijzer: [0.14, 2],
 };
 

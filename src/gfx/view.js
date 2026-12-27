@@ -49,6 +49,16 @@ const calm = (parts, k) => parts.map((q) => (q[8]?.glow ? [...q.slice(0, 8), { .
 const mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
+/** Zweefvleugel: een stang om aan te hangen en doek in banen. */
+export function wingParts(c) {
+  const wood = '#7a5230', q = [[1.04, 0.03, 0.03, 0, 0, 0, wood, T.BARK], [0.035, 0.035, 1.7, 0, 0.84, 0, wood, T.BARK]];
+  for (const k of [-1, 1]) {
+    q.push([0.02, 1.04, 0.02, k * 0.45, 0.42, -0.26, wood, T.BARK, { r: [-0.52, 0, k * 0.07] }], [1.66, 0.035, 0.035, k * 0.82, 0.79, -0.63, wood, T.BARK, { r: [0, k * 0.1, -k * 0.09] }]);
+    for (let i = 0; i < 4; i++) q.push([0.4, 0.02, 1.5 - i * 0.16, k * (0.2 + i * 0.4), 0.87 - i * 0.036, 0.1 - i * 0.02, (i % 2 ? '#efe6d0' : c), T.CLOTH, { r: [0.1, 0, -k * 0.09] }]);
+  }
+  return q;
+}
+
 export class View {
   constructor(stage) {
     this.stage = stage;
@@ -121,14 +131,10 @@ export class View {
     if (p.glider) this.makeWing(p.glider);
   }
 
-  /** Zweefvleugel boven je hoofd: een stang om aan te hangen en doek in banen. */
+  /** De vleugel boven je hoofd. */
   makeWing(c) {
-    const g = new THREE.Group(), wood = '#7a5230', q = [[1.04, 0.03, 0.03, 0, 0, 0, wood, T.BARK], [0.035, 0.035, 1.7, 0, 0.84, 0, wood, T.BARK]];
-    for (const k of [-1, 1]) {
-      q.push([0.02, 1.04, 0.02, k * 0.45, 0.42, -0.26, wood, T.BARK, { r: [-0.52, 0, k * 0.07] }], [1.66, 0.035, 0.035, k * 0.82, 0.79, -0.63, wood, T.BARK, { r: [0, k * 0.1, -k * 0.09] }]);
-      for (let i = 0; i < 4; i++) q.push([0.4, 0.02, 1.5 - i * 0.16, k * (0.2 + i * 0.4), 0.87 - i * 0.036, 0.1 - i * 0.02, (i % 2 ? '#efe6d0' : c), T.CLOTH, { r: [0.1, 0, -k * 0.09] }]);
-    }
-    g.add(mesh(q, false));
+    const g = new THREE.Group();
+    g.add(mesh(wingParts(c), false));
     this.wing = g;
     this.root.add(g);
   }

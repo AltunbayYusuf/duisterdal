@@ -4,13 +4,14 @@ import { Sky } from './sky.js';
 import { Post } from './post.js';
 import { Particles, Air, Lights } from './particles.js';
 import { Fx } from './fx.js';
-import { makeWater } from './water.js';
+import { makeWater, WATER_Y } from './water.js';
+import { Mirror, PLAIN } from './mirror.js';
 import { shared } from './material.js';
 
 export const QUALITY = {
-  laag: { name: 'Laag', scale: 0.75, shadow: 0, radius: 3, samples: 0, bloom: false, rays: false, lights: 3, dust: 0.45, grass: 40 },
-  middel: { name: 'Middel', scale: 1, shadow: 1024, radius: 4, samples: 0, bloom: true, rays: false, lights: 5, dust: 0.8, grass: 58 },
-  hoog: { name: 'Hoog', scale: 1.5, shadow: 2048, radius: 5, samples: 4, bloom: true, rays: true, lights: 7, dust: 1, grass: 76 },
+  laag: { name: 'Laag', scale: 0.75, shadow: 0, radius: 3, samples: 0, bloom: false, rays: false, lights: 3, dust: 0.45, grass: 40, mirror: 0.5 },
+  middel: { name: 'Middel', scale: 1, shadow: 1024, radius: 4, samples: 0, bloom: true, rays: false, lights: 5, dust: 0.8, grass: 58, mirror: 0.5 },
+  hoog: { name: 'Hoog', scale: 1.5, shadow: 2048, radius: 5, samples: 4, bloom: true, rays: true, lights: 7, dust: 1, grass: 76, mirror: 0.6, all: true }, // all: ook gewoon water weerspiegelt echt
 };
 
 export class Stage {
@@ -19,7 +20,10 @@ export class Stage {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.08, 1000);
     this.camera.rotation.order = 'YXZ';
+    this.camera.layers.enable(PLAIN);
     this.scene.add(this.camera);
+    this.mirror = new Mirror();
+    this.mirrors = true; // mag gewoon water echt weerspiegelen? Gaat uit als de computer het niet bijhoudt
     // Handen en wapen: een eigen scène, zodat ze nooit door een muur steken.
     this.viewScene = new THREE.Scene();
     this.viewCamera = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
@@ -72,6 +76,7 @@ export class Stage {
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     this.post.resize(Math.max(2, Math.round(w * dpr)), Math.max(2, Math.round(h * dpr)), o);
+    this.mirror.resize(w * dpr * o.mirror, h * dpr * o.mirror);
     this.camera.aspect = this.viewCamera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.viewCamera.updateProjectionMatrix();
@@ -93,6 +98,10 @@ export class Stage {
     this.air.update(dt, mood.air || {}, cam, mood.indoor ? 0.6 : 0.25 + this.sky.day * 0.75);
     this.fx.update(dt);
     if (this.water) { this.water.visible = !mood.indoor; this.water.userData.update(cam); }
+    this.fx.low = mood.indoor ? -1e9 : WATER_Y;
+    // In welk vlak kun je nu kijken? Binnen een gladde vloer, buiten het water als het dichtbij genoeg is.
+    const need = mood.indoor ? 0 : this.water?.userData.need(this.camera) || 0, y = mood.indoor ? mood.mirror ?? null : need > 1 || (need && this.mirrors && QUALITY[this.quality].all) ? WATER_Y : null;
+    this.mirror.update(dt, y != null && cam.y > y + 0.03 ? y : null, mood.snap);
     // Zelfde licht op de handen als op de wereld
     const inv = this.camera.quaternion.clone().invert();
     this.viewHemi.color.copy(this.sky.hemi.color);
@@ -109,13 +118,16 @@ export class Stage {
     const r = this.renderer;
     if (!r) return;
     r.info.reset();
-    r.setRenderTarget(this.post.main);
     r.setClearColor(0x000000, 1);
     if (this.scene.background) r.setClearColor(this.scene.background, 1);
     const bg = this.scene.background;
     this.scene.background = null;
+    // Eerst de spiegel. Daarna staat alles al op zijn plek en hoeft dat niet nog eens uitgerekend te worden.
+    this.scene.matrixWorldAutoUpdate = !this.mirror.render(r, this.scene, this.camera, this.sky.dome, this.water ? [this.water] : []);
+    r.setRenderTarget(this.post.main);
     r.clear();
     r.render(this.scene, this.camera);
+    this.scene.matrixWorldAutoUpdate = true;
     this.scene.background = bg;
     if (this.viewScene.visible) {
       r.clearDepth();

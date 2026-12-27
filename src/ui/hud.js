@@ -13,6 +13,7 @@ import * as R from '../game/rules.js';
 import { aim, DASHES } from '../game/player.js';
 import { clock } from '../game/hire.js';
 import { rankName } from '../game/village.js';
+import { outOfSight } from '../game/quirks.js';
 import { itemColor } from '../game/loot.js';
 import { medalOf, MEDALS, title } from '../game/glide.js';
 import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
@@ -346,7 +347,7 @@ export class Hud {
     const aimed = me.dead || me.horse ? null : (this.aimed = this.frameN % 3 && this.aimed && !this.aimed.dead ? this.aimed : aim(g, g.d.weapon.ranged ? 45 : 24, 0.15).mob);
     const rows = [];
     for (const m of g.mobs) {
-      if (m.dead || m.buried || m === g.boss) continue;
+      if (m.dead || m.buried || m === g.boss || outOfSight(g, m)) continue;
       const D = Math.hypot(m.x - me.x, m.z - me.z), hot = g.t - (m.hitT ?? -99) < 5;
       if (D > (m === aimed ? 45 : hot ? 36 : m.awake ? 20 : m.elite ? 24 : 0)) continue;
       if (!((m.lookT ?? -1) > g.t)) { m.lookT = g.t + 0.2; m.look = g.area.space.sees(cam.x, cam.y, cam.z, m.x, m.y + Math.min(m.h * 0.8, 2.4), m.z); }

@@ -18,7 +18,7 @@ import { TrickRoom } from '../game/tricks.js';
 import { hash, mulberry, pick, rand, randInt, shuffle } from '../core/util.js';
 
 export { THEMES, TS };
-const BREAK = new Set(['krat', 'ton', 'pot']), GLOW = { ijskristal: '#8fe0ff', gloedkristal: '#ff8a3e', gloeipaddo: '#7affc8', kristal: '#c56bff' };
+const BREAK = new Set(['krat', 'ton', 'pot', 'vaas']), FRAGILE = { pot: ['#b8683a', '#8a4a28'], vaas: ['#f6f0f8', '#f0b0d0', '#e8bf6a'] }, GLOW = { ijskristal: '#8fe0ff', gloedkristal: '#ff8a3e', gloeipaddo: '#7affc8', kristal: '#c56bff' };
 
 const PX = 1 / 16; // één beeldpunt van een muur
 /** Barsten in drie stappen, als beeldpunten [kolom, rij, stap, licht] van een muur van 24 bij 44. */
@@ -364,8 +364,8 @@ export class Dungeon {
     g.rotation.y = rot;
     g.castShadow = g.receiveShadow = true;
     this.group.add(g);
-    const c = this.space.add({ x, z, r: type === 'pot' ? 0.26 : 0.42, top: y + (type === 'pot' ? 0.66 : 0.86) });
-    this.breakables.push({ type, x, y, z, r: type === 'pot' ? 0.35 : 0.5, h: 0.9, mesh: g, body: c });
+    const c = this.space.add({ x, z, r: FRAGILE[type] ? 0.26 : 0.42, top: y + (FRAGILE[type] ? 0.66 : 0.86) });
+    this.breakables.push({ type, x, y, z, r: FRAGILE[type] ? 0.35 : 0.5, h: 0.9, mesh: g, body: c });
   }
   smash(o) {
     const i = this.breakables.indexOf(o);
@@ -373,7 +373,7 @@ export class Dungeon {
     this.breakables.splice(i, 1);
     this.group.remove(o.mesh);
     this.space.remove(o.body);
-    this.particles.burst(o.x, o.y + 0.5, o.z, { n: 14, color: o.type === 'pot' ? ['#b8683a', '#8a4a28'] : ['#a8783e', '#7a5228', '#5a3a1c'], speed: 3, up: 2.6, size: 0.15, life: 0.8, floor: o.y + 0.05 });
+    this.particles.burst(o.x, o.y + 0.5, o.z, { n: 14, color: FRAGILE[o.type] || ['#a8783e', '#7a5228', '#5a3a1c'], speed: 3, up: 2.6, size: 0.15, life: 0.8, floor: o.y + 0.05 });
     return true;
   }
 
