@@ -52,6 +52,9 @@ test('elke eindbaas heeft drie fases met wachters, en geen klap slaat er een ove
     assert.equal(b.phase, 3);
     assert.ok(b.hp > b.maxHp * 0.25 && guards() > n);
     hit(g, b, -1);
+    assert.ok(b.kneel && !b.dead && !guards(), `${zone}: bijna verslagen hoort hij om genade te smeken`);
+    play(g, 2.3, undefined, safe);
+    hurtMob(g, b, 1, { kind: 'melee' });
     assert.ok(b.dead, `${zone}: de laatste klap hoort raak te zijn`);
     g.closeDungeon();
   }

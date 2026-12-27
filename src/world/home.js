@@ -9,6 +9,7 @@ import { fishParts } from '../gfx/fishes.js';
 import { FISH } from '../data/fish.js';
 import { BOSSES, GIANTS, MOBS } from '../data/mobs.js';
 import { PETS } from '../data/quests.js';
+import { allStars, stars } from '../data/ways.js';
 import { ZONES, STORY } from '../data/zones.js';
 import { chestModel, herbModel } from './objects.js';
 import { solidsOf } from './space.js';
@@ -133,7 +134,7 @@ export class Home {
   /** Wat bepaalt hoe het huis eruitziet; verandert dit, dan wordt het opnieuw ingericht. */
   static key(p) {
     const h = p.house?.items;
-    return h ? JSON.stringify([h, h.trofeeen && [p.bosses, p.giants], h.aquarium && Object.keys(p.fishBook), h.mand && [p.pets, p.pet], h.standbeeld && [p.cls, ...Object.values(p.gear).map((i) => i?.id)]]) : 'te koop';
+    return h ? JSON.stringify([h, h.trofeeen && [p.bosses, p.giants, allStars(p)], h.aquarium && Object.keys(p.fishBook), h.mand && [p.pets, p.pet], h.standbeeld && [p.cls, ...Object.values(p.gear).map((i) => i?.id)]]) : 'te koop';
   }
   set(p) {
     const key = Home.key(p);
@@ -179,6 +180,7 @@ export class Home {
       const m = statue(def(id), color, h, 0.78, 0.45);
       m.position.set(x, y + 0.09, -3.42);
       this.inner.add(m);
+      if (stars(p, id) === 3) this.inner.add(mesh([0, 0.785].map((r) => [0.13, 0.13, 0.03, x, y + 0.13, -3.2, '#ffe95a', T.METAL, { glow: 1, r: [0, 0, r] }]), false)); // op alle manieren verslagen
     });
     row(STORY, 0.965, (z) => BOSSES[ZONES[z].dungeon.boss].model, p.bosses, '#ffc23a', 0.72);
     row(Object.keys(GIANTS), 1.96, (id) => MOBS[GIANTS[id].base].model, p.giants, '#d8804a', 0.62);

@@ -10,6 +10,7 @@ import { prop } from './props.js';
 import { chestModel, portal, shrineOrb } from './objects.js';
 import { RiddleRoom } from './riddleroom.js';
 import { makeRiddle } from '../game/riddles.js';
+import { TrickRoom } from '../game/tricks.js';
 import { hash, mulberry, pick, rand, randInt } from '../core/util.js';
 
 export const TS = 1.5; // meter per tegel
@@ -34,8 +35,8 @@ function crackPixels(rng) {
 }
 
 export class Dungeon {
-  /** def: { theme, wall, floor, light, name, levels, mobs, boss, bossLevel }, riddle: soort raadsel, rank: hoe moeilijk dat is, page: ligt er een bladzijde */
-  constructor({ scene, lights, particles, def, seed, zone, length = 6, sides = 2, abyss = 0, bossKind = def.boss, riddle = null, rank = 0, secrets = 0, page = false }) {
+  /** def: { theme, wall, floor, light, name, levels, mobs, boss, bossLevel }, riddle: soort raadsel, rank: hoe moeilijk dat is, page: ligt er een bladzijde, trick: de list in de bazenkamer */
+  constructor({ scene, lights, particles, def, seed, zone, length = 6, sides = 2, abyss = 0, bossKind = def.boss, riddle = null, rank = 0, secrets = 0, page = false, trick = null }) {
     Object.assign(this, { kind: 'dungeon', def, zone, abyss, bossKind, scene, particles, name: def.name, riddleKind: riddle, rank, page });
     this.theme = THEMES[def.theme];
     this.rng = mulberry(seed);
@@ -55,7 +56,7 @@ export class Dungeon {
     this.traps = [];
     this.spawns = [];
     this.floorT = 0;
-    this.furnish();
+    this.furnish(trick);
     this.mesh();
     lights.statics = this.lights;
     scene.add(this.group);
@@ -75,7 +76,7 @@ export class Dungeon {
   get level() { return this.def.levels[1]; }
 
   // ---------- Inrichting ----------
-  furnish() {
+  furnish(trick) {
     const { map: m, def, rng, theme } = this, b = (this.deco = new Builder()), taken = new Set();
     const near = (r, k = 1) => [this.X(r.x) + (rng() - 0.5) * 2 * (r.hw - k) * TS, this.Z(r.y) + (rng() - 0.5) * 2 * (r.hh - k) * TS];
     const free = (x, z, pad = 1.4) => { for (const t of taken) { const [a, c] = t; if (Math.hypot(a - x, c - z) < pad) return false; } return this.open(x, z) && this.open(x + 0.7, z) && this.open(x - 0.7, z) && this.open(x, z + 0.7) && this.open(x, z - 0.7); };
@@ -104,6 +105,7 @@ export class Dungeon {
         for (let i = 0; i < count; i++) for (let t = 0; t < 12; t++) { const [x, z] = near(r); if (free(x, z, 1.1)) { this.spawns.push({ x, z, room: r.id, level: Math.round(def.levels[0] + (def.levels[1] - def.levels[0]) * depth), elite: rng() < 0.07 + (this.abyss ? 0.05 : 0) }); taken.add([x, z]); break; } }
         if (r === keyRoom) this.spawns.push({ x: cx, z: cz, room: r.id, level: def.levels[1], elite: true, key: true });
       }
+      if (r.type === 'boss' && trick) { this.trick = new TrickRoom(this, r, trick, away); for (const o of this.trick.spots) taken.add([o.x, o.z]); }
       if (r.type === 'boss') this.boss = { x: cx, z: cz - (r.y < r.from.y ? 1 : -1) * hh * 0.4 * (r.x === r.from.x ? 1 : 0) + 0, room: r };
       if (r.type === 'treasure') {
         const shrineRoom = !this.shrine && !this.abyss;
@@ -125,7 +127,7 @@ export class Dungeon {
       }
       if (theme.coffins && r.type === 'mobs') for (const k of [-1, 1]) { const x = cx + k * hw * 0.5, z = cz; if (free(x, z, 1.5)) { b.parts([[1.1, 0.8, 2.3, x, 0.4, z, '#d8a858', T.SANDSTONE], [1.2, 0.2, 2.4, x, 0.9, z, '#c98f50', T.SANDSTONE], [0.5, 0.14, 1.6, x, 1.04, z, '#2f6fb0', T.CLOTH], [0.4, 0.16, 0.4, x, 1.08, z - 0.6, '#ffd23e', T.METAL, { glow: 0.2 }]]); this.space.add({ x, z, hw: 0.6, hd: 1.2, top: 1 }); taken.add([x, z]); } }
       if (theme.webs) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (rng() < 0.7) b.cross(2.6, 2.6, cx + sx * hw, h - 2.7, cz + sz * hh, '#e8e8f8', T.WEB, 0);
-      if (theme.webs && r.type !== 'start') for (let i = 0; i < 3; i++) { const [x, z] = near(r); if (free(x, z)) { b.parts([[0.7, 0.9, 0.7, x, 0.45, z, '#e8e4f0', T.FUR], [0.5, 0.36, 0.5, x, 1.05, z, '#e8e4f0', T.FUR]]); this.space.add({ x, z, r: 0.4, top: 1.2 }); taken.add([x, z]); } }
+      if (theme.webs && r.type !== 'start') for (let i = 0; i < 3; i++) { const [x, z] = near(r); if (free(x, z) && !corridor(x, z)) { b.parts([[0.7, 0.9, 0.7, x, 0.45, z, '#e8e4f0', T.FUR], [0.5, 0.36, 0.5, x, 1.05, z, '#e8e4f0', T.FUR]]); this.space.add({ x, z, r: 0.4, top: 1.2 }); taken.add([x, z]); } }
       if (theme.vines) for (let i = 0; i < 6; i++) { const [x, z] = near(r, 0); b.box([0.14, rand(0.8, 2.4, rng), 0.14, x, h - 0.9, z, '#5f8f3a', T.LEAVES, { leaf: true, sway: 0.4 }]); }
       if (theme.carpet && r.type === 'boss') b.box([4, 0.05, hh * 1.7, cx, 0.03, cz, '#ffffff', T.CARPET, { flat: true }]);
       if (r.type === 'boss') {

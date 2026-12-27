@@ -8,6 +8,7 @@ import { danger, pool, fallingRock } from './shots.js';
 import { onKill } from './quests.js';
 import { updateDoom } from './forms.js';
 import { hurtMerc, mercKill } from './merc.js';
+import { begs, finish } from './ways.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
 
@@ -28,7 +29,8 @@ export function afflict(g, m, kind, time, dps = 0, spread = false) {
 export const has = (g, m, kind) => m.st[kind]?.until > g.t;
 
 /**
- * Schade aan een vijand. o: { crit (true/false/undefined = kans), type, kind: melee|shot|skill|dot|ally, knock, head, from }
+ * Schade aan een vijand. o: { crit (true/false/undefined = kans), type, kind: melee|shot|skill|dot|ally|list, knock, head, from }
+ * Een list doet vaste schade: daar tellen je kracht en je level niet mee.
  */
 export function hurtMob(g, m, amount, o = {}) {
   if (m.dead || m.buried || m.gone) return 0;
@@ -36,10 +38,11 @@ export function hurtMob(g, m, amount, o = {}) {
     if (m.boss && g.dungeon) { if (!(m.waitMsg > g.t)) { m.waitMsg = g.t + 1.5; g.popup('Kom binnen om te vechten!', '#ffcf3e'); } return 0; }
     if (m.boss) g.bossWakes(m); else wake(g, m);
   }
-  const { d, p, me } = g, dot = o.kind === 'dot', type = o.type || 'phys';
+  if (m.kneel) return finish(g, m, o);
+  const { d, p, me } = g, list = o.kind === 'list', dot = o.kind === 'dot', type = o.type || 'phys';
   let crit = false, txt = '';
-  amount *= R.damageDealtFactor(m.level, p.level);
-  if (!dot) {
+  if (!list) amount *= R.damageDealtFactor(m.level, p.level);
+  if (!dot && !list) {
     if (o.kind !== 'ally') {
       const back = Math.abs(angleDiff(angleTo(m, me), m.yaw)) > 1.9 && !o.area;
       crit = o.crit ?? (Math.random() < d.crit || o.head || g.nextCrit);
@@ -61,7 +64,7 @@ export function hurtMob(g, m, amount, o = {}) {
       if (o.heavy) { afflict(g, m, 'stun', 1.2); txt = 'Schild gebroken!'; } else { amount *= 0.3; m.blockT = g.t + 0.4; txt = 'Geblokt'; g.sound('block', m); }
     }
   }
-  amount *= dot ? 1 : rand(0.92, 1.08);
+  amount *= dot || list ? 1 : rand(0.92, 1.08);
   amount = Math.max(1, Math.round(amount));
   if (m.immune > g.t) { g.float(m, 'Onkwetsbaar', '#bbbbbb'); return 0; }
   m.hp -= amount;
@@ -75,11 +78,11 @@ export function hurtMob(g, m, amount, o = {}) {
     g.sound(crit ? 'crit' : 'hit', m);
     if (o.kind === 'melee' && crit) g.shake(0.12);
     if (o.knock && !m.boss) { const a = o.from ? angleTo(o.from, m) : angleTo(me, m), k = o.knock / (m.elite ? 1.6 : 1) / Math.max(0.8, m.r * 1.6); m.kx = Math.sin(a) * k; m.kz = Math.cos(a) * k; }
-    if (o.kind !== 'ally') onHitEffects(g, m, amount, o, crit);
+    if (o.kind !== 'ally' && !list) onHitEffects(g, m, amount, o, crit);
   }
   if (!dot && o.kind !== 'ally') g.hitMark = { t: g.t, crit, kill: m.hp <= 0 };
   if (m.def.ai?.flee && !dot) { g.gold(m.x, m.y + 1, m.z, Math.round(m.gold * 0.12) + 1); }
-  if (m.boss) nextPhase(g, m);
+  if (m.boss) { nextPhase(g, m); if (begs(g, m)) return amount; }
   if (m.hp <= 0) killMob(g, m);
   return amount;
 }
@@ -170,8 +173,8 @@ export function killMob(g, m) {
   m.dead = true;
   m.deadT = 0;
   m.hp = 0;
-  g.particles.burst(m.x, m.y + m.h * 0.5, m.z, { n: m.boss ? 70 : 20, color: m.blood, speed: m.boss ? 7 : 4, up: 3, size: m.boss ? 0.24 : 0.14, life: 1, spread: m.r, floor: m.y });
-  g.sound(m.boss ? 'bossdie' : 'die', m);
+  if (m.spared) g.sound('heal', m);
+  else { g.particles.burst(m.x, m.y + m.h * 0.5, m.z, { n: m.boss ? 70 : 20, color: m.blood, speed: m.boss ? 7 : 4, up: 3, size: m.boss ? 0.24 : 0.14, life: 1, spread: m.r, floor: m.y }); g.sound(m.boss ? 'bossdie' : 'die', m); }
   if (m.boss) stopBoss(m);
   if (m.doom) g.after(0.05, () => updateDoom(g, m));
   const a = m.def.ai || {};

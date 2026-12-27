@@ -178,6 +178,15 @@ function humanoid(r, m) {
     }
     if (a.block) { j.armL.rotation.set(-1.45, 0.75, 0); }
     if (a.sit) { j.legL.rotation.x = j.legR.rotation.x = -1.5; }
+    if (a.kneel) { // op zijn knieën, met gebogen hoofd en open handen
+      const q = a.kneel;
+      r.body.position.y -= q * (hip - 0.12) * r.scale;
+      j.legL.rotation.x = j.legR.rotation.x = 1.45 * q;
+      j.torso.rotation.x += 0.28 * q;
+      j.head.rotation.x += 0.45 * q;
+      j.armL.rotation.set(lerp(j.armL.rotation.x, -0.7, q), 0, -0.5 * q);
+      j.armR.rotation.set(lerp(j.armR.rotation.x, -0.7, q), 0, 0.5 * q);
+    }
   };
 }
 const min01 = (v) => clamp(v, 0, 1);
@@ -441,6 +450,9 @@ function frog(r, m) {
   for (const k of [-1, 1]) r.mesh([[0.24, 0.24, 0.24, k * 0.26, 0.36, 0.44, c, T.SCALE], [0.16, 0.16, 0.05, k * 0.26, 0.38, 0.57, '#fff07a', T.PLAIN, { glow: 0.5 }], [0.05, 0.13, 0.06, k * 0.26, 0.38, 0.575, '#16121a']], r.j.trunk);
   if (m.queen) r.mesh([[0.5, 0.1, 0.4, 0, 0.34, 0.1, '#ffcf3e', T.METAL], ...[-0.18, 0, 0.18].map((x) => [0.09, x ? 0.16 : 0.24, 0.09, x, 0.46, 0.24, '#ffcf3e', T.METAL, { glow: 0.3 }]), [0.3, 0.3, 0.3, -0.3, 0.3, -0.4, '#7a5a3a', T.MUD], [0.24, 0.24, 0.24, 0.32, 0.28, -0.34, '#7a5a3a', T.MUD]], r.j.trunk);
   r.joint('sac', 0, -0.06, 0.6, [[0.44, 0.24, 0.2, 0, 0, 0, blend(b, '#ffffff', 0.3), T.SKIN]], r.j.trunk);
+  // Een wijd open bek, alleen te zien als hij hapt
+  r.joint('maw', 0, 0.05, 0.72, [[0.72, 0.5, 0.05, 0, 0, 0, '#3a0c1a', T.SKIN], [0.4, 0.12, 0.3, 0, -0.18, 0.08, '#ff7a9a', T.SKIN], [0.8, 0.09, 0.14, 0, 0.28, 0.02, c, T.SCALE], [0.8, 0.09, 0.14, 0, -0.28, 0.02, shade(c, 0.8), T.SCALE], ...[-0.26, -0.09, 0.09, 0.26].map((x) => [0.07, 0.12, 0.06, x, 0.19, 0.05, '#fff6d8', T.BONE])], r.j.trunk);
+  r.j.maw.visible = false;
   for (const k of [-1, 1]) {
     r.joint(k < 0 ? 'bL' : 'bR', k * 0.44, 0.3, -0.24, [[0.26, 0.32, 0.56, 0, 0, 0, shade(c, 0.88), T.SCALE], [0.2, 0.12, 0.6, k * 0.06, -0.2, 0.16, shade(c, 0.78), T.SCALE], [0.3, 0.06, 0.2, k * 0.06, -0.26, 0.5, b, T.SKIN]]);
     r.joint(k < 0 ? 'fL' : 'fR', k * 0.4, 0.3, 0.34, [[0.15, 0.34, 0.16, 0, -0.12, 0, shade(c, 0.88), T.SCALE], [0.26, 0.06, 0.24, 0, -0.27, 0.08, b, T.SKIN]]);
@@ -456,6 +468,10 @@ function frog(r, m) {
     for (const n of ['bL', 'bR']) r.j[n].rotation.x = up * 1.3;
     for (const n of ['fL', 'fR']) r.j[n].rotation.x = -up * 0.8;
     r.j.sac.scale.setScalar(1 + max(0, sin(a.t * 1.7 + r.phase)) * 0.7);
+    const br = a.breath || 0;
+    r.j.maw.visible = br > 0.05;
+    r.j.sac.visible = br <= 0.05;
+    if (br > 0.05) { r.j.maw.scale.set(1 + br * 0.15, br * (1.5 + sin(a.t * 18) * 0.06), 1); r.j.trunk.rotation.x -= br * 0.22; }
   };
 }
 

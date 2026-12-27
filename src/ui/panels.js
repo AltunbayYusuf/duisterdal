@@ -19,6 +19,7 @@ import { goHome, hire, mercModel } from '../game/merc.js';
 import { canEnter, cleared, clockTime, hardDef, modsFor } from '../game/hard.js';
 import { ACHIEVEMENTS, NPCS, PETS, QUESTS } from '../data/quests.js';
 import { BOSSES, MOBS } from '../data/mobs.js';
+import { KINDS, WAYS, WAY_IDS, stars } from '../data/ways.js';
 import { OUTPOSTS, STORY, ZONES } from '../data/zones.js';
 import { HALF, SIZE } from '../world/terrain.js';
 import { abyssStarts, abyssLevel } from '../game/game.js';
@@ -556,6 +557,12 @@ export class Panels {
     const o = R.odds(bossTable(hard), dungeonLuck(this.g, zone, hard)), one = (r) => `<span style="color:${RARITIES[r].color}">${RARITIES[r].name.toLowerCase()} ${num(o[r])}%</span>`;
     return `<div class="odds"><p>Gear van level <b>${R.lootLevel(this.g.p, level)}</b>, beste stuk:</p><div class="oddsbar">${Object.entries(o).map(([r, v]) => `<i style="--c:${RARITIES[r].color};--w:${v.toFixed(2)}"></i>`).join('')}</div><small>${Object.keys(o).reverse().slice(0, 3).map(one).join(', ')}</small></div>`;
   }
+  /** De drie manieren om deze eindbaas te verslaan, en welke je al hebt. */
+  waysTo(zone) {
+    const got = this.g.p.ways[zone] || {}, w = WAYS[ZONES[zone].dungeon.boss];
+    const cell = (k) => `<div class="way${got[k] ? ' did' : ''}"><b><i></i>${KINDS[k].name}<small>${got[k] && k !== 'genade' ? 'gehaald' : KINDS[k].prize || w.gift.text}</small></b><span>${k === 'list' ? w.hint : KINDS[k].text}</span></div>`;
+    return `<h3>Drie manieren om te winnen <small>${stars(this.g.p, zone)} van 3 gehaald</small></h3><div class="ways">${WAY_IDS.map(cell).join('')}</div>`;
+  }
   /** Bij de poort van een kerker: wat je er vindt, hoe zwaar het is, en als je de baas al kent een zwaardere versie. */
   poort() {
     const { p } = this.g, zone = this.data, done = cleared(p, zone), rec = p.hard[zone] || {};
@@ -566,7 +573,7 @@ export class Panels {
     const loot = Object.values(UNIQUES).find((u) => u.hard && u.from === zone);
     const boss = BOSSES[ZONES[zone].dungeon.boss].name, at = ZONES[zone].dungeon.bossLevel, todo = p.points ? `<p class="bad">Je hebt nog ${p.points} ${p.points > 1 ? 'eigenschapspunten' : 'eigenschapspunt'} over. Zonder die punten win je dit gevecht bijna niet. ${button('Punten verdelen', 'open', 'held')}</p>` : '';
     const intro = done < 0 ? `<p>Achter de laatste deur wacht <b>${boss}</b>, level ${at}. Een eindbaas vecht in drie fases: hij roept wachters, en zijn kamer vecht mee. Jij bent level ${p.level}${p.level < at - 1 ? ', en dat is nog laag' : ''}.</p>` : `<p>${boss} is hier al eens verslagen${done > 1 ? ', zelfs op Mythisch' : done ? ', ook op Heldhaftig' : ''}. Hoe zwaar mag het worden?</p>`;
-    return `${intro}${todo}<div class="gates">${HARD.map(card).join('')}</div>${loot ? `<p>Alleen op Heldhaftig en Mythisch te vinden: <b style="color:${RARITIES.legendarisch.color}">${loot.name}</b>. <small>${loot.text}</small></p>` : ''}`;
+    return `${intro}${todo}${this.waysTo(zone)}<div class="gates">${HARD.map(card).join('')}</div>${loot ? `<p>Alleen op Heldhaftig en Mythisch te vinden: <b style="color:${RARITIES.legendarisch.color}">${loot.name}</b>. <small>${loot.text}</small></p>` : ''}`;
   }
   afgrond() {
     const { p } = this.g, list = abyssStarts(p), n = list.includes(this.pickFloor) ? this.pickFloor : (this.pickFloor = list.at(-1)), L = abyssLevel(n);

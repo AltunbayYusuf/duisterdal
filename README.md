@@ -10,6 +10,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **Elk soort wapen kan iets eigens**: een extra vaardigheid op toets C, van een bijl die terugkomt en een harpoen aan een ketting tot een ballista die vanzelf schiet.
 - **Zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
 - **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen. Een eindbaas vecht in drie fases: hij roept wachters en zijn kamer vecht mee.
+- **Drie manieren om te winnen**: elke eindbaas versla je met kracht, met een list die je in zijn kamer vindt (een rots aan een touw, een zonnestraal, een harpoen), of door hem te sparen als hij om genade smeekt. Elke manier geeft een eigen beloning.
 - **Gear**: acht soorten wapens, 32 unieke voorwerpen, zes sets, smeden en betoveren. Het level van een stuk telt het zwaarst en je hebt dat level nodig om het te dragen. Een gewoon stuk van een hoog level verslaat een legendarisch stuk van een laag level.
 - **Zelf groeien**: kracht, magie en vitaliteit komen alleen van je eigen punten, met een extra bonus bij 10, 25, 45 en 70.
 - **Hoe zwaarder de kerker, hoe beter de buit**: een hoger level en meer kans op episch en legendarisch. De poort laat de kansen zien.
@@ -20,7 +21,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **Vissen en koken**: dertig vissoorten in meren, zee en lava, drie hengels, een visboek en twaalf recepten met vis, vlees en geurkruid.
 - **Een eigen huis** in het dorp waar je echt naar binnen kunt, met negen dingen om erbij te zetten: van een trofeeënkast tot een aquarium met je eigen vissen.
 - **Een dorp dat meegroeit**: betaal negen bouwwerken in vier delen en zie ze omhoog komen, van een tuin en een markt tot een kapel, een uitkijktoren, een stadsmuur en je eigen gouden standbeeld. Er komen twaalf bewoners wonen, elk bouwwerk geeft een vast voordeel en je haalt belasting op.
-- **53 opdrachten**, premies op het prikbord, 58 prestaties, huisdieren en een paard.
+- **53 opdrachten**, premies op het prikbord, 63 prestaties, huisdieren en een paard.
 - **Heldhaftig en Mythisch**: speel elke kerker opnieuw met vijanden van jouw level, wisselende vloeken en buit die je nergens anders vindt.
 - **De Afgrond**: verdieping na verdieping, steeds zwaarder.
 
@@ -60,4 +61,4 @@ Je voortgang wordt in de browser bewaard, op drie plekken. Met een reservekopie 
 - `src/ui/`: het startscherm, de HUD en alle vensters.
 - `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of het level van gear zwaarder telt dan de zeldzaamheid, of elke eindbaas eerst waarschuwt, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of het level van gear zwaarder telt dan de zeldzaamheid, of elke eindbaas eerst waarschuwt, of je elke list echt kunt uitvoeren, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.

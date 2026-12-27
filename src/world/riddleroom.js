@@ -1,25 +1,23 @@
 // De kamers met een raadsel: hoe ze eruitzien en wat er beweegt. De regels zelf staan in game/riddles.js.
-// Alles staat op een eigen assenstelsel: u is naar rechts en v is van de ingang naar de kist.
+// Alles staat op een eigen assenstelsel: u is naar rechts en v is van de ingang naar de kist (zie roomkit.js).
 import * as THREE from 'three';
 import { mesh, shade, sharedGeo } from '../gfx/build.js';
 import { glowing, solid, tinted } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
 import { rand } from '../core/util.js';
+import { RoomKit } from './roomkit.js';
 
 const CAGE = 4.9, HEIGHT = 1.25, GEM = [['#ff5a4a', 'rode'], ['#ffd23e', 'gele'], ['#4ae07a', 'groene'], ['#5aa8ff', 'blauwe']];
 const crystal = (c, glow) => [[0.36, 1.15, 0.36, 0, 0.58, 0, c, T.CRYSTAL, { r: [0, 0.4, 0], glow }], [0.24, 0.74, 0.24, 0.22, 0.36, 0.08, c, T.CRYSTAL, { r: [0, 0.2, -0.36], glow }], [0.22, 0.62, 0.22, -0.2, 0.3, -0.05, c, T.CRYSTAL, { r: [0.1, 0.6, 0.42], glow }]];
 const SPIKES = [-0.42, 0, 0.42].flatMap((a) => [-0.42, 0, 0.42].flatMap((b) => [[0.09, 0.8, 0.09, a, 0.4, b, '#c8d0d8', T.METAL], [0.05, 0.2, 0.05, a, 0.86, b, '#f0f4f8', T.METAL]]));
 const UNIT = [[1, 1, 1, 0, 0, 0, '#ffffff']];
 
-export class RiddleRoom {
+export class RiddleRoom extends RoomKit {
   /** D is de kerker, room de kamer, logic komt van makeRiddle en [ax, az] wijst van de ingang naar de kist. */
-  constructor(D, room, kind, logic, [ax, az]) {
-    Object.assign(this, { D, room, kind, logic, ax, az, rx: -az, rz: ax, cx: D.X(room.x), cz: D.Z(room.y), yaw: Math.atan2(-ax, -az), t: 0, done: false, stone: D.def.wall, tex: D.theme.wall });
-    this.root = new THREE.Group();
-    this.root.position.set(this.cx, 0, this.cz);
-    this.root.rotation.y = this.yaw;
-    D.group.add(this.root);
-    this.fixed = [];
+  constructor(D, room, kind, logic, away) {
+    super(D, room, away);
+    Object.assign(this, { kind, logic, done: false });
+    const [ax, az] = away;
     this[{ tegels: 'plates', pad: 'plates' }[kind] || kind]();
     for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       this.fixed.push([0.9, 5, 0.9, u * 6.1, 2.5, -v * 6.1, shade(this.stone, 1.2), T.RUNE], [1.2, 0.4, 1.2, u * 6.1, 0.2, -v * 6.1, D.theme.trim, D.theme.trimT]);
@@ -31,22 +29,10 @@ export class RiddleRoom {
       if (kind !== 'vuur') D.torch(D.deco, b.x, b.z, u * this.rx, u * this.rz, 2.4);
     }
     this.cage();
-    this.root.add(mesh(this.fixed));
-    this.fixed = null;
+    this.bakeFixed();
   }
 
-  // ---------- Hulpjes ----------
-  P(u, v) { return { x: this.cx + u * this.rx + v * this.ax, z: this.cz + u * this.rz + v * this.az }; }
-  /** Waar iemand staat, gezien vanuit deze kamer. */
-  local(o) { const x = o.x - this.cx, z = o.z - this.cz; return [x * this.rx + z * this.rz, x * this.ax + z * this.az]; }
-  solid(u, v, r, top) { return this.D.space.add({ ...this.P(u, v), r, top }); }
-  put(obj, u, y, v) { obj.position.set(u, y, -v); this.root.add(obj); return obj; }
-  lamp(u, y, v, color, power, range = 8) { const l = { ...this.P(u, v), y, color, power, range }; this.D.lights.push(l); return l; }
-  touch(u, v, i, label, r = 2.1) { const o = { kind: 'raadsel', i, ...this.P(u, v), y: 0, r, label }; this.D.interact.push(o); return o; }
-  pedestal(u, v, h = 0.6, w = 0.86) {
-    this.fixed.push([w, h, w, u, h / 2, -v, this.stone, this.tex], [w + 0.18, 0.14, w + 0.18, u, h + 0.05, -v, shade(this.stone, 1.25), this.tex], [w + 0.18, 0.12, w + 0.18, u, 0.06, -v, shade(this.stone, 0.8), this.tex]);
-    this.solid(u, v, w * 0.56, 1.9);
-  }
+  touch(u, v, i, label, r = 2.1) { return this.spot('raadsel', u, v, i, label, r); }
 
   /** Tralies om de kist. Ze zakken weg als het raadsel is opgelost. */
   cage() {

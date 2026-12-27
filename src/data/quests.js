@@ -4,6 +4,7 @@
 
 import { MERCS } from './mercs.js';
 import { count as built } from '../game/village.js';
+import { allStars, stars } from './ways.js';
 
 export const NPCS = {
   alva: { name: 'Burgemeester Alva', role: 'Burgemeester', does: 'town', lines: ['Duisterdal rekent op jou.', 'Ik heb tekeningen liggen van wat dit dorp kan worden. Nu nog het goud.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
@@ -111,6 +112,11 @@ export const ACHIEVEMENTS = {
   l30: { name: 'Meester', text: 'Bereik level 30', check: (p) => p.level, n: 30 },
   baas: { name: 'Baas boven baas', text: 'Versla je eerste eindbaas', check: (p) => p.bosses.length, n: 1 },
   bazen: { name: 'Redder van Duisterdal', text: 'Versla alle zeven eindbazen', check: (p) => p.bosses.length, n: 7 },
+  list: { name: 'Slim gewonnen', text: 'Versla een eindbaas met een list', check: (p) => Object.values(p.ways).filter((w) => w.list).length, n: 1 },
+  genade: { name: 'Een groot hart', text: 'Spaar een eindbaas', check: (p) => Object.values(p.ways).filter((w) => w.genade).length, n: 1 },
+  genade7: { name: 'Vrede in het dal', text: 'Spaar alle zeven eindbazen een keer', check: (p) => Object.values(p.ways).filter((w) => w.genade).length, n: 7 },
+  ster3: { name: 'Van alle kanten', text: 'Versla een eindbaas op alle drie de manieren', check: (p) => Math.max(0, ...Object.keys(p.ways).map((z) => stars(p, z))), n: 3 },
+  ster21: { name: 'Meester van de zeven', text: 'Versla alle zeven eindbazen op alle drie de manieren', check: allStars, n: 21 },
   perfect: { name: 'Onaantastbaar', text: 'Versla een eindbaas zonder geraakt te worden', stat: 'perfect', n: 1 },
   kist: { name: 'Schatzoeker', text: 'Open 40 schatkisten', stat: 'chests', n: 40 },
   runen: { name: 'Steenfluisteraar', text: 'Vind alle runenstenen', check: (p) => p.runes.length, n: 12 },

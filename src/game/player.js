@@ -190,7 +190,7 @@ export function fight(g, dt, inp) {
     const a = me.atk;
     a.t += dt;
     a.k = a.t / a.dur;
-    if (!a.hit && a.k >= a.at) { a.hit = true; if (w.ranged) shoot(g); else strike(g, a); }
+    if (!a.hit && a.k >= a.at) { a.hit = true; if (!g.dungeon?.trick?.swing(g)) { if (w.ranged) shoot(g); else strike(g, a); } }
     if (a.k >= 1) me.atk = null;
   }
   if (me.plunge) return;

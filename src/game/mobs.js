@@ -114,16 +114,20 @@ function shoot(g, m) {
 
 const puff = (g, m, color) => g.particles.burst(m.x, m.y + m.h * 0.5, m.z, { n: 18, color, speed: 2.6, up: 1.4, size: 0.16, life: 0.7, gravity: 0, spread: m.r });
 
+/** Verdwijnt en staat op hetzelfde moment ergens anders. */
+export function jumpTo(g, m, x, z, y = g.area.floor(x, z, m.base + 2)) {
+  puff(g, m, ['#3a2a5e', '#c56bff', '#8fe8ff']);
+  m.x = x; m.z = z; m.base = y; m.y = y + m.hov;
+  puff(g, m, ['#3a2a5e', '#c56bff', '#8fe8ff']);
+  g.sound('blink', m);
+  m.yaw = angleTo(m, g.me);
+}
 /** Verplaatst een vijand in een oogwenk naar een vrije plek rond de speler. */
 export function blinkTo(g, m, ang, r) {
   for (let i = 0; i < 9; i++) {
     const a = ang + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = g.me.x + Math.sin(a) * r, z = g.me.z + Math.cos(a) * r, y = g.area.floor(x, z, g.me.y + 2);
     if (Math.abs(y - g.me.y) > 3 || !g.area.space.free(x, z, m.r + 0.1, y) || (!g.dungeon && bad(g, m, x, z)) || (g.dungeon && !g.dungeon.open(x, z))) continue;
-    puff(g, m, ['#3a2a5e', '#c56bff', '#8fe8ff']);
-    m.x = x; m.z = z; m.base = y;
-    puff(g, m, ['#3a2a5e', '#c56bff', '#8fe8ff']);
-    g.sound('blink', m);
-    m.yaw = angleTo(m, g.me);
+    jumpTo(g, m, x, z, y);
     return true;
   }
   return false;
@@ -315,6 +319,17 @@ export function wake(g, m, loud = true) {
 export function updateMob(g, m, dt) {
   const { me } = g, D = dist(m, me), rig = m.rig;
   m.t += dt;
+  if (m.dead && m.spared) { // hij staat op, en lost op in het licht
+    m.deadT += dt;
+    const down = 1 - Math.min(1, m.deadT / 0.7);
+    rig.animate({ t: m.t, walk: 0, move: 0, atk: 0, hover: 0, kneel: down });
+    rig.group.rotation.set(0, m.yaw, 0);
+    rig.group.position.y = m.base - (m.def.model.kind === 'humanoid' ? 0 : down * m.h * 0.1);
+    rig.group.scale.setScalar(Math.max(0.01, 1 - Math.max(0, m.deadT - 2.2) * 2.4));
+    if (m.deadT > 0.8) g.particles.burst(m.x, m.base + rand(0, m.h), m.z, { n: 3, color: ['#fff6d0', '#8fe8ff', '#ffe08a'], speed: 0.8, up: 2.2, size: 0.12, life: 1.2, gravity: -0.6, glow: 2.4, spread: m.r });
+    if (m.deadT > 2.7) removeMob(g, m);
+    return;
+  }
   if (m.dead) {
     m.deadT += dt;
     const k = Math.min(1, m.deadT / 0.35);
@@ -353,12 +368,14 @@ export function updateMob(g, m, dt) {
   if (!vis) return;
   rig.group.position.set(m.x, m.base + (m.leap || 0), m.z);
   rig.group.rotation.set(0, m.yaw, stuck && has(g, m, 'stun') ? Math.sin(g.t * 9) * 0.07 : 0);
+  const low = (m.low = m.kneel ? Math.min(1, (m.low || 0) + dt * 2.6) : 0); // op zijn knieën
+  if (low && m.def.model.kind !== 'humanoid') { rig.group.position.y -= low * m.h * 0.1; rig.group.rotation.x = low * 0.16; }
   if (m.fuse) rig.group.scale.setScalar(1 + Math.abs(Math.sin(m.fuse * 14)) * 0.14);
   m.flash -= dt;
   rig.skin(m.flash > 0 || (m.fuse && Math.sin(m.fuse * 22) > 0.3) ? flash : has(g, m, 'freeze') ? FROZEN : has(g, m, 'poison') ? POISON : has(g, m, 'curse') ? CURSED : m.skin || null);
   if (D > 55 && (m.skipA = !m.skipA)) return;
   const eye = me.y + 1.4 - (m.y + rig.eye);
-  rig.animate({ t: stuck ? 0 : m.t, walk: m.walk, move: Math.max(0, m.move), atk: m.atk ? m.atk.t / m.atk.dur : 0, hover: m.hov, look: m.awake ? clamp(eye / Math.max(2, D), -0.6, 0.6) : 0, hop: m.ai.hop ? (m.awake && m.hopT < 0.62 ? m.hopT / 0.62 : 0) : m.act?.kind === 'leap' ? clamp((m.act.t - m.act.wind) / m.act.time, 0, 0.99) : 0, dive: m.dive, charge: m.charge, buried: m.dig, breath: m.breath, lean: m.act?.kind === 'charge' && !m.charge ? 0.25 : 0, block: m.blockT > g.t });
+  rig.animate({ t: stuck ? 0 : m.t, walk: m.walk, move: Math.max(0, m.move), atk: m.atk ? m.atk.t / m.atk.dur : 0, hover: m.hov, look: m.awake ? clamp(eye / Math.max(2, D), -0.6, 0.6) : 0, hop: m.ai.hop ? (m.awake && m.hopT < 0.62 ? m.hopT / 0.62 : 0) : m.act?.kind === 'leap' ? clamp((m.act.t - m.act.wind) / m.act.time, 0, 0.99) : 0, dive: m.dive, charge: m.charge, buried: m.dig, breath: m.breath, kneel: low, lean: m.act?.kind === 'charge' && !m.charge ? 0.25 : 0, block: m.blockT > g.t });
   if (m.move > 0) m.move = Math.max(0, m.move - dt * 3);
   if (has(g, m, 'stun') && Math.random() < 0.3) g.particles.burst(m.x, m.y + m.h + 0.2, m.z, { n: 1, color: '#ffe95a', speed: 0.8, up: 0.4, size: 0.08, life: 0.5, gravity: 0, glow: 2, spread: 0.3 });
   if (m.elite && Math.random() < 0.12) g.particles.burst(m.x, m.y + 0.3, m.z, { n: 1, color: m.halo, speed: 0.4, up: 1.2, size: 0.09, life: 0.8, gravity: -0.4, glow: 2, spread: m.r });

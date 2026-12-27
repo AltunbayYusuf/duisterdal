@@ -33,6 +33,8 @@ import { built, safeGold } from './village.js';
 import { explain, hidden, hitWall, readPage, senseWall, solved, stab } from './secrets.js';
 import { updateWeather } from './mood.js';
 import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
+import { WAYS } from '../data/ways.js';
+import { spare, won } from './ways.js';
 import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 
@@ -248,8 +250,9 @@ export class Game {
     this.sound('victory');
     const run = this.hard && finishHard(p, this.zone, this.hard, this.t - this.began), time = run && clockTime(this.t - this.began);
     if (run) { this.tally(this.hard > 1 ? 'mythic' : 'heroic'); if (run.first && this.hard === 1) this.after(5, () => this.ui.msg('Mythisch staat nu open voor deze kerker.', '#ff5ad0')); }
-    this.ui.banner(`${m.name} verslagen!`, run ? `${HARD[this.hard].name} gehaald in ${time}${run.record && !run.first ? ', een nieuw record' : ''}` : this.abyss ? 'De weg omlaag is open' : m.kind === 'schaduwkoning' ? 'Het licht keert terug in Duisterdal' : first && this.zone !== 'schaduw' ? 'Je hebt een zegel van Morvath' : 'Pak je beloning', '#ffcf3e');
-    this.after(1.6, () => this.reward());
+    if (!this.abyss) won(this, m);
+    this.ui.banner(`${m.name} ${m.spared ? 'gespaard' : 'verslagen'}!`, run ? `${HARD[this.hard].name} gehaald in ${time}${run.record && !run.first ? ', een nieuw record' : ''}` : this.abyss ? 'De weg omlaag is open' : m.kind === 'schaduwkoning' ? 'Het licht keert terug in Duisterdal' : first && this.zone !== 'schaduw' ? 'Je hebt een zegel van Morvath' : m.spared ? WAYS[m.kind].spared : 'Pak je beloning', '#ffcf3e');
+    this.after(1.6, () => this.dungeon === D && this.reward());
     if (first) this.after(9, () => this.tip('zwaar', 'Deze kerker kun je nu ook op Heldhaftig spelen, met sterkere vijanden en betere buit. Kies dat aan de poort.'));
     checkReady(this);
     this.changed();
@@ -372,7 +375,7 @@ export class Game {
     this.closeBack();
     const { stage } = this;
     this.world.show(false);
-    const D = (this.dungeon = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: randInt(1, 1e9), zone, ...hidden(this.p, zone, o), ...o }));
+    const D = (this.dungeon = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: randInt(1, 1e9), zone, ...hidden(this.p, zone, o), trick: o.abyss ? null : WAYS[def.boss]?.trick, ...o }));
     this.area = D;
     this.zone = zone;
     this.abyss = o.abyss || 0;
@@ -396,11 +399,13 @@ export class Game {
   closeDungeon() {
     if (!this.dungeon) return false;
     this.clearArea();
+    this.dungeon.trick?.clear(this);
     this.dungeon.remove();
     this.dungeon = null;
     this.abyss = this.hard = 0;
     this.mods = new Set();
     this.key = false;
+    this.carry = null;
     this.area = this.world;
     this.lights.statics = this.world.lights;
     this.world.show(true);
@@ -488,6 +493,7 @@ export class Game {
     if (o.kind === 'shrine') return !(this.shrines[o.id] > this.t);
     if (o.kind === 'wind') return !!this.p.glider && !this.route;
     if (o.kind === 'gate') return !this.dungeon.gate.open && !this.boss;
+    if (o.kind === 'list') return !!this.boss && !this.boss.kneel && this.dungeon.trick.ready(o);
     if (o.kind === 'raadsel') return !this.dungeon.riddle.done && this.dungeon.riddle.logic.phase !== 'speelt';
     if (o.kind === 'leave' || o.kind === 'next') return !this.boss;
     return true;
@@ -499,7 +505,7 @@ export class Game {
       const D = Math.hypot(o.x - me.x, o.z - me.z);
       if (D > o.r || Math.abs(o.y - me.y) > 3 || !this.usable(o)) continue;
       const a = Math.abs(angleDiff(angleTo(me, o), f));
-      if (a > 1.15 && D > 1.3) continue;
+      if (a > 1.15 && D > 1.3 && !o.around) continue;
       const s = D + a * 2;
       if (s < score) { score = s; best = o; }
     }
@@ -533,6 +539,8 @@ export class Game {
       case 'gate': if (this.key) { this.dungeon.opened = true; this.dungeon.setGate(true); this.sound('gate'); } else { this.sound('locked'); this.ui.msg('Het hek zit op slot. De sleutelbewaarder heeft de sleutel.', '#ffcf3e'); } break;
       case 'chest': if (o.locked) { this.sound('locked'); explain(this, this.dungeon.riddle.kind); } else this.openChest(o); break;
       case 'raadsel': this.dungeon.riddle.use(this, o); break;
+      case 'list': this.dungeon.trick.use(this, o); break;
+      case 'spaar': spare(this); break;
       case 'blad': readPage(this, o); break;
       case 'schat': digUp(this); break;
       case 'wind': startRoute(this, o.wind); break;
@@ -698,7 +706,7 @@ export class Game {
     updateArms(this, dt);
     updateMerc(this, dt);
     updateRoute(this, dt);
-    if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.folk.update(dt); updateTown(this, dt); this.world.update(dt, this.t, me, this.night); }
+    if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); this.dungeon.trick?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.folk.update(dt); updateTown(this, dt); this.world.update(dt, this.t, me, this.night); }
     this.findTarget();
 
     for (let i = this.floats.length - 1; i >= 0; i--) if ((this.floats[i].t += dt) > 1.1) this.floats.splice(i, 1);

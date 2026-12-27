@@ -3,6 +3,7 @@ import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TY
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
 import { BAG_STEP, CRAFTS, ELIXIR_POINTS } from '../data/spoils.js';
 import { STORY, ZONES } from '../data/zones.js';
+import { WAYS } from '../data/ways.js';
 import { bonus as townBonus, bountyFactor, sellFactor, smithFactor } from './village.js';
 import { pick, weighted, clamp } from '../core/util.js';
 
@@ -274,7 +275,7 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
     stats: { str: 0, agi: 0, int: 0, vit: 0, def: 0 }, ranks: {}, forms: {},
     gear: { weapon, offhand, helm: null, armor: null, gloves: null, pants: null, boots: null, cape: null, amulet: null, ring: null, ring2: null },
     bag: [], stash: [], potions: { hp: 3, mana: 2 }, food: null,
-    bosses: [], giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
+    bosses: [], ways: {}, giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
     rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
     copied: null, spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null, riddles: {}, pages: [], mercs: {}, hire: null,
     village: { paid: {}, tax: 0, quiz: 0, asked: 0 }, bless: null, sys: SYSTEM,
@@ -315,10 +316,14 @@ function toSystem3(p) {
   return p;
 }
 
-/** Zet een bewaard spel van versie 1 om. De speler kiest daarna een class. */
+/** Wie een eindbaas al versloeg voordat er drie manieren waren, deed dat met kracht. */
+function oldWins(p) { for (const z of p.bosses) if (!p.ways[z]) p.ways[z] = { kracht: 1 }; return p; }
+
+/** Zet een bewaard spel van een oudere versie om. Uit versie 1 kiest de speler daarna nog een class. */
 export function migrate(s) {
   if (s.v === 2) {
     const base = newPlayer(s.cls, s.name), p = { ...base, ...s, stats: { ...base.stats, ...s.stats }, gear: { ...base.gear, weapon: null, offhand: null, ...s.gear }, potions: { ...base.potions, ...s.potions }, quests: { ...base.quests, ...s.quests } };
+    oldWins(p);
     return s.sys >= SYSTEM ? p : toSystem3(p);
   }
   const p = newPlayer('krijger', 'Held');
@@ -329,7 +334,7 @@ export function migrate(s) {
   });
   for (const k of ['weapon', 'helm', 'armor', 'boots', 'ring']) if (s.gear?.[k]) p.gear[k] = fix(s.gear[k]);
   for (const z of p.bosses) if (z === 'weide') p.horse = true;
-  return toSystem3(p);
+  return toSystem3(oldWins(p));
 }
 
 export const skillRank = (p, id) => p.ranks[id] || 0;
@@ -417,6 +422,8 @@ export function derive(p) {
   if (home.standbeeld) add('gold', 10);
   if (home.mand) add('pet', 20);
   if (home.trofeeen) add('elite', p.bosses.length + p.giants.length);
+  // Wat een gespaarde eindbaas je geeft
+  for (const [z, w] of Object.entries(p.ways || {})) if (w.genade) for (const [k, v] of Object.entries(WAYS[ZONES[z].dungeon.boss].gift.bonus)) add(k, v);
 
   const kind = p.gear.weapon?.kind;
   const weapon = WEAPONS[kind] || { ...WEAPONS.zwaard, name: 'Vuisten', range: 2.2, dmg: 0.6 };

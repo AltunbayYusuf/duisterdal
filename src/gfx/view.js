@@ -9,6 +9,7 @@ import { T } from './textures.js';
 import { CLASSES } from '../data/classes.js';
 import { clamp, lerp } from '../core/util.js';
 import { RIDE } from '../game/player.js';
+import { SWAMP_CAP, TORCH } from '../game/tricks.js';
 
 // Houdingen: [x, y, z, draai x, draai y, draai z]. De camera kijkt langs -z, het wapen wijst omhoog.
 const REST = {
@@ -278,12 +279,20 @@ export class View {
     if (st === 'bow') { this.weapon.updateMatrix(); const q = (this.tmp ||= new THREE.Vector3()).set(this.pullX + (a && a.k > a.at ? Math.sin(((a.k - a.at) / (1 - a.at)) * Math.PI) * 0.3 : 0), 0, 0).applyMatrix4(this.weapon.matrix); L = [x + q.x + 0.03, y + q.y - 0.03, z + q.z + 0.05, 0, 0, 0]; } else if (!this.offKind || this.offKind === 'koker') L[1] -= 0.3;
     if (me.cast > 0 && !shield && st !== 'bow') { L[1] = lerp(L[1], -0.24, cast); L[2] -= cast * 0.16; }
     if (me.drink > 0) { me.drink -= dt; const k = Math.sin((1 - Math.max(0, me.drink) / 0.5) * Math.PI); L = [(0.26 - k * 0.14) * (st === 'bow' ? 1 : -1), -0.62 + k * 0.42, -0.5, 0, 0, 0]; this.flask ||= this.makeFlask(); this.flask.visible = true; } else if (this.flask) this.flask.visible = false;
+    // Wat je even draagt voor een list: een fakkel of een stinkzwam
+    const held = g.carry?.kind;
+    if (held !== this.heldKind) {
+      this.heldKind = held;
+      if (this.held) { this.left.remove(this.held); dispose(this.held); this.held = null; }
+      if (held) { this.held = mesh(calm(held === 'fakkel' ? TORCH : SWAMP_CAP, 0.7), false); this.held.scale.setScalar(held === 'fakkel' ? 0.5 : 0.38); this.left.add(this.held); }
+    }
+    if (held && !(me.drink > 0)) { L = [-0.36, -0.36, -0.66, 0, 0, 0]; if (held === 'fakkel') this.held.rotation.set(-0.12 + Math.sin(t * 9) * 0.02, 0, 0.1 + Math.sin(t * 7) * 0.02); }
     L = [lerp(L[0], -0.36, hang), lerp(L[1], -0.25, hang), lerp(L[2], -0.7, hang), L[3], L[4], L[5]];
     L[1] -= this.low * 0.1;
     this.left.position.set(L[0], L[1], L[2]);
     this.off.rotation.set(L[3], L[4], L[5]);
     this.off.position.set(shield ? 0.02 : 0, shield ? 0.06 : this.offKind === 'boek' ? 0.2 : 0, shield ? -0.08 : 0);
-    this.off.visible = !(me.drink > 0) && this.low < 0.5 && hang < 0.5;
+    this.off.visible = !(me.drink > 0) && !held && this.low < 0.5 && hang < 0.5;
     if (this.wing) {
       this.wing.visible = fly > 0.02;
       const v = clamp((me.gs - 6) / 14, 0, 1);

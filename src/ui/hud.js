@@ -6,6 +6,7 @@ import { CLASSES } from '../data/classes.js';
 import { ARMS } from '../data/arms.js';
 import { ZONES } from '../data/zones.js';
 import { ELITE } from '../data/mobs.js';
+import { TRICKS_NEEDED } from '../data/ways.js';
 import { HARD, MODS } from '../data/hard.js';
 import { BLESSINGS } from '../data/village.js';
 import * as R from '../game/rules.js';
@@ -262,6 +263,7 @@ export class Hud {
     put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.room ? `${{ huis: 'Jouw huis', kapel: 'Kapel', school: 'Bibliotheek' }[g.room]} <small>veilig</small>` : g.safe ? `${Math.hypot(me.x, me.z) < 60 ? rankName(p) : 'Kamp'} <small>veilig</small>` : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
     // Zegens, eten en kwalen
     const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
+    if (g.carry) list.unshift([g.carry.name, g.carry.color, g.carry.until - g.t, g.carry.time]);
     if (p.food) list.push([p.food.name, '#ffcf8a', p.food.until - p.time, p.food.time || 900]);
     if (p.rest) list.push(['Uitgerust', '#bcd4ff', p.rest.until - p.time, p.rest.time]);
     if (p.bless) list.push([p.bless.name, BLESSINGS[p.bless.id].color, p.bless.until - p.time, p.bless.time]);
@@ -297,7 +299,8 @@ export class Hud {
     this.bossGhost = Math.max(v, (this.bossGhost ?? 1) - dt * 0.12);
     // Bij elk streepje begint een nieuwe fase: twee bij een eindbaas, één bij een reus
     const n = b.giant ? 2 : 3;
-    put($('bossname'), 'html', `${escapeHtml(b.name)} <small>level ${b.level}, fase ${b.phase} van ${n}</small>`);
+    const note = b.kneel ? `<small class="beg">smeekt om genade, nog ${Math.max(0, Math.ceil(b.kneel.until - this.g.t))}</small>` : `<small>level ${b.level}, fase ${b.phase} van ${n}${b.tricks ? `, list ${b.tricks >= TRICKS_NEEDED ? 'gelukt' : `${b.tricks} van ${TRICKS_NEEDED}`}` : ''}</small>`;
+    put($('bossname'), 'html', `${escapeHtml(b.name)} ${note}`);
     el.querySelectorAll('s').forEach((s, i) => { put(s, 'hidden', i > n - 2); put(s, '--at', `${((i + 1) / n) * 100}%`); });
     put(bar, '--v', v.toFixed(4));
     put(bar, '--g', this.bossGhost.toFixed(4));

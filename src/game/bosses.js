@@ -2,8 +2,9 @@
 import { angleDiff, angleTo, clamp, dist, pick, rand } from '../core/util.js';
 import { hurtPlayer, afflict } from './combat.js';
 import { danger, pool, wave, fire, fallingRock } from './shots.js';
-import { walk, turn, swing, blinkTo, shootAt, walkStraight } from './mobs.js';
+import { walk, turn, swing, blinkTo, jumpTo, shootAt, walkStraight } from './mobs.js';
 import { helper, roomTick } from './bossroom.js';
+import { forget, kneeling } from './ways.js';
 
 /** Begin een actie die `dur` tellen duurt; tick(dt, t) mag true geven om eerder te stoppen. */
 const act = (m, dur, tick) => { m.act = { t: 0, dur, tick }; };
@@ -144,7 +145,43 @@ const SPECIALS = {
       const D = dist(m, g.me);
       if (D < 13 && Math.abs(angleDiff(angleTo(m, g.me), m.yaw)) < 0.5) { next = t + 0.4; hurtPlayer(g, m.dmg * 0.42, m.level, { kind: 'area', from: m, hit: 'burn' }); }
     });
+    m.act.mouth = true;
     m.act.end = () => { m.breath = 0; };
+  },
+  /** Slibora spert haar bek open en zuigt je naar zich toe. Gooi er iets in, of ren weg. */
+  hap(g, m) {
+    m.yaw = angleTo(m, g.me);
+    g.sound('frog', m);
+    act(m, 3.1, (dt, t) => {
+      const { me } = g, D = dist(m, me), a = angleTo(me, m), s = Math.sin(m.yaw), c = Math.cos(m.yaw);
+      m.breath = t < 2.55 ? Math.min(1, t * 2.4) : 0;
+      m.act.mouth = t > 0.35 && t < 2.55;
+      if (t < 2.55) {
+        turn(m, angleTo(m, me), dt * 1.5);
+        if (t > 0.5 && D < 15 && D > m.r + 1) g.area.space.move(me, Math.sin(a) * 3.9 * dt, Math.cos(a) * 3.9 * dt, 0.6);
+        const r = rand(3, 9), q = m.yaw + rand(-0.6, 0.6), x = m.x + Math.sin(q) * r, z = m.z + Math.cos(q) * r;
+        g.particles.burst(x, rand(0.4, 2.2), z, { n: 2, color: ['#d8f0c8', '#ffffff', '#b8e05a'], speed: 0.2, up: 0, size: 0.09, life: 0.5, gravity: 0, glow: 1.4, dir: [-Math.sin(q) * r * 1.8, 0.4, -Math.cos(q) * r * 1.8] });
+        if (Math.random() < dt * 5) g.sound('whoosh', m);
+      } else if (!m.act.bit) {
+        m.act.bit = true;
+        g.sound('thud', m);
+        g.shake(0.4);
+        if (D < m.r + 2.4 && Math.abs(angleDiff(angleTo(m, me), m.yaw)) < 1) hurtPlayer(g, m.dmg * 1.8, m.level, { from: m, kind: 'area', hit: m.hit });
+        g.particles.burst(m.x + s * m.r, m.base + 0.8, m.z + c * m.r, { n: 16, color: ['#b8e05a', '#d8f0c8'], speed: 3, up: 1.5, size: 0.14, life: 0.5 });
+      }
+    });
+    m.act.end = () => { m.breath = 0; };
+    g.tip('hap', 'Slibora zuigt je naar haar bek! Ren weg, of gooi er iets in wat ze niet lust.');
+  },
+  /** Morvath gaat ver van je af staan en gooit een zwarte zon. Zolang die vliegt, wacht hij af. */
+  zon(g, m) {
+    const k = g.dungeon.trick, { space } = g.area, sees = (q) => space.sees(q.x, 1.6, q.z, g.hero.x, 1.6, g.hero.z);
+    const far = [[0, 0], [0, 5], [0, -5], [5, 0], [-5, 0]].map(([u, v]) => k.P(u, v)).filter(sees).sort((a, b) => dist(b, g.hero) - dist(a, g.hero))[0];
+    if (far && dist(far, g.hero) > dist(m, g.hero) + 1) jumpTo(g, m, far.x, far.z);
+    swing(m, 1.7, () => k.own.cast(k, g, m), 'shot');
+    act(m, 18, (dt, t) => { turn(m, angleTo(m, g.hero), dt * 3); return t > 1.5 && !k.orb; });
+    m.act.end = () => { m.cd.special = rand(1.4, 2.6); };
+    g.tip('zon', 'Een zwarte zon! Haal uit op het moment dat hij vlak bij je is, dan vliegt hij terug.');
   },
   meteors(g, m) {
     swing(m, 1.3, () => {}, 'shot');
@@ -180,8 +217,9 @@ export function bossThink(g, m, dt, D) {
     return;
   }
   // Te ver weg of je bent dood: terug naar zijn plek en weer heel.
-  if (me.dead || (m.giant && (dist(m, m.home) > 58 || D > 55 || g.safe))) { stop(m); m.awake = false; m.phase2 = m.told = false; m.phase = 1; m.goal = { ...m.home }; cd.move = 12; if (g.boss === m) g.boss = null; return; }
+  if (me.dead || (m.giant && (dist(m, m.home) > 58 || D > 55 || g.safe))) { stop(m); forget(g, m); m.awake = false; m.phase2 = m.told = false; m.phase = 1; m.goal = { ...m.home }; cd.move = 12; if (g.boss === m) g.boss = null; return; }
 
+  if (m.kneel) return kneeling(g, m, dt);
   roomTick(g, m, dt);
   if (m.act) {
     const a = m.act;
@@ -197,7 +235,7 @@ export function bossThink(g, m, dt, D) {
   if (cd.special === undefined) cd.special = 3;
   if (cd.special <= 0) {
     const list = [...m.def.specials, ...(m.phase2 ? m.def.phase2 || [] : [])].filter((s) => s !== m.last);
-    m.last = pick(list);
+    m.last = (!m.giant && g.dungeon?.trick?.special()) || pick(list);
     SPECIALS[m.last](g, m);
     cd.special = (m.phase > 2 ? rand(1.1, 2) : m.phase2 ? rand(1.6, 2.8) : rand(2.6, 4)) + (m.act?.dur || 0);
     return;
