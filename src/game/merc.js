@@ -7,6 +7,7 @@ import { makeModel } from '../gfx/models.js';
 import { dispose } from '../gfx/build.js';
 import { flash } from '../gfx/material.js';
 import { TS } from '../world/dungeon.js';
+import { landing, toward } from './steps.js';
 import { HOME } from '../isles/index.js';
 import { angleDiff, angleTo, clamp, dist, pick, rand } from '../core/util.js';
 import { addBond, addDays, giftFor, hirePrice, isOpen, known, mercStats, roomFor } from './hire.js';
@@ -147,7 +148,7 @@ function chat(g, a, dt) {
   if (g.boss && a.boss !== g.boss) { a.boss = g.boss; g.after(1.8, () => say(g, 'boss', true)); }
   if (D) {
     const w = D.breakables.find((b) => b.type === 'muur'), { riddle } = D;
-    if (w && !a.told.has(w) && dist(w, a) < 8 && g.area.space.sees(a.x, a.y + 1.4, a.z, w.x + w.nx * 0.6, 1.4, w.z + w.nz * 0.6)) { a.told.add(w); say(g, 'wall', true); }
+    if (w && !a.told.has(w) && dist(w, a) < 8 && g.area.space.sees(a.x, a.y + 1.4, a.z, w.x + w.nx * 0.6, w.y + 1.4, w.z + w.nz * 0.6)) { a.told.add(w); say(g, 'wall', true); }
     if (riddle && !riddle.done && !a.told.has(riddle) && D.roomAt(me.x, me.z) === riddle.room) { a.told.add(riddle); g.after(4, () => say(g, 'riddle')); }
   } else if (g.zone !== a.zone) {
     a.zone = g.zone;
@@ -232,9 +233,10 @@ function track(g) {
   if (last && dist(last, me) > 6) t.length = 0;
   if (me.grounded && (!last || dist(last, me) > 0.9)) { t.push({ x: me.x, y: me.y, z: me.z }); if (t.length > 60) t.shift(); }
 }
-/** Recht op je af als dat kan, en anders langs het verste stuk van je spoor waar hij zo naartoe kan. */
+/** Recht op je af als dat kan, en anders langs het verste stuk van je spoor waar hij zo naartoe kan. In een kerker kent hij de weg. */
 function route(g, a) {
   const { me, trail } = g, { space } = g.area;
+  if (g.dungeon) return g.dungeon.paths.lead(a, me, 0.4);
   // Links en rechts van hem moet er plaats zijn, anders blijft hij aan elke hoek haken
   const fits = (q) => {
     const D = dist(q, a), w = 0.3 / (D || 1), sx = (q.z - a.z) * w, sz = (a.x - q.x) * w;
@@ -361,11 +363,11 @@ const SPECIAL = {
   },
   linde(g) { if (Math.random() < 0.35) say(g, 'fight'); return 14; },
   snik(g, a, m) {
-    const x = m.x - Math.sin(m.yaw) * (m.r + 0.8), z = m.z - Math.cos(m.yaw) * (m.r + 0.8);
-    if (dist(a, m) > 9 || !g.area.space.free(x, z, a.r, m.base) || (g.dungeon && !g.dungeon.open(x, z))) return 0;
+    const x = m.x - Math.sin(m.yaw) * (m.r + 0.8), z = m.z - Math.cos(m.yaw) * (m.r + 0.8), y = dist(a, m) > 9 ? null : landing(g, x, z, a.r, m.base);
+    if (y === null) return 0;
     const puff = () => g.particles.burst(a.x, a.y + 0.6, a.z, { n: 12, color: ['#5a4a8a', '#9be05a'], speed: 2, up: 1, size: 0.12, life: 0.5, gravity: 0 });
     puff();
-    a.x = x; a.z = z; a.y = m.base;
+    a.x = x; a.z = z; a.y = y;
     a.yaw = angleTo(a, m);
     puff();
     swing(a, 0.4, () => { if (alive(m)) { hurtMob(g, m, a.d.dps * 2.4, { kind: 'ally', knock: 1, from: a }); afflict(g, m, 'poison', 4, a.d.dps * 0.2); } });
@@ -430,7 +432,7 @@ function act(g, a, dt) {
   if (m && dist(a, me) < 19) {
     const { near = 0, far } = a.M, D = dist(a, m), reach = far || m.r + 1.35;
     if (a.act <= 0 && !a.swing) a.act = SPECIAL[a.id](g, a, m) || 1;
-    if (D > reach) step(g, a, angleTo(a, m), Math.min(pace, 7.5), dt);
+    if (D > reach) step(g, a, toward(g, a, m, 0.4), Math.min(pace, 7.5), dt);
     else {
       if (D < near && !a.swing) step(g, a, angleTo(m, a), 4.6, dt, false);
       aside(g, a, m, dt);
@@ -440,7 +442,7 @@ function act(g, a, dt) {
     return;
   }
   // Snik raapt op wat er ligt
-  if (a.id === 'snik') { const c = g.drops.find((e) => e.type !== 'item' && e.t > 0.6 && dist(e, a) < 9 && dist(e, me) < 14); if (c) { if (dist(a, c) < 0.8) { if (g.pickup(c) !== false) removeDrop(g, c); } else step(g, a, angleTo(a, c), 7.5, dt); return; } }
+  if (a.id === 'snik') { const c = g.drops.find((e) => e.type !== 'item' && e.t > 0.6 && dist(e, a) < 9 && dist(e, me) < 14); if (c) { if (dist(a, c) < 0.8) { if (g.pickup(c) !== false) removeDrop(g, c); } else step(g, a, toward(g, a, c, 0.4), 7.5, dt); return; } }
   if (g.indoors) return; // in jouw huis is het klein: hij wacht buiten
   const q = a.way || me, D = dist(a, me), want = q === me ? 2.6 : 0.3;
   if (D < 0.95 && !g.fish) step(g, a, D > 0.05 ? angleTo(me, a) : me.yaw, 2.5, dt, false); // even opzij

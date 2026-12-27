@@ -119,6 +119,7 @@ export class Builder {
     g.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2));
     g.setAttribute('aMat', new THREE.Float32BufferAttribute(l.mat, 3));
+    if (l.light) g.setAttribute('aLight', new THREE.BufferAttribute(l.light, 3)); // vooraf uitgerekend, zie world/lightmap.js
     g.setIndex(l.size > 65535 ? new THREE.Uint32BufferAttribute(l.idx, 1) : new THREE.Uint16BufferAttribute(l.idx, 1));
     return g;
   }

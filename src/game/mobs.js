@@ -10,6 +10,7 @@ import { hurtPlayer, killMob, tickStatus, has, afflict } from './combat.js';
 import { fire, danger, pool } from './shots.js';
 import { bossThink, stopBoss } from './bosses.js';
 import { updateDoom } from './forms.js';
+import { landing, toward } from './steps.js';
 
 const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25);
 const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth, treant: () => '#6a9a3a', spider: () => '#7ab83a', eye: () => '#b05cff', worm: () => '#8a5a2a', flyer: () => '#a8b83a' };
@@ -26,7 +27,7 @@ export function makeMob(g, kind, x, z, o = {}) {
   const m = {
     kind, def, ai: def.ai || {}, level, elite, boss, phase: 1, giant: giant ? kind : null, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
     name: elite ? `${elite.map((e, i) => (i ? e.name.toLowerCase() : e.name)).join(' ')} ${def.name}` : def.name,
-    x, z, base: 0, y: 0, hov: 0, r: rig.radius, h: rig.height, rig, yaw: rand(0, 6.28), kx: 0, kz: 0,
+    x, z, base: 0, y: 0, hov: 0, over: !!def.ai?.fly, r: rig.radius, fit: g.dungeon && !boss ? Math.min(rig.radius, 0.6) : undefined, h: rig.height, rig, yaw: rand(0, 6.28), kx: 0, kz: 0,
     maxHp: Math.round(s.maxHp * mul('hp') * H.hp), dmg: s.dmg * mul('dmg') * H.dmg, xp: (boss ? plain.xp * R.BOSS_REWARD * (giant ? 0.8 : 1) : o.minion ? 0 : s.xp) * H.reward, gold: (boss ? plain.gold * R.BOSS_REWARD : s.gold) * H.reward,
     speed: def.speed * mul('speed') * (g.mods?.has('snel') && !boss ? 1.25 : 1), range: def.range * (elite ? 1.12 : 1), hit: def.ai?.hit || def.hit || elite?.find((e) => e.hit)?.hit || (g.mods?.has('vorst') ? 'slow' : undefined),
     st: {}, cd: { atk: rand(0.2, 1), shot: rand(0.6, 2), move: rand(1, 4), alt: rand(2, 5) }, walk: 0, move: 0, t: rand(0, 9), home: { x, z }, look: rand(0, 0.4),
@@ -34,6 +35,7 @@ export function makeMob(g, kind, x, z, o = {}) {
   };
   m.hp = m.maxHp;
   m.base = o.y ?? g.area.floor(x, z, 1e9);
+  m.home.y = m.base;
   m.y = m.base + (m.ai.fly || 0);
   m.hov = m.ai.fly || 0;
   if (elite) { m.skin = tinted(elite[0].color, 0.2); m.halo = elite[0].color; }
@@ -69,16 +71,24 @@ function bad(g, m, x, z) {
 export function walk(g, m, ang, speed, dt, face = true) {
   const slow = has(g, m, 'slow') ? 0.55 : 1, s = speed * slow * dt;
   if (m.sideT > 0) { m.sideT -= dt; ang += m.side * 1.2; }
-  const sx = Math.sin(ang), cz = Math.cos(ang), fly = m.hov > 0.4;
+  const sx = Math.sin(ang), cz = Math.cos(ang), fly = m.hov > 0.4, up = rise(g, m, sx, cz);
   if (!fly && bad(g, m, m.x + sx * 1.1, m.z + cz * 1.1) && !bad(g, m, m.x, m.z)) { if (!(m.sideT > 0)) { m.side = Math.random() < 0.5 ? 1 : -1; m.sideT = 0.9; } m.move = 0; return false; }
   const x = m.x, z = m.z;
   g.area.space.move(m, sx * s, cz * s, m.boss ? 1.6 : 1.1);
   const went = Math.hypot(m.x - x, m.z - z);
-  if (went < s * 0.45 && !(m.sideT > 0)) { m.side = Math.random() < 0.5 ? 1 : -1; m.sideT = rand(0.5, 1.1); }
+  if (went < s * 0.45 && !(m.sideT > 0) && !up) { m.side = Math.random() < 0.5 ? 1 : -1; m.sideT = rand(0.5, 1.1); }
   m.walk += went / Math.max(0.7, m.rig.scale);
   m.move = Math.min(1.4, speed / Math.max(1, m.def.speed));
   if (face) turn(m, ang, dt * 9);
   return went > s * 0.45;
+}
+/** Wie vliegt, stijgt in een kerker al vóór een rand of een balkon. Geeft terug of hij nog moet stijgen. */
+function rise(g, m, sx, cz) {
+  const D = g.dungeon, x = m.x + sx * (m.r + 1.1), z = m.z + cz * (m.r + 1.1);
+  if (!D || !m.over || !(D.open(x, z) || D.deep(x, z))) return false;
+  m.lift = D.floor(x, z, m.base + 1);
+  m.liftT = 0.3;
+  return m.lift > m.y + 1;
 }
 export const turn = (m, ang, k) => { m.yaw += clamp(angleDiff(ang, m.yaw), -k, k); };
 
@@ -126,7 +136,7 @@ export function jumpTo(g, m, x, z, y = g.area.floor(x, z, m.base + 2)) {
 export function blinkTo(g, m, ang, r) {
   for (let i = 0; i < 9; i++) {
     const a = ang + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5, x = g.me.x + Math.sin(a) * r, z = g.me.z + Math.cos(a) * r, y = g.area.floor(x, z, g.me.y + 2);
-    if (Math.abs(y - g.me.y) > 3 || !g.area.space.free(x, z, m.r + 0.1, y) || (!g.dungeon && bad(g, m, x, z)) || (g.dungeon && !g.dungeon.open(x, z))) continue;
+    if (Math.abs(y - g.me.y) > (r < 3 ? 1.2 : 3) || !g.area.space.free(x, z, m.r + 0.1, y) || (!g.dungeon && bad(g, m, x, z)) || (g.dungeon && !g.dungeon.open(x, z))) continue;
     jumpTo(g, m, x, z, y);
     return true;
   }
@@ -152,19 +162,19 @@ function special(g, m, dt, D) {
     if (a.t < a.wind) { turn(m, a.ang, dt * 12); return true; }
     m.leap = Math.sin(k * Math.PI) * a.high;
     m.x = a.x0 + (a.x - a.x0) * k; m.z = a.z0 + (a.z - a.z0) * k;
-    if (k >= 1) { m.leap = 0; m.act = null; m.cd.atk = 0.5; if (!a.slam && D < m.range + 0.4 && me.y - m.base < 1) hurtPlayer(g, m.dmg * 1.1, m.level, { from: m, kind: 'melee', hit: m.hit }); }
+    if (k >= 1) { m.leap = 0; m.act = null; m.cd.atk = 0.5; if (!a.slam && D < m.range + 0.4 && Math.abs(me.y - m.base) < 1.2) hurtPlayer(g, m.dmg * 1.1, m.level, { from: m, kind: 'melee', hit: m.hit }); }
     return true;
   }
   if (a.kind === 'fuse') {
     m.fuse = a.t;
-    if (a.t >= a.time) { g.fx.boom(m.x, m.base, m.z, a.r, m.def.model.skin); g.sound('boom', m); g.shake(0.4); if (dist(m, me) < a.r + 0.3) hurtPlayer(g, m.dmg * 1.5, m.level, { kind: 'area', from: m, hit: m.hit }); killMob(g, m); m.deadT = 9; }
+    if (a.t >= a.time) { g.fx.boom(m.x, m.base, m.z, a.r, m.def.model.skin); g.sound('boom', m); g.shake(0.4); if (dist(m, me) < a.r + 0.3 && Math.abs(me.y - m.base) < 2.6) hurtPlayer(g, m.dmg * 1.5, m.level, { kind: 'area', from: m, hit: m.hit }); killMob(g, m); m.deadT = 9; }
     return true;
   }
   if (a.kind === 'burrow') {
     m.buried = a.t > 0.35 && a.t < a.time;
     m.dig = a.t < a.time ? Math.min(1, a.t / 0.5) : Math.max(0, 1 - (a.t - a.time) / 0.3);
     if (a.t < a.time) {
-      if (a.t > 0.4 && a.t < a.time - 0.75) { walk(g, m, angleTo(m, me), 8.5, dt); a.x = m.x; a.z = m.z; if (dist(m, me) < 1.2) a.time = Math.min(a.time, a.t + 0.75); }
+      if (a.t > 0.4 && a.t < a.time - 0.75) { walk(g, m, toward(g, m, me), 8.5, dt); a.x = m.x; a.z = m.z; if (dist(m, me) < 1.2 && Math.abs(me.y - m.base) < 2) a.time = Math.min(a.time, a.t + 0.75); }
       else if (!a.mark && a.t >= a.time - 0.75) { a.mark = true; danger(g, { shape: 'circle', x: m.x, z: m.z, y: m.base, r: 2.3, time: 0.75, dmg: m.dmg * 1.3, level: m.level, color: '#ffb05a', from: m, cancel: () => m.dead }); }
       if (Math.random() < 0.8) g.particles.burst(m.x, m.base + 0.1, m.z, { n: 3, color: ['#d8b878', '#b89858'], speed: 1.8, up: 2.6, size: 0.17, life: 0.6, spread: 0.6 });
     } else if (a.t > a.time + 0.4) { m.act = null; m.buried = false; m.dig = 0; m.cd.alt = rand(5, 8); m.cd.atk = 0.3; }
@@ -175,7 +185,7 @@ function special(g, m, dt, D) {
     m.hov = m.ai.fly * Math.abs(1 - 2 * Math.min(1, k)) ** 1.4 + 0.35;
     m.dive = k < 0.5 ? 1 : 0;
     walkStraight(g, m, a.ang, 13 * dt);
-    if (!a.hit && D < 1.3 && k > 0.25) { a.hit = true; hurtPlayer(g, m.dmg * 1.15, m.level, { from: m, kind: 'melee', hit: m.hit }); }
+    if (!a.hit && D < 1.3 && k > 0.25 && Math.abs(me.y - m.base) < 2.2) { a.hit = true; hurtPlayer(g, m.dmg * 1.15, m.level, { from: m, kind: 'melee', hit: m.hit }); }
     if (k >= 1) { m.act = null; m.dive = 0; m.cd.alt = rand(2.4, 4); }
     return true;
   }
@@ -212,8 +222,8 @@ export function walkStraight(g, m, ang, s) {
 /** Kiest of er iets bijzonders gebeurt in plaats van gewoon aanvallen. */
 function trySpecial(g, m, D) {
   const { ai, cd } = m, { me } = g, ang = angleTo(m, me), level = Math.abs(me.y - m.base) < 1.6;
-  if (ai.explode && D < m.range + 0.6) { m.act = { kind: 'fuse', t: 0, time: 0.95, r: ai.explode }; danger(g, { shape: 'circle', x: m.x, z: m.z, y: m.base, r: ai.explode, time: 0.95, dmg: 0, level: 1, color: '#ff5a2e', cancel: () => m.dead && m.deadT < 9 }); g.sound('fuse', m); return true; }
-  if (ai.charge && cd.alt <= 0 && D > 4.5 && D < 15 && level) {
+  if (ai.explode && D < m.range + 0.6 && Math.abs(me.y - m.base) < 2.4) { m.act = { kind: 'fuse', t: 0, time: 0.95, r: ai.explode }; danger(g, { shape: 'circle', x: m.x, z: m.z, y: m.base, r: ai.explode, time: 0.95, dmg: 0, level: 1, color: '#ff5a2e', cancel: () => m.dead && m.deadT < 9 }); g.sound('fuse', m); return true; }
+  if (ai.charge && cd.alt <= 0 && D > 4.5 && D < 15 && level && (!g.dungeon || g.dungeon.paths.straight(m.x, m.z, me.x, me.z, 0.4))) { // niet door een kuil heen
     m.act = { kind: 'charge', t: 0, wind: 0.75, ang, speed: ai.charge.speed, time: ai.charge.time };
     danger(g, { shape: 'line', x: m.x, z: m.z, y: m.base, len: ai.charge.speed * ai.charge.time + 1, w: m.r * 2 + 0.6, angle: ang, time: 0.75, dmg: 0, level: 1, color: '#ff8a3a', cancel: () => m.dead || !m.act });
     cd.alt = ai.charge.cd * rand(0.9, 1.4); g.sound(m.def.sound, m); return true;
@@ -227,7 +237,7 @@ function trySpecial(g, m, D) {
     }
   }
   if (ai.burrow && cd.alt <= 0 && D > 3.5 && D < 22) { m.act = { kind: 'burrow', t: 0, time: 3.4 }; g.sound('dig', m); return true; }
-  if (ai.swoop && cd.alt <= 0 && D > 3 && D < 12) { m.act = { kind: 'swoop', t: 0, time: 1, ang }; g.sound(m.def.sound, m); return true; }
+  if (ai.swoop && cd.alt <= 0 && D > 3 && D < 12 && (!g.dungeon || level)) { m.act = { kind: 'swoop', t: 0, time: 1, ang }; g.sound(m.def.sound, m); return true; }
   if (ai.blink && cd.alt <= 0 && (ai.behind ? D > 2.5 && D < 14 : D < 5)) { cd.alt = rand(4.5, 7); if (blinkTo(g, m, ai.behind ? me.yaw : rand(0, 6.28), ai.behind ? 1.7 : 10)) { cd.atk = 0.35; return true; } }
   if (ai.lure && cd.alt <= 0 && D > 4 && D < 16 && me === g.hero && seesMe(g, m)) { m.act = { kind: 'zing', t: 0, time: 2.6, hp: m.hp - m.maxHp * 0.1 }; g.sound('zang', m); g.tip('sirene', 'Een sirene zingt en trekt je naar zich toe. Loop weg van het lied, of raak haar hard, dan stopt ze.'); return true; }
   if (ai.dodge && me.atk && me.atk.k < 0.35 && D < 4 && cd.alt <= 0) { cd.alt = rand(1.6, 3); m.act = { kind: 'side', t: 0, ang: ang + (Math.random() < 0.5 ? 1.9 : -1.9) }; return true; }
@@ -243,7 +253,7 @@ function trySpecial(g, m, D) {
   }
   if (ai.summon && cd.alt <= 0 && g.mobs.filter((n) => n.owner === m && !n.dead).length < 3) {
     cd.alt = rand(8, 12);
-    swing(m, 1.3, () => { for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), x = m.x + Math.sin(a) * 2.2, z = m.z + Math.cos(a) * 2.2; if (!g.area.space.free(x, z, 0.5, m.base)) continue; const c = makeMob(g, ai.summon, x, z, { level: Math.max(1, m.level - 2), minion: true, awake: true, room: m.room, tiny: true }); c.owner = m; puff(g, c, ['#7aff9a', '#2a4a3a']); } g.sound('summon', m); }, 'shot');
+    swing(m, 1.3, () => { for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), x = m.x + Math.sin(a) * 2.2, z = m.z + Math.cos(a) * 2.2; if (landing(g, x, z, 0.5, m.base) === null) continue; const c = makeMob(g, ai.summon, x, z, { level: Math.max(1, m.level - 2), minion: true, awake: true, room: m.room, tiny: true }); c.owner = m; puff(g, c, ['#7aff9a', '#2a4a3a']); } g.sound('summon', m); }, 'shot');
     return true;
   }
   return false;
@@ -268,7 +278,7 @@ function think(g, m, dt) {
     }
     // Rondscharrelen
     if (cd.move <= 0) { cd.move = rand(2.5, 6); const a = rand(0, 6.28), r = rand(0, m.camp ? m.camp.r : 7); m.goal = Math.random() < 0.7 ? { x: m.home.x + Math.sin(a) * r, z: m.home.z + Math.cos(a) * r } : null; }
-    if (m.goal && dist(m, m.goal) > 0.6) walk(g, m, angleTo(m, m.goal), m.def.speed * 0.38, dt); else { m.goal = null; m.move *= 0.8; }
+    if (m.goal && dist(m, m.goal) > 0.6) walk(g, m, toward(g, m, m.goal), m.def.speed * 0.38, dt); else { m.goal = null; m.move *= 0.8; }
     if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.08 * dt);
     return;
   }
@@ -277,7 +287,7 @@ function think(g, m, dt) {
 
   if (special(g, m, dt, D)) return;
   m.dive = 0;
-  const ang = angleTo(m, me);
+  const ang = angleTo(m, me), near = Math.abs(me.y - m.base) < (g.dungeon ? Math.min(2, m.h + 0.6) : m.h + 1);
 
   if (m.atk) {
     if (m.atk.t < m.atk.dur * 0.55) turn(m, ang, dt * 5);
@@ -301,7 +311,7 @@ function think(g, m, dt) {
     if (m.look <= 0) { m.look = 0.25; m.sees = D < 26 && seesMe(g, m); }
     const want = m.range * 0.72;
     if (m.sees && cd.shot <= 0 && D < m.range + 3) { turn(m, ang, 9); shoot(g, m); return; }
-    if (!m.sees || D > want + 2.5) walk(g, m, ang, m.speed, dt);
+    if (!m.sees || D > want + 2.5) walk(g, m, toward(g, m, me), m.speed, dt);
     else if (D < 5.5) { walk(g, m, ang + Math.PI, m.speed * 0.85, dt, false); turn(m, ang, dt * 8); }
     else { if (cd.move <= 0) { cd.move = rand(1.2, 2.6); m.strafe = pick([-1, 0, 1]); } if (m.strafe) { walk(g, m, ang + (m.strafe * Math.PI) / 2, m.speed * 0.45, dt, false); } else m.move *= 0.8; turn(m, ang, dt * 8); }
     return;
@@ -309,18 +319,18 @@ function think(g, m, dt) {
 
   // Dichtbij vechten: op je af, of eromheen draaien tot er een plek vrij is.
   const busy = g.mobs.reduce((n, o) => n + (o !== m && o.atk?.kind === 'melee' ? 1 : 0), 0), reach = m.range + 0.1, hop = m.ai.hop;
-  if (D < reach && Math.abs(me.y - m.base) < m.h + 1) {
+  if (D < reach && near) {
     turn(m, ang, dt * 8);
     if (cd.atk <= 0 && busy < SLOTS && Math.abs(angleDiff(ang, m.yaw)) < 0.7) { melee(g, m); if (Math.random() < 0.25) g.sound(m.def.sound, m); } else if (busy >= SLOTS) walk(g, m, ang + 1.7 * (m.t % 2 > 1 ? 1 : -1), m.speed * 0.4, dt, false);
     else m.move *= 0.8;
     return;
   }
   if (m.ai.fly) m.hov += ((D < 4 ? Math.min(m.ai.fly, 0.75) : m.ai.fly) - m.hov) * Math.min(1, dt * 3);
-  if (busy >= SLOTS && D < reach + 2.6) { walk(g, m, ang + 1.4 * (m.t % 2 > 1 ? 1 : -1), m.speed * 0.5, dt, false); turn(m, ang, dt * 8); return; }
-  if (hop) { m.hopT = ((m.hopT || 0) + dt * 1.7) % 1; if (m.hopT < 0.62) walk(g, m, ang, m.speed * 1.7, dt); else m.move = 0; return; }
+  if (busy >= SLOTS && D < reach + 2.6 && near) { walk(g, m, ang + 1.4 * (m.t % 2 > 1 ? 1 : -1), m.speed * 0.5, dt, false); turn(m, ang, dt * 8); return; }
+  if (hop) { m.hopT = ((m.hopT || 0) + dt * 1.7) % 1; if (m.hopT < 0.62) walk(g, m, toward(g, m, me), m.speed * 1.7, dt); else m.move = 0; return; }
   // Een roedel komt van meerdere kanten.
   const flank = m.ai.pack && D > 5 ? Math.sin(m.t) * 0.55 : 0;
-  walk(g, m, ang + flank, m.speed, dt);
+  walk(g, m, toward(g, m, me) + (g.dungeon && m.lead !== me ? 0 : flank), m.speed, dt);
 }
 
 /** Maakt een vijand alert, en zijn vrienden in de buurt ook. */
@@ -373,8 +383,8 @@ export function updateMob(g, m, dt) {
   if (m.dead) return;
 
   // Hoogte: over de grond of zwevend
-  const f = g.area.floor(m.x, m.z, m.base + 1.3);
-  m.base += clamp(f - m.base, -14 * dt, 9 * dt);
+  const wing = g.dungeon && m.over, f = Math.max(g.area.floor(m.x, m.z, m.base + 1.3), (m.liftT -= dt) > 0 ? m.lift : -1e9);
+  m.base += clamp(f - m.base, (wing ? -5 : -14) * dt, (wing ? 6 : 9) * dt);
   m.y = m.base + m.hov + (m.leap || 0);
   if (m.elite?.some((e) => e.aura) && D < 2.6 && !g.safe) { m.auraT = (m.auraT || 0) + dt; if (m.auraT > 0.8) { m.auraT = 0; hurtPlayer(g, m.dmg * 0.16, m.level, { kind: 'dot', from: m }); } }
 

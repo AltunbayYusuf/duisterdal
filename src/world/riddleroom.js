@@ -20,13 +20,15 @@ export class RiddleRoom extends RoomKit {
     const [ax, az] = away;
     this[{ tegels: 'plates', pad: 'plates' }[kind] || kind]();
     for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      this.fixed.push([0.9, 5, 0.9, u * 6.1, 2.5, -v * 6.1, shade(this.stone, 1.2), T.RUNE], [1.2, 0.4, 1.2, u * 6.1, 0.2, -v * 6.1, D.theme.trim, D.theme.trimT]);
+      const p = this.P(u * 6.05, v * 6.05);
+      D.column(p.x, this.y, p.z, room.up - 0.5, D.look(room.floor), 0.9);
+      D.deco.parts([[0.96, 1.6, 0.96, p.x, this.y + 1.8, p.z, D.theme.torch, T.RUNE, { glow: 0.16 }]]);
       this.solid(u * 6.1, v * 6.1, 0.62, 5);
     }
     for (const u of [-1, 1]) {
       const a = this.P(u * 3.4, -6.63), b = this.P(u * 6.63, 4.6);
-      D.torch(D.deco, a.x, a.z, -ax, -az, 2.4);
-      if (kind !== 'vuur') D.torch(D.deco, b.x, b.z, u * this.rx, u * this.rz, 2.4);
+      D.torch(D.deco, a.x, a.z, -ax, -az, this.y + 2.4);
+      if (kind !== 'vuur') D.torch(D.deco, b.x, b.z, u * this.rx, u * this.rz, this.y + 2.4);
     }
     this.cage();
     this.bakeFixed();
@@ -43,8 +45,8 @@ export class RiddleRoom extends RoomKit {
     p.push([0.4, 0.46, 0.14, 0, 1.12, 0.92, '#ffcf3e', T.METAL, { glow: 0.3 }], [0.1, 0.16, 0.06, 0, 1.1, 1, '#2a2018']);
     this.bars = this.put(mesh(p), 0, 0, CAGE);
     const at = this.P(0, CAGE);
-    this.body = this.D.space.add({ ...at, hw: 1.15, hd: 0.95, rot: this.yaw, top: 2.3 });
-    this.chest = this.D.addChest(at.x, at.z, this.yaw, 'goud', `r${this.room.id}`, { locked: true, rich: 1.7, label: 'De kist zit achter tralies' });
+    this.body = this.D.space.add({ ...at, hw: 1.15, hd: 0.95, rot: this.yaw, top: this.y + 2.3 });
+    this.chest = this.D.addChest(at.x, at.z, this.yaw, 'goud', `r${this.room.id}`, { locked: true, rich: 1.7, label: 'De kist zit achter tralies' }, this.y);
   }
 
   // ---------- De zingende kristallen ----------
@@ -68,7 +70,7 @@ export class RiddleRoom extends RoomKit {
     const n = this.gems[i];
     n.until = this.t + 0.4;
     g.sound(`toon${i}`, n);
-    g.particles.burst(n.x, 1.6, n.z, { n: 9, color: [n.c, '#ffffff'], speed: 1.6, up: 1.6, size: 0.08, life: 0.7, gravity: 0, glow: 2.4 });
+    g.particles.burst(n.x, this.y + 1.6, n.z, { n: 9, color: [n.c, '#ffffff'], speed: 1.6, up: 1.6, size: 0.08, life: 0.7, gravity: 0, glow: 2.4 });
   }
   song(g, dt) {
     const L = this.logic;
@@ -130,7 +132,7 @@ export class RiddleRoom extends RoomKit {
     if ((this.wait = (this.wait || 0) - dt) > 0) return;
     this.wait = 0.07;
     const i = Math.floor(Math.random() * (this.path.length - 1)), a = this.path[i], b = this.path[i + 1], k = Math.random(), p = this.P(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k);
-    g.particles.burst(p.x, HEIGHT, p.z, { n: 1, color: ['#fff0b8', '#ffd86a'], speed: 0.25, up: 0.2, size: 0.045, life: 1.1, gravity: -0.1, glow: 2, spread: 0.06 });
+    g.particles.burst(p.x, this.y + HEIGHT, p.z, { n: 1, color: ['#fff0b8', '#ffd86a'], speed: 0.25, up: 0.2, size: 0.045, life: 1.1, gravity: -0.1, glow: 2, spread: 0.06 });
   }
 
   // ---------- De vuurkring ----------
@@ -159,7 +161,7 @@ export class RiddleRoom extends RoomKit {
       b.fire = b.flame.visible = on;
       b.light.power = on ? 13 : 0;
       if (on) fires.push(b.light); else fires.splice(fires.indexOf(b.light), 1);
-      if (g) g.particles.burst(b.x, 1.3, b.z, on ? { n: 14, color: [this.D.theme.torch, '#fff0c8'], speed: 1.6, up: 2.4, size: 0.1, life: 0.6, glow: 2.2 } : { n: 10, color: ['#5a5460', '#7a7480'], speed: 0.6, up: 1.4, size: 0.16, life: 1.1, gravity: -0.6 });
+      if (g) g.particles.burst(b.x, this.y + 1.3, b.z, on ? { n: 14, color: [this.D.theme.torch, '#fff0c8'], speed: 1.6, up: 2.4, size: 0.1, life: 0.6, glow: 2.2 } : { n: 10, color: ['#5a5460', '#7a7480'], speed: 0.6, up: 1.4, size: 0.16, life: 1.1, gravity: -0.6 });
     });
   }
   flicker() { for (const b of this.bowls) if (b.fire) b.flame.scale.set(1, 0.9 + Math.sin(this.t * 11 + b.x) * 0.12 + Math.sin(this.t * 17 + b.z) * 0.07, 1); }
@@ -204,7 +206,7 @@ export class RiddleRoom extends RoomKit {
   }
   walk(g) {
     const { me } = g, L = this.logic;
-    if (!this.done && !me.dead && me.grounded && me.y < 0.4) {
+    if (!this.done && !me.dead && me.grounded && me.y < this.y + 0.4) {
       const k = this.under(me); // null is de rand van een tegel: daar gebeurt niets
       if (k !== null && k !== this.last) { this.last = k; this.trod(g, k, L.step(k)); } else if (k !== null && k >= 0 && this.kind === 'pad' && !L.path.includes(k) && this.t > this.spikeT + 1.4) this.trod(g, k, L.step(k)); // op een foute tegel blijven staan is geen goed idee
     }
@@ -216,7 +218,7 @@ export class RiddleRoom extends RoomKit {
   }
   trod(g, k, res) {
     const o = this.tiles[k];
-    if (res === 'goed') { g.sound('plaat', o); g.particles.burst(o.x, 0.15, o.z, { n: 6, color: [this.tint, '#ffffff'], speed: 1, up: 1.4, size: 0.06, life: 0.5, glow: 2 }); }
+    if (res === 'goed') { g.sound('plaat', o); g.particles.burst(o.x, this.y + 0.15, o.z, { n: 6, color: [this.tint, '#ffffff'], speed: 1, up: 1.4, size: 0.06, life: 0.5, glow: 2 }); }
     if (res === 'weg') { g.sound('sizzle'); g.popup('De tegels doven', '#c9c9c9'); }
     if (res === 'fout') {
       if (this.kind === 'tegels') { for (const q of this.tiles) q.red = this.t + 0.45; g.sound('nope'); g.popup('Daar was je al. Begin opnieuw bij de ster.', '#ff8a6a'); } else {
@@ -271,7 +273,7 @@ export class RiddleRoom extends RoomKit {
   update(dt, g) {
     const [u, v] = this.local(g.me);
     this.t += dt;
-    if (this.done && this.bars.position.y > -2.3) { this.bars.position.y = Math.max(-2.3, -((this.t - this.openT) ** 1.6) * 1.3); if (Math.random() < 0.5) g.particles.burst(this.chest.x + rand(-1, 1), 0.1, this.chest.z + rand(-1, 1), { n: 2, color: ['#8a8478', '#b8b0a0'], speed: 0.8, up: 1, size: 0.12, life: 0.6 }); }
+    if (this.done && this.bars.position.y > -2.3) { this.bars.position.y = Math.max(-2.3, -((this.t - this.openT) ** 1.6) * 1.3); if (Math.random() < 0.5) g.particles.burst(this.chest.x + rand(-1, 1), this.y + 0.1, this.chest.z + rand(-1, 1), { n: 2, color: ['#8a8478', '#b8b0a0'], speed: 0.8, up: 1, size: 0.12, life: 0.6 }); }
     if (Math.abs(u) > 9 || Math.abs(v) > 9) return;
     if (!this.told && !this.done && Math.abs(u) < 6 && v > -6.2 && v < 6) { this.told = true; g.explain(this.kind); }
     if (this.kind === 'lied') this.song(g, dt); else if (this.kind === 'licht') this.light(g, dt); else if (this.kind === 'vuur') this.flicker(); else this.walk(g);

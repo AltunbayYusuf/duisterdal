@@ -5,6 +5,7 @@ export class Space {
     this.cell = cell;
     this.map = new Map();
     this.stamp = 0;
+    this.firm = null; // grond voor wie niet over een afgrond mag; in een kerker is die daar zo hoog als een muur
   }
 
   /** c: { x, z, r } of { x, z, hw, hd, rot } met top en (optioneel) bottom. */
@@ -52,10 +53,10 @@ export class Space {
     return Math.abs(dx * c.co - dz * c.si) < c.hw + pad && Math.abs(dx * c.si + dz * c.co) < c.hd + pad;
   }
 
-  /** Is er een muur, boom of grond op dit punt? */
+  /** Is er een muur, boom of grond op dit punt? Door de spijlen van een leuning kun je heen kijken en schieten. */
   hit(x, y, z, pad = 0) {
     if (this.ground(x, z) > y) return true;
-    return this.near(x, z, pad + 0.01, (c) => c.top > y && c.bottom < y && this.inside(c, x, z, pad));
+    return this.near(x, z, pad + 0.01, (c) => c.top > y && c.bottom < y && !c.slats && this.inside(c, x, z, pad));
   }
 
   /** Vrij zicht tussen twee punten? */
@@ -66,38 +67,39 @@ export class Space {
   }
 
   /**
-   * Verplaatst e { x, y, z, r, h } en schuift langs muren. step = zo hoog mag een trede zijn.
-   * Geeft terug of er iets in de weg stond.
+   * Verplaatst e { x, y, z, r, h } en schuift langs muren. step = zo hoog mag een trede zijn, e.fit = hoe smal hij zich maakt tussen meubels.
+   * Alleen wie `over` heeft (de speler en wie vliegt) komt boven een afgrond. Geeft terug of er iets in de weg stond.
    */
   move(e, dx, dz, step = 0.6) {
     const len = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(len / 0.4));
+    const ground = (!e.over && this.firm) || this.ground, fit = e.fit ?? e.r;
     let bumped = false;
     for (let s = 0; s < n; s++) {
       const r = Math.min(e.r, 0.9), lim = e.y + step, q = r * 0.62;
       let nx = e.x + dx / n, nz = e.z + dz / n;
-      if (dx) { const ex = nx + Math.sign(dx) * r; if (this.ground(ex, e.z - q) > lim || this.ground(ex, e.z) > lim || this.ground(ex, e.z + q) > lim) { nx = e.x; bumped = true; } }
-      if (dz) { const ez = nz + Math.sign(dz) * r; if (this.ground(nx - q, ez) > lim || this.ground(nx, ez) > lim || this.ground(nx + q, ez) > lim) { nz = e.z; bumped = true; } }
+      if (dx) { const ex = nx + Math.sign(dx) * r; if (ground(ex, e.z - q) > lim || ground(ex, e.z) > lim || ground(ex, e.z + q) > lim) { nx = e.x; bumped = true; } }
+      if (dz) { const ez = nz + Math.sign(dz) * r; if (ground(nx - q, ez) > lim || ground(nx, ez) > lim || ground(nx + q, ez) > lim) { nz = e.z; bumped = true; } }
       e.x = nx;
       e.z = nz;
-      this.near(e.x, e.z, e.r + 0.01, (c) => {
+      this.near(e.x, e.z, fit + 0.01, (c) => {
         if (c.top <= lim || c.bottom >= e.y + (e.h || 1.7)) return;
-        if (this.push(e, c)) bumped = true;
+        if (this.push(e, c, fit)) bumped = true;
       });
     }
     return bumped;
   }
 
-  push(e, c) {
+  push(e, c, r = e.r) {
     const dx = e.x - c.x, dz = e.z - c.z;
     if (c.r !== undefined) {
-      const R = c.r + e.r, d2 = dx * dx + dz * dz;
+      const R = c.r + r, d2 = dx * dx + dz * dz;
       if (d2 >= R * R) return false;
       const d = Math.sqrt(d2) || 0.001;
       e.x = c.x + (dx / d) * R;
       e.z = c.z + (dz / d) * R;
       return true;
     }
-    const lx = dx * c.co - dz * c.si, lz = dx * c.si + dz * c.co, ox = c.hw + e.r - Math.abs(lx), oz = c.hd + e.r - Math.abs(lz);
+    const lx = dx * c.co - dz * c.si, lz = dx * c.si + dz * c.co, ox = c.hw + r - Math.abs(lx), oz = c.hd + r - Math.abs(lz);
     if (ox <= 0 || oz <= 0) return false;
     let px = 0, pz = 0;
     if (ox < oz) px = ox * (lx < 0 ? -1 : 1); else pz = oz * (lz < 0 ? -1 : 1);
@@ -108,7 +110,8 @@ export class Space {
 
   /** Past iemand met straal r hier zonder ergens in te staan? */
   free(x, z, r, y, h = 1.7) {
-    for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (this.ground(x + a, z + b) > y + 0.6) return false;
+    const ground = this.firm || this.ground;
+    for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (ground(x + a, z + b) > y + 0.6) return false;
     return !this.near(x, z, r + 0.01, (c) => c.top > y + 0.6 && c.bottom < y + h && this.inside(c, x, z, r));
   }
 }

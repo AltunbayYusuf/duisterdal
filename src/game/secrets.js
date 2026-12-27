@@ -38,9 +38,9 @@ export function senseWall(g, dt) {
   if (!w || (g.wallT = (g.wallT || 0) - dt) > 0) return;
   g.wallT = rand(1.6, 3.4);
   const D = dist(w, me);
-  if (D > 11 || !g.area.space.sees(me.x, me.y + 1.4, me.z, w.x + w.nx * 0.6, 1.4, w.z + w.nz * 0.6)) return;
+  if (D > 11 || Math.abs(w.y - me.y) > 5 || !g.area.space.sees(me.x, me.y + 1.4, me.z, w.x + w.nx * 0.6, w.y + 1.4, w.z + w.nz * 0.6)) return;
   g.sound('gruis', w);
-  g.particles.burst(w.x + w.nx * 0.12, rand(1.2, 2.8), w.z + w.nz * 0.12, { n: 7, color: ['#a8a098', '#c8c0b4'], speed: 0.3, up: 0.1, size: 0.07, life: 1.1, spread: 0.35, floor: 0.03 });
+  g.particles.burst(w.x + w.nx * 0.12, w.y + rand(1.2, 2.6), w.z + w.nz * 0.12, { n: 7, color: ['#a8a098', '#c8c0b4'], speed: 0.3, up: 0.1, size: 0.07, life: 1.1, spread: 0.35, floor: w.y + 0.03 });
   if (D < 6) g.tip('barst', 'Hoor je dat gruis? In deze muur zitten barsten, en er schijnt licht doorheen. Sla er eens op.');
 }
 

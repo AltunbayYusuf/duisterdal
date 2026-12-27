@@ -7,7 +7,7 @@ import { LANDS } from '../src/world/layout.js';
 import { CLASSES } from '../src/data/classes.js';
 import { QUESTS, NPCS, ACHIEVEMENTS } from '../src/data/quests.js';
 import { UNIQUES, SETS, SET_TYPES, WEAPONS, AFFIXES, SUFFIX, RARITIES } from '../src/data/items.js';
-import { dungeonMap } from '../src/world/dungeonmap.js';
+import { FLOOR, dungeonMap, edgeY } from '../src/world/dungeonmap.js';
 import { mulberry } from '../src/core/util.js';
 
 /** Speler op een bepaald level met gear en punten die daarbij passen. */
@@ -175,23 +175,32 @@ test('alle inhoud verwijst naar dingen die bestaan', () => {
   for (const a of Object.values(ACHIEVEMENTS)) assert.ok(a.n > 0 && (a.stat || a.check));
 });
 
-test('elke kerkerkamer is bereikbaar vanaf de start', () => {
+test('elke kerkerkamer is bereikbaar vanaf de start, over trappen en bruggen', () => {
+  const plans = { vlak: 1, zuilen: 1, kuil: 1, kloof: 1, balkon: 1 }, built = new Set();
   for (let seed = 0; seed < 200; seed++) {
-    const m = dungeonMap(seed, 6, 2, seed % 2, seed % 3 ? 1 : 0);
+    const up = seed % 4 > 1, m = dungeonMap(seed, { length: 6, sides: 2, puzzles: seed % 2, secrets: seed % 3 ? 1 : 0, up, rough: seed % 5 < 2, plans });
     assert.deepEqual(['raadsel', 'geheim'].map((t) => m.rooms.filter((r) => r.type === t).length), [seed % 2, seed % 3 ? 1 : 0]);
     const start = m.rooms.find((r) => r.type === 'start');
     const seen = new Uint8Array(m.w * m.h);
     const stack = [start.y * m.w + start.x];
+    seen[stack[0]] = 1;
     while (stack.length) {
       const i = stack.pop();
-      if (seen[i] || !m.open[i]) continue;
-      seen[i] = 1;
-      stack.push(i + 1, i - 1, i + m.w, i - m.w);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = i + dx + dz * m.w; // tussen twee tegels mag nooit een te hoge trede zitten
+        if (seen[k] || m.open[k] !== FLOOR || Math.abs(edgeY(m, i, dx, dz) - edgeY(m, k, -dx, -dz)) > 0.6) continue;
+        seen[k] = 1;
+        stack.push(k);
+      }
     }
-    for (const r of m.rooms) assert.ok(seen[r.y * m.w + r.x], `seed ${seed} ${r.type}`);
-    assert.equal(m.rooms.filter((r) => r.type === 'boss').length, 1);
+    for (const r of m.rooms) { built.add(r.plan); assert.ok(seen[r.y * m.w + r.x], `seed ${seed} ${r.type} ${r.plan}`); }
+    const boss = m.rooms.filter((r) => r.type === 'boss');
+    assert.deepEqual([boss.length, boss[0].base, m.floors], [1, 0, 3]);
+    assert.ok((up ? -1 : 1) * start.base > 6, `seed ${seed}: van ${start.base} naar 0`); // twee verdiepingen naar boven of naar beneden
+    assert.deepEqual([...new Set(m.path.map((r) => r.floor))], [0, 1, 2]);
     for (let x = 0; x < m.w; x++) assert.ok(!m.open[x] && !m.open[(m.h - 1) * m.w + x]);
   }
+  assert.deepEqual([...built].sort(), ['kloof', 'kuil', 'vlak', 'zaal', 'zuilen']);
 });
 
 test('een reservekopie gaat heen en terug, en een vreemd bestand wordt geweigerd', async () => {

@@ -64,10 +64,14 @@ export const storm = {
     stone: ['#6e7686', T.BRICK], cloth: '#3f6f9a',
     ambient: [['gull', 'gull', 'creak', 'rumble'], ['howl', 'creak', 'rumble', 'whisper']], wind: 0.3, floor: [700, 0.17],
     song: { bpm: 96, root: 45, scale: 'dorisch', chords: [0, 0, 6, 0, 3, 0, 6, 4], pad: 0.5, arp: 'luit', arpV: 0.85, lead: 'fluit', leadV: 0.9, bass: 0.7, beat: 'hand' },
-    indoor: 1.9,
+    indoor: 2.6,
   },
   sites: SITES, gate,
-  theme: { wrak: { wall: T.PLANK, floor: T.PLANK, ceil: T.PLANK, trim: '#4a3626', trimT: T.BARK, torch: '#7affd8', props: ['krat', 'ton', 'krat', 'ton', 'botten'], hazard: null, air: { stof: 0.7 }, wreck: true } },
+  theme: { wrak: {
+    style: 'hout', wall: T.PLANK, floor: T.PLANK, ceil: T.PLANK, trim: '#54402e', trimT: T.BARK, torch: '#ffb060', sky: '#7fa8b8', cloth: ['#2a2a34', '#e8e0d0'], emblem: T.SKULLS, plans: { vlak: 1, kuil: 1.8, kloof: 1.6, balkon: 1.6, zuilen: 1 }, deep: 'zee',
+    props: ['krat', 'ton', 'krat', 'ton', 'botten'], hazard: null, air: { stof: 0.7 },
+    tiers: [{ name: 'Het Bovendek', wall: '#7a6450', floor: '#6a543e', dress: 'dek' }, { name: 'Het Kanonnendek', wall: '#6a5646', floor: '#584634', dress: 'kanonnen' }, { name: 'Het Ruim', wall: '#56605a', floor: '#465048', dress: 'ruim' }],
+  } },
 
   // ---------- Wie er rondloopt ----------
   mobs: {

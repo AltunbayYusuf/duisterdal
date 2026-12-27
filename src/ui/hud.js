@@ -64,6 +64,9 @@ function bubble(x, text, px, py, size, W) {
   lines.forEach((s, i) => x.fillText(s, cx, top + size * (0.98 + i * 0.9)));
 }
 
+/** Op welke verdieping van de kerker je bent, met de naam erbij. */
+const storey = ({ dungeon: D, me, abyss }) => { const f = D.storey(me.x, me.z), { name } = D.look(f); return name && !abyss ? `<br><small>${escapeHtml(name)}, verdieping ${f + 1} van ${D.map.floors}</small>` : ''; };
+
 export class Hud {
   constructor(g, { options }) {
     this.g = g;
@@ -281,7 +284,7 @@ export class Hud {
     const { g } = this, { me, p } = g, h = Math.floor(p.clock * 24), m = Math.floor(((p.clock * 24) % 1) * 6) * 10;
     put($('clock'), 'html', `<i class="${g.night > 0.5 ? 'moon' : 'sun'}"></i>${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     const z = ZONES[g.zone];
-    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}` : g.room ? `${{ huis: 'Jouw huis', kapel: 'Kapel', school: 'Bibliotheek' }[g.room]} <small>veilig</small>` : g.safe ? `${Math.hypot(me.x, me.z) < 60 ? rankName(p) : 'Kamp'} <small>veilig</small>` : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
+    put($('place'), 'html', g.dungeon ? `${escapeHtml(g.dungeon.name)}${g.hard ? ` <small style="color:${HARD[g.hard].color}">${HARD[g.hard].name}</small><br><small>${[...g.mods].map((k) => MODS[k].name).join(' en ')}</small>` : ''}${storey(g)}` : g.room ? `${{ huis: 'Jouw huis', kapel: 'Kapel', school: 'Bibliotheek' }[g.room]} <small>veilig</small>` : g.safe ? `${Math.hypot(me.x, me.z) < 60 ? rankName(p) : 'Kamp'} <small>veilig</small>` : `${z.name} <small${p.level < z.levels[0] - 1 ? ' class="bad"' : ''}>lvl ${z.levels[0]} tot ${z.levels[1]}</small>`);
     // Zegens, eten en kwalen
     const list = Object.entries(g.buff).map(([k, b]) => [b.name || BUFFS[k]?.[0], BUFFS[k]?.[1] || '#fff', b.until - g.t, b.time]);
     if (g.carry) list.unshift([g.carry.name, g.carry.color, g.carry.until - g.t, g.carry.time]);

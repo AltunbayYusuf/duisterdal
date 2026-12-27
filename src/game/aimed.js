@@ -2,6 +2,7 @@
 import { angleTo, angleDiff, dist } from '../core/util.js';
 import { fire } from './shots.js';
 import { aim, view, EYE } from './player.js';
+import { landing } from './steps.js';
 
 export const around = (g, r, at = g.me) => g.mobs.filter((m) => !m.dead && !m.buried && dist(m, at) < r + m.r && Math.abs(m.y - at.y) < 4);
 
@@ -30,10 +31,10 @@ export function shotAt(g, o, a = 0) {
 export function stepBehind(g, m, calm = false) {
   const { me } = g, y = g.area.floor(m.x, m.z, m.base + 1);
   for (const q of [0, 0.6, -0.6, 1.3, -1.3, Math.PI]) {
-    const a = m.yaw + Math.PI + q, x = m.x + Math.sin(a) * (m.r + 1.1), z = m.z + Math.cos(a) * (m.r + 1.1);
-    if (!g.area.space.free(x, z, me.r, y) || (g.dungeon && !g.dungeon.open(x, z))) continue;
+    const a = m.yaw + Math.PI + q, x = m.x + Math.sin(a) * (m.r + 1.1), z = m.z + Math.cos(a) * (m.r + 1.1), h = landing(g, x, z, me.r, y);
+    if (h === null) continue;
     smoke(g);
-    me.x = x; me.z = z; me.y = me.camY = g.area.floor(x, z, y + 1);
+    me.x = x; me.z = z; me.y = me.camY = h;
     me.inv = g.t + 0.4;
     g.look(angleTo(me, m) + Math.PI, 0);
     if (!calm) smoke(g);

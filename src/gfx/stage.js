@@ -86,7 +86,7 @@ export class Stage {
     this.sky.update(dt, clock, mood, cam);
     const dark = mood.indoor ? 1 : 1 - this.sky.day;
     shared.uLit.value = 0.18 + dark * 0.95;
-    this.lamp.x = cam.x; this.lamp.y = cam.y + 0.1; this.lamp.z = cam.z;
+    this.lamp.x = cam.x; this.lamp.y = cam.y + (mood.indoor ? 0.8 : 0.1); this.lamp.z = cam.z; // binnen boven je hoofd, anders wordt een muur vlak voor je neus wit
     this.lamp.power = 9 * dark * (mood.lamp ?? 1);
     this.lights.update(dt, cam);
     this.particles.update(dt);

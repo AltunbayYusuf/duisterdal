@@ -14,6 +14,7 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 - **Drie manieren om te winnen**: elke eindbaas versla je met kracht, met een list die je in zijn kamer vindt (een rots aan een touw, een zonnestraal, een scheepskanon), of door hem te sparen als hij om genade smeekt. Elke manier geeft een eigen beloning.
 - **Gear**: acht soorten wapens, 36 unieke voorwerpen, zeven sets, smeden en betoveren. Het level van een stuk telt het zwaarst en je hebt dat level nodig om het te dragen. Een gewoon stuk van een hoog level verslaat een legendarisch stuk van een laag level.
 - **Zelf groeien**: kracht, magie en vitaliteit komen alleen van je eigen punten, met een extra bonus bij 10, 25, 45, 70, 100, 150 en 200. Vanaf level 25 is er ook meesterschap: acht richtingen van tien stappen voor je vaardigheidspunten, elk met een bijzondere kracht aan het einde.
+- **Kerkers met verdiepingen**: in een grot, een tombe of een schip daal je drie verdiepingen af, of je klimt juist omhoog. Elke verdieping heeft een eigen naam, eigen kleuren en eigen spullen, van een goblinkamp tot een troonzaal. Onderweg zijn er balkons met schutters, kuilen, zuilenhallen en bruggen over een afgrond.
 - **Hoe zwaarder de kerker, hoe beter de buit**: een hoger level en meer kans op episch en legendarisch. De poort laat de kansen zien.
 - **Geheimen in de kerkers**: muren met barsten waar een kamer vol goud achter zit, vijf soorten raadsels met een kist achter tralies, en een oud dagboek waarvan in elke kerker één bladzijde ligt.
 - **Handel**: 126 soorten buit van vijanden en uit schatkisten. Verkoop ze in de winkel, hoe zeldzamer hoe meer goud, of laat de smid er gear van maken. Met je goud koop je topstukken, elixers, een grotere tas, feniksveren en schatkaarten.
@@ -57,10 +58,10 @@ Je voortgang wordt in de browser bewaard, op drie plekken. Met een reservekopie 
 
 - `src/data/`: alle inhoud, dus classes, gebieden, vijanden, voorwerpen en opdrachten. Hier voeg je dingen toe.
 - `src/game/`: de spelregels. Gevechten, vijanden, bazen, buit, opdrachten en het dorp. Draait ook zonder beeld.
-- `src/world/`: het landschap, gebouwen, bezienswaardigheden en kerkers.
+- `src/world/`: het landschap, gebouwen, bezienswaardigheden en kerkers. Een kerker begint bij `dungeonmap.js` (de plattegrond), `masonry.js` metselt de muren en `dress.js` zet er de spullen uit `furniture.js` in.
 - `src/gfx/`: textures, modellen, licht, lucht, water en effecten. Alles wordt door code getekend, er zijn geen plaatjes.
 - `src/isles/`: de eilanden over zee. Elk eiland is één bestand met alle inhoud, één met zijn gebouwen en één met zijn gevechten.
 - `src/ui/`: het startscherm, de HUD en alle vensters.
 - `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of het level van gear zwaarder telt dan de zeldzaamheid, of elke eindbaas eerst waarschuwt, of je elke list echt kunt uitvoeren, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je naar elk eiland kunt varen en alles daar af krijgt, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elke vijand je over een trap of een brug weet te vinden, of elk raadsel op te lossen is, of elke class eerlijk is, of het level van gear zwaarder telt dan de zeldzaamheid, of elke eindbaas eerst waarschuwt, of je elke list echt kunt uitvoeren, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je naar elk eiland kunt varen en alles daar af krijgt, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.

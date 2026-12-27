@@ -12,6 +12,7 @@ export const shared = {
   uSunGlow: { value: new THREE.Color(0, 0, 0) },
   uMist: { value: new THREE.Vector3(0, 0, 1) }, // hoeveelheid, onderkant, bovenkant
   uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, // hier tekenen de blokken van dichtbij
+  uShade: { value: 0.6 }, // hoeveel van het gewone licht er overblijft op de muren van een kerker
 };
 
 /** Kleur van de mist in een kijkrichting: warmer rond de zon. Ook de lucht en het water gebruiken dit. */
@@ -61,8 +62,15 @@ const FOG = `
 #endif
 `;
 
-function setup(mat, kind) {
+/** kind bepaalt wat er bijzonder is; baked = met licht dat vooraf in de hoekpunten zit (aLight), voor kerkers. */
+function setup(mat, kind, baked = false) {
   mat.onBeforeCompile = (s) => {
+    if (baked) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLight;\nvarying vec3 vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = aLight;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLight;\nuniform float uShade;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= uShade;
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight * (0.95 + 0.05 * sin(uTime * 9.0 + vWorld.x * 0.7) * sin(uTime * 5.3 + vWorld.z * 0.6));`);
+    }
     for (const k of Object.keys(shared)) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
@@ -74,6 +82,8 @@ function setup(mat, kind) {
         ${kind === 'ver' ? 'if (vWorld.x > uHole.x && vWorld.z > uHole.y && vWorld.x < uHole.z && vWorld.z < uHole.w) discard;' : ''}
         vec3 tc = vTile;
         if (abs(tc.z - ${T.LAVA.toFixed(1)}) < 0.5) tc.xy += vec2(sin(uTime * 0.21 + tc.y) * 0.12 + uTime * 0.025, uTime * 0.04);
+        if (abs(tc.z - ${T.WATER.toFixed(1)}) < 0.5) tc.xy += vec2(sin(uTime * 0.5 + tc.y * 1.7) * 0.1, cos(uTime * 0.4 + tc.x * 1.3) * 0.1 + uTime * 0.03);
+        if (abs(tc.z - ${T.FALL.toFixed(1)}) < 0.5) tc.y += uTime * 1.5;
         vec4 tile = texture(uTiles, tc);
         tile.rgb *= ${TEX_SCALE.toFixed(1)};
         ${kind === 'loof' ? 'if (tile.a < 0.42) discard;' : ''}
@@ -82,7 +92,7 @@ function setup(mat, kind) {
         totalEmissiveRadiance += diffuseColor.rgb * (vGlow${kind === 'loof' ? '' : ' + (1.0 - tile.a) * 1.7'}) * (abs(vTile.z - ${T.WINDOW.toFixed(1)}) < 0.5 ? uLit : 1.0);`)
       .replace('#include <fog_fragment>', FOG);
   };
-  mat.customProgramCacheKey = () => kind;
+  mat.customProgramCacheKey = () => kind + baked;
   return mat;
 }
 const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
@@ -90,6 +100,7 @@ const lambert = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, 
 export const solid = setup(lambert(), 'blok');
 export const foliage = setup(lambert(), 'loof');
 export const far = setup(lambert(), 'ver');
+export const stoneLit = setup(lambert(), 'blok', true), foliageLit = setup(lambert(), 'loof', true);
 
 const tints = new Map();
 /** Zelfde materiaal met een gloed eroverheen: bevroren, vergiftigd, elite... */

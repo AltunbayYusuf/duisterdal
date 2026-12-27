@@ -76,7 +76,45 @@ const DRAW = {
   TILE: (x, y) => { const a = x % 8, b = y % 8; if (a === 0 || b === 0) return g(0.5); return g((a === 1 || b === 7 ? 0.95 : 0.8) + 0.14 * hash(x >> 3, y >> 3, 58) - (h(x, y, 59) < 0.08 ? 0.1 : 0) - 0.04 * h(x, y, 60)); },
   FEATHER: (x, y) => { const row = y >> 1, o = (x + (row % 3) * 2) % 5; return g(o === 0 ? 0.72 : 0.88 + 0.12 * h(x, row, 61)); },
   THATCH: (x, y) => g(0.68 + 0.32 * h(x, y >> 2, 62) - (y % 5 === 0 ? 0.14 : 0)),
+  // ---------- Voor de kerkers ----------
+  /** Grote gehakte blokken met een lichte rand boven en een schaduw eronder. */
+  BLOCK: (x, y) => {
+    const row = y >> 3, a = (x + row * 8) % S, b = y % 8;
+    if (!b || !a) return g(0.46);
+    const v = 0.8 + 0.12 * hash(row, 1, 71) + 0.07 * h(x, y, 72) - (h(x >> 1, y >> 1, 73) < 0.1 ? 0.12 : 0);
+    return g(b === 7 || a === 1 ? v * 1.14 : b === 1 || a === 15 ? v * 0.82 : v);
+  },
+  MOSSBLOCK: (x, y) => { const b = DRAW.BLOCK(x, y), n = soft(x, y, 4, 74) + (y % 8 > 5 ? 0.08 : 0); return n > 0.62 ? [b[0] * 0.62, b[1] * 0.8, b[2] * 0.42, 1] : b; },
+  /** Ruwe rots met grote vlakken die het licht elk anders vangen. */
+  ROCK: (x, y) => { const c = cells(x, y, 7, 75), v = 0.74 + 0.2 * hash(c.id, 4, 76) + 0.1 * soft(x, y, 8, 77); return g(c.edge < 0.5 && h(x >> 1, y >> 1, 98) < 0.7 ? v * 0.8 : c.edge < 1.3 ? v * 1.07 : v); },
+  /** Vloertegels van een meter, hier en daar gebarsten. */
+  SLAB: (x, y) => { if (!x || !y) return g(0.45); const c = cells(x, y, 4, 78), v = 0.82 + 0.1 * soft(x, y, 3, 79) + 0.06 * h(x, y, 80); return g(c.edge < 0.42 && h(x >> 2, y >> 2, 81) < 0.6 ? v * 0.62 : x === 1 || y === 15 ? v * 1.12 : v); },
+  MARBLE: (x, y) => { const v = Math.abs(Math.sin((x * 0.42 + soft(x, y, 4, 82) * 6 + y * 0.2))), e = x % 8 === 0 || y % 8 === 0; return g(e ? 0.6 : v < 0.16 ? 1.25 : 0.82 + 0.1 * soft(x, y, 5, 83)); },
+  /** Een band met tekens, voor tempels en graven. */
+  GLYPH: (x, y) => {
+    if (y < 1 || y > 14) return g(0.55);
+    if (y < 2 || y > 13) return g(1.1);
+    const c = x >> 2, a = x % 4, b = (y - 2) >> 1;
+    return a === 3 || h(c * 5 + a, b, 84) < 0.45 ? g(0.86 + 0.06 * h(x, y, 85)) : g(0.38);
+  },
+  SKULLS: (x, y) => { const row = y >> 3, on = SKULL[7 - (y % 8)][(x + row * 4) % 8] === 'X', v = 0.9 + 0.12 * hash((x + row * 4) >> 3, row, 86); return on ? [v, v * 0.94, v * 0.8, 1] : [0.2, 0.16, 0.14, 1]; },
+  BOOKS: (x, y) => {
+    const b = y % 8, row = y >> 3, n = (x * 3 + row * 5) >> 2, c = BOOK[Math.floor(hash(n, row, 87) * BOOK.length)], top = 5 + hash(n, row, 88) * 2.4;
+    if (b < 1) return [0.42, 0.27, 0.15, 1];
+    if (b > top) return [0.1, 0.07, 0.06, 1];
+    return b === 3 && hash(n, row, 89) < 0.5 ? [1, 0.8, 0.35, 1] : (x * 3 + row * 5) % 4 < 1 ? c.map((v) => v * 0.6).concat(1) : [...c, 1];
+  },
+  /** Glas in lood. Het licht komt er vanzelf doorheen. */
+  GLASS: (x, y) => { const c = cells(x, y, 9, 90); return c.edge < 0.8 ? [0.07, 0.07, 0.1, 1] : [...PANE[Math.floor(hash(c.id, 6, 91) * PANE.length)].map((v) => v * (0.85 + 0.2 * h(x, y, 92))), 0.5]; },
+  ORE: (x, y) => { const r = DRAW.ROCK(x, y), c = cells(x + 3, y + 5, 5, 93); return c.edge > 3.4 ? [1.5, 1.12, 0.36, 0.72] : r; },
+  GRATE: (x, y) => { const a = x % 4, b = y % 4; return a && b ? g(0.5, 0) : g(a === 0 && b === 0 ? 1.1 : 0.8); },
+  WATER: (x, y) => { const c = cells(x, y, 7, 94); return c.edge < 0.7 ? [1.25, 1.35, 1.35, 0.8] : g(0.74 + 0.2 * soft(x, y, 4, 95), 0.9); },
+  /** Vallend water of licht: strepen die naar beneden lopen. */
+  FALL: (x, y) => { const n = h(x, (y + (h(x, 0, 96) * 16 | 0)) >> 2, 97); return n > 0.8 ? g(1.35, 0.75) : g(0.66 + 0.4 * n, 0.88); },
 };
+const SKULL = ['.XXXXX..', 'XXXXXXX.', 'X..X..X.', 'X..X..X.', 'XXX.XXX.', '.XXXXX..', '.X.X.X..', '........'];
+const BOOK = [[0.62, 0.16, 0.13], [0.16, 0.3, 0.52], [0.2, 0.42, 0.24], [0.56, 0.4, 0.16], [0.38, 0.2, 0.46], [0.5, 0.46, 0.4]];
+const PANE = [[0.14, 0.34, 1], [0.95, 0.16, 0.26], [1.05, 0.66, 0.14], [0.14, 0.76, 0.86], [0.5, 0.22, 0.95], [0.2, 0.68, 0.34]];
 
 function flower(x, y, petal, heart) {
   const dx = x - 7.5, dy = y - 11.5, r = Math.hypot(dx, dy);

@@ -53,7 +53,7 @@ export function updateArms(g, dt) {
 
 /** Wat een vliegend ding op plek s raakt, telkens één keer. fn(vijand) geeft true als het ding daar stopt. */
 function touch(g, s, r, seen, fn) {
-  for (const b of [...(g.dungeon?.breakables || [])]) if (!seen.has(b) && Math.hypot(b.x - s.x, b.z - s.z) < b.r + r * 0.7 && s.y < b.h + r) { seen.add(b); g.smash(b); }
+  for (const b of [...(g.dungeon?.breakables || [])]) if (!seen.has(b) && Math.hypot(b.x - s.x, b.z - s.z) < b.r + r * 0.7 && s.y > b.y - r && s.y < b.y + b.h + r) { seen.add(b); g.smash(b); }
   for (const c of [...g.critters]) if (!c.dead && Math.hypot(c.x - s.x, c.z - s.z) < c.r + r && Math.abs(c.y + c.h / 2 - s.y) < c.h / 2 + r) g.hitCritter(c);
   for (const m of [...g.mobs]) {
     if (m.dead || m.buried || m.gone || seen.has(m) || Math.hypot(m.x - s.x, m.z - s.z) > m.r + r || s.y < m.y - r || s.y > m.y + m.h + r) continue;

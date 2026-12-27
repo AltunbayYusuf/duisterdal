@@ -13,6 +13,7 @@ import { BONDS, HIRE_DAY, HIRE_MAX, MERCS, WEARS } from '../src/data/mercs.js';
 import { NPCS } from '../src/data/quests.js';
 import { ZONES } from '../src/data/zones.js';
 import { dist } from '../src/core/util.js';
+import { hike } from './walk.js';
 
 const stage = new Stage(), world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles }), IDS = Object.keys(MERCS);
 const heard = [], ui = new Proxy({}, { get: (_, k) => (...a) => { if (k === 'say') heard.push(a[1]); } });
@@ -228,31 +229,20 @@ test('in een kerker loopt hij mee tot bij de baas, door gangen en poorten', () =
     const p = player('krijger', 30), g = begin(p);
     hire(g, id, 1);
     g.buildDungeon(zone, ZONES[zone].dungeon, {});
-    const D = g.dungeon, { map } = D, goal = D.tile(D.boss.x, D.boss.z), next = new Int32Array(map.w * map.h).fill(-1), queue = [goal];
+    const D = g.dungeon;
     alone(g);
     D.opened = true;
     D.setGate(true);
-    next[goal] = goal;
-    // Een route om tonnen, pilaren en lava heen
-    const fits = (n) => map.open[n] && !D.hazard[n] && D.space.free(D.X(n % map.w), D.Z(Math.floor(n / map.w)), 0.55, 0);
-    for (const k of queue) for (const d of [1, -1, map.w, -map.w]) if (next[k + d] < 0 && fits(k + d)) { next[k + d] = k; queue.push(k + d); }
-    let late = 0, ticks = 0, jumps = 0, last = null, steps = 0, k = D.tile(g.me.x, g.me.z);
-    for (; k !== goal && steps < 400; steps++) {
-      k = next[k];
-      const x = D.X(k % map.w), z = D.Z(Math.floor(k / map.w));
-      for (let t = 0; t < 60 && Math.hypot(x - g.me.x, z - g.me.z) > 0.35; t++) {
-        const L = Math.hypot(x - g.me.x, z - g.me.z), a = g.merc;
-        play(g, 0.03, () => ({ mx: (x - g.me.x) / L, mz: (z - g.me.z) / L, yaw: 0 }));
-        alone(g);
-        g.me.hp = g.d.maxHp;
-        ticks++;
-        if (dist(a, g.me) > 8) late++;
-        if (last && Math.hypot(a.x - last[0], a.z - last[1]) > 1.5) jumps++;
-        last = [a.x, a.z];
-      }
-      assert.ok(Math.hypot(x - g.me.x, z - g.me.z) < 1.2, `${zone}: de speler komt niet verder bij stap ${steps}`);
-    }
-    assert.ok(k === goal && steps > 12, `${zone}: ${steps} stappen`);
+    let late = 0, ticks = 0, jumps = 0, last = null;
+    const goal = { x: D.boss.x, z: D.boss.z }, deep = Math.abs(g.me.y - D.boss.y), there = hike(g, goal, () => {
+      const a = g.merc;
+      alone(g);
+      ticks++;
+      if (dist(a, g.me) > 8) late++;
+      if (last && Math.hypot(a.x - last[0], a.z - last[1]) > 1.5) jumps++;
+      last = [a.x, a.z];
+    });
+    assert.ok(there && deep > 6, `${zone}: de speler komt niet verder dan ${g.me.x}, ${g.me.y}, ${g.me.z}`);
     assert.ok(jumps <= 2, `${id} in ${zone}: ${jumps} keer bijgesprongen`); // een keer hoort: het hek van de baas valt dicht
     assert.ok(late / ticks < 0.12, `${id} in ${zone}: ${Math.round((late / ticks) * 100)}% van de tijd ver achter`);
     const { room } = D.boss;

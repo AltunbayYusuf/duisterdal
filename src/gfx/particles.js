@@ -150,7 +150,7 @@ export class Lights {
     this.scene = scene;
     this.pool = [];
     this.setCount(count);
-    this.statics = []; // van het gebied: { x, y, z, color, power, range, flicker }
+    this.statics = []; // van het gebied: { x, y, z, color, power, range, flicker, baked }
     this.moving = new Set(); // projectielen, spreuken, monsters
     this.t = 0;
   }
@@ -171,7 +171,7 @@ export class Lights {
     this.t += dt;
     const want = [];
     const consider = (s) => {
-      if (s.power <= 0) return;
+      if (s.power <= 0 || s.low) return; // low = zit alleen in het vooraf uitgerekende licht
       const d = Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z);
       if (d < 46 + s.range) want.push([d - s.range * 0.6 - (s.first ? 40 : 0), s]);
     };
@@ -192,7 +192,7 @@ export class Lights {
       l.position.set(s.x, s.y, s.z);
       l.color.set(s.color);
       l.distance = s.range;
-      l.intensity = Math.max(0, s.power * f * p.k);
+      l.intensity = Math.max(0, s.power * f * p.k * (s.baked ? 0.5 : 1)); // de rest zit al op de muren
     }
   }
 }

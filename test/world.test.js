@@ -10,7 +10,8 @@ import { makeMob, removeMob } from '../src/game/mobs.js';
 import { drop, updateDrops } from '../src/game/loot.js';
 import { moodFor } from '../src/game/mood.js';
 import { lift } from '../src/game/glide.js';
-import { ZONES, STORY, OUTPOSTS } from '../src/data/zones.js';
+import { ZONES, STORY, OUTPOSTS, WORLD } from '../src/data/zones.js';
+import { pitfalls, roam } from './walk.js';
 import { GIANT_SPOTS, VILLAGE } from '../src/world/layout.js';
 import { CLASSES, FORM_RANKS } from '../src/data/classes.js';
 import { HARD, MODS } from '../src/data/hard.js';
@@ -131,14 +132,12 @@ test('bewaren, laden en een spel uit de eerste versie meenemen', async () => {
 });
 
 test('in elke kerker kun je bij alles komen', () => {
-  for (const zone of STORY) for (let seed = 1; seed <= 6; seed++) {
+  for (const zone of WORLD) for (let seed = 1; seed <= 4; seed++) {
     const def = ZONES[zone].dungeon, D = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: seed * 7919, zone, length: def.length, sides: def.sides });
     D.setGate(true);
-    const q = 0.5, W = D.map.w * 6 + 40, x0 = D.X(0) - 5, z0 = D.Z(0) - 5, id = (x, z) => Math.round((z - z0) / q) * W + Math.round((x - x0) / q);
-    const queue = [id(D.start.x, D.start.z)], seen = new Map([[queue[0], true]]);
-    for (const a of queue) for (const d of [1, -1, W, -W]) { const k = a + d; if (seen.has(k)) continue; const x = (k % W) * q + x0, z = Math.floor(k / W) * q + z0, ok = D.open(x, z) && D.space.free(x, z, 0.36, 0); seen.set(k, ok); if (ok) queue.push(k); }
-    const near = (o, r) => { for (let a = -r; a <= r; a += q) for (let b = -r; b <= r; b += q) if (Math.hypot(a, b) <= r && seen.get(id(o.x + a, o.z + b))) return true; return false; };
+    const { near } = roam(D);
     assert.deepEqual([...D.spawns, ...D.interact, D.boss].filter((o) => !near(o, 2.2)).map((o) => `${o.kind || 'vijand'} ${o.x}, ${o.z}`), [], `${zone} ${seed}`);
+    assert.deepEqual(pitfalls(D), [], `${zone} ${seed}: hier kun je niet meer weg`);
     D.remove();
   }
 });
@@ -150,12 +149,12 @@ test('buit blijft niet in een muur steken', () => {
   const D = g.dungeon, { me } = g;
   let wall = 0;
   while (D.open(me.x + wall, me.z)) wall += 0.5;
-  const e = drop(g, me.x + wall - 1, 1, me.z, { type: 'essence', n: 1 });
+  const e = drop(g, me.x + wall - 1, me.y + 1, me.z, { type: 'essence', n: 1 });
   e.x = me.x + wall + 0.4; // halverwege de vlucht naar de speler in de muur
   g.put(me.x - 0.5, me.z, 0);
   me.dead = true;
   for (let i = 0; i < 60; i++) updateDrops(g, 1 / 30);
-  assert.ok(D.open(e.x, e.z) && e.y < 2.5, `${e.x}, ${e.y}`); // op een ton mag ook
+  assert.ok(D.open(e.x, e.z) && e.y < D.ground(e.x, e.z) + 2.5, `${e.x}, ${e.y}`); // op een ton mag ook
 });
 
 test('een sleutelbewaarder die zichzelf opblaast laat de sleutel achter', () => {

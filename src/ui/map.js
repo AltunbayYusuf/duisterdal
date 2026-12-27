@@ -7,7 +7,7 @@ import { ABYSS } from '../world/layout.js';
 import { GIANTS } from '../data/mobs.js';
 import { HARD } from '../data/hard.js';
 import { stars } from '../data/ways.js';
-import { TS } from '../world/dungeon.js';
+import { DEEP, STAIR, TS } from '../world/dungeonmap.js';
 import { npcMark, questGoal, tracked } from '../game/quests.js';
 import { MEDALS, medalOf, title } from '../game/glide.js';
 import { known } from '../game/fog.js';
@@ -164,22 +164,59 @@ export class MiniMap {
 
   /** Alleen kamers waar je geweest bent, plus de gangen ernaartoe. */
   dungeon(D, g) {
-    const { x } = this;
-    if (this.of !== D) { this.of = D; this.seen = new Set(); }
-    const here = D.roomAt(g.me.x, g.me.z);
+    const { map: m } = D, f = D.storey(g.me.x, g.me.z), here = D.roomAt(g.me.x, g.me.z);
+    if (this.of !== D) { this.of = D; this.seen = D.seen ||= new Set(); this.key = ''; }
     if (here) this.seen.add(here.id);
-    const rooms = D.map.rooms.filter((r) => r.type !== 'geheim' || r.found);
-    for (const r of rooms) {
-      const know = this.seen.has(r.id), from = r.from;
-      if (from && (know || this.seen.has(from.id))) { x.fillStyle = '#4a4260'; const a = D.X(r.x), b = D.Z(r.y), c = D.X(from.x), d = D.Z(from.y); x.fillRect(Math.min(a, c) - TS * 1.5, Math.min(b, d) - TS * 1.5, Math.abs(a - c) + TS * 3, Math.abs(b - d) + TS * 3); }
-    }
-    for (const r of rooms) {
-      const know = this.seen.has(r.id), near = rooms.some((q) => (q.from === r || r.from === q) && this.seen.has(q.id));
-      if (!know && !near) continue;
-      x.fillStyle = r.type === 'boss' ? (know ? '#8a3a3a' : '#5a2a34') : r.type === 'treasure' || r.type === 'geheim' ? (know ? '#7a6a3a' : '#4a4460') : r.type === 'raadsel' ? (know ? '#3a6a86' : '#34406a') : know ? '#7a7096' : '#3a3450';
-      x.fillRect(D.X(r.x) - (r.hw + 0.5) * TS, D.Z(r.y) - (r.hh + 0.5) * TS, (r.hw * 2 + 1) * TS, (r.hh * 2 + 1) * TS);
-    }
+    const key = `${this.seen.size}|${f}|${m.rooms.filter((r) => r.found).length}`;
+    if (key !== this.key) { this.key = key; this.plan = sketch(D, this.seen, f); }
+    this.x.drawImage(this.plan, D.X(0) - TS / 2, D.Z(0) - TS / 2, m.w * TS, m.h * TS);
   }
+}
+/** Wat je van elke kamer weet: 0 = niets, 1 = je zag de deur, 2 = je was er. */
+export function knowledge(D, seen) {
+  const rooms = D.map.rooms.filter((r) => r.type !== 'geheim' || r.found);
+  return D.map.rooms.map((r) => (!rooms.includes(r) ? 0 : seen.has(r.id) ? 2 : rooms.some((q) => (q.from === r || r.from === q) && seen.has(q.id)) ? 1 : 0));
+}
+/** Tekent de plattegrond van een kerker: hoog is licht, een trap heeft strepen en andere verdiepingen dan f zijn donkerder. */
+function sketch(D, seen, f, dim = 0.5) {
+  const { map: m } = D, P = 4, c = document.createElement('canvas'), x = c.getContext('2d'), state = knowledge(D, seen);
+  c.width = m.w * P;
+  c.height = m.h * P;
+  for (let k = 0; k < m.open.length; k++) {
+    if (!m.open[k]) continue;
+    const o = m.owner[k], r = m.rooms[o < 0 ? -1 - o : o], hall = o < 0, know = state[r.id];
+    if (!know || (hall && !(know === 2 || seen.has(r.from.id)))) continue;
+    const [R, G, B] = hall ? [92, 82, 118] : r.type === 'boss' ? [138, 58, 58] : r.type === 'treasure' || r.type === 'geheim' ? [128, 108, 58] : r.type === 'raadsel' ? [58, 106, 134] : [122, 112, 150], deep = m.open[k] === DEEP;
+    const v = deep ? 0.16 : (know === 2 || hall ? 1 : 0.5) * (r.floor === f ? 1 : dim) * (r.drop && !hall ? 0.72 + 0.36 * ((m.y[k] - r.base) / r.drop) : 0.9), i = (k % m.w) * P, j = Math.floor(k / m.w) * P;
+    x.fillStyle = `rgb(${R * v | 0},${G * v | 0},${B * v | 0})`;
+    x.fillRect(i, j, P, P);
+    if (m.kind[k] !== STAIR) continue;
+    x.fillStyle = 'rgba(255,240,200,0.4)';
+    for (const q of [0, 2]) if (m.gx[k]) x.fillRect(i + q, j, 1, P); else x.fillRect(i, j + q, P, 1);
+  }
+  return c;
+}
+
+/** De hele kerker op een groot vel, voor zover je haar kent. */
+export function drawDungeon(c, g, W) {
+  const { dungeon: D, me } = g, { map: m } = D, x = c.getContext('2d'), seen = (D.seen ||= new Set()), state = knowledge(D, seen), known = m.rooms.filter((r) => state[r.id]), f = D.storey(me.x, me.z);
+  const [x0, x1, y0, y1] = [Math.min, Math.max].flatMap((fn, i) => ['x', 'y'].map((a) => fn(...known.map((r) => r[a] + (i ? 1 : -1) * ((a === 'x' ? r.hw : r.hh) + 2))))).reduce((o, v, i) => { o[[0, 2, 1, 3][i]] = v; return o; }, []);
+  const s = Math.min(W / (x1 - x0), W / (y1 - y0), W / 34), ox = (W - (x1 + x0) * s) / 2, oy = (W - (y1 + y0) * s) / 2, at = (o) => [ox + (D.ox + o.x / TS) * s, oy + (D.oy + o.z / TS) * s], u = clamp(s / 13, 0.7, 2);
+  c.width = c.height = W;
+  x.fillStyle = '#0d0a14';
+  x.fillRect(0, 0, W, W);
+  x.imageSmoothingEnabled = false;
+  x.drawImage(sketch(D, seen, f, 0.62), ox - s / 2, oy - s / 2, m.w * s, m.h * s);
+  for (const r of known) label(x, r.type === 'raadsel' && !D.riddle.done ? '?' : r.type === 'boss' ? '' : r.floor + 1, ox + r.x * s, oy + r.y * s + 8 * u, 26 * u, r.type === 'raadsel' && !D.riddle.done ? '#8fe8ff' : r.floor === f ? '#ffffff' : '#a8a0b8');
+  for (const o of D.interact) if (o.kind !== 'raadsel' && !o.hidden && seen.has(D.roomAt(o.x, o.z)?.id)) icon(x, o.kind === 'chest' ? 'kist' : o.kind === 'shrine' ? 'ster' : o.kind === 'gate' ? 'steen' : 'ruit', ...at(o), 8 * u, o.kind === 'chest' ? (o.used ? '#6a5a48' : '#ffcf3e') : '#8fe0ff');
+  const { room } = D.boss;
+  if (state[room.id] && !D.done) icon(x, 'schedel', ox + room.x * s, oy + room.y * s, 12 * u, '#ff6a5a');
+  if (g.merc) { const [a, b] = at(g.merc); x.fillStyle = '#120e1a'; x.fillRect(a - 6 * u, b - 6 * u, 12 * u, 12 * u); x.fillStyle = g.merc.M.color; x.fillRect(a - 4 * u, b - 4 * u, 8 * u, 8 * u); }
+  pointer(x, ...at(me), me.yaw, u * 1.1);
+}
+/** Het pijltje dat zegt waar jij bent en waar je naartoe kijkt. */
+export function pointer(x, a, b, yaw, u) {
+  x.save(); x.translate(a, b); x.rotate(-yaw); x.fillStyle = '#fff'; x.strokeStyle = '#120e1a'; x.lineWidth = 3 * u; x.beginPath(); x.moveTo(0, -13 * u); x.lineTo(9 * u, 10 * u); x.lineTo(0, 5 * u); x.lineTo(-9 * u, 10 * u); x.closePath(); x.stroke(); x.fill(); x.restore();
 }
 
 // ---------- Kompas ----------

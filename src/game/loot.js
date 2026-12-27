@@ -24,6 +24,7 @@ export const itemColor = (i) => (i.set ? SET_COLOR : RARITIES[i.rarity].color);
 
 /** Laat iets op de grond vallen: { type: gold|hp|mana|meat|essence|key|spoil|item, n, item, id }. */
 export function drop(g, x, y, z, o) {
+  if (g.dungeon?.deep(x, z)) { const q = g.dungeon.shore(x, z); x = q.x; y = Math.max(y, q.y + 0.4); z = q.z; } // niets verdwijnt in een afgrond
   const grp = new THREE.Group(), m = o.type === 'item' ? mesh(itemParts(o.item), false) : new THREE.Mesh(sharedGeo(PARTS[o.type] || spoilParts(o.id)), solid);
   if (o.type === 'item') m.scale.setScalar(o.item.slot === 'weapon' ? 0.62 : 0.55);
   if (o.type === 'gold') m.scale.setScalar(o.n > 40 ? 1.5 : 1);

@@ -14,7 +14,7 @@ export const DASHES = 2, DASH_CD = 1.7, RIDE = 1.85;
 /** Moment in de zwaai waarop de klap valt. */
 const STRIKE = { slash: 0.36, smash: 0.5, thrust: 0.34, stab: 0.32, bow: 0.34, crossbow: 0.1, staff: 0.32 };
 
-export const newBody = () => ({ x: 0, y: 0, z: 0, r: 0.36, h: 1.75, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 1, mana: 1, st: {}, inv: 0, hidden: 0, dashes: DASHES, dashT: 0, dashCd: 0, guard: 1, cd: 0, combo: 0, comboT: 0, walk: 0, camY: 0, air: 0, zoom: 0, potCd: 0, glide: false, gs: 0, high: 0, lean: 0, plunge: false });
+export const newBody = () => ({ x: 0, y: 0, z: 0, r: 0.36, h: 1.75, over: true, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 1, mana: 1, st: {}, inv: 0, hidden: 0, dashes: DASHES, dashT: 0, dashCd: 0, guard: 1, cd: 0, combo: 0, comboT: 0, walk: 0, camY: 0, air: 0, zoom: 0, potCd: 0, glide: false, gs: 0, high: 0, lean: 0, plunge: false });
 
 /** Kijkrichting als eenheidsvector. */
 export function view(me) {
@@ -103,7 +103,7 @@ export function move(g, dt, inp) {
   if (!g.dungeon) { const R = Math.hypot(me.x, me.z), { edge } = g.world.terrain; if (R > edge) { me.x *= edge / R; me.z *= edge / R; if (!(g.edgeMsg > g.t)) { g.edgeMsg = g.t + 6; g.ui.msg('De zee is hier te ruw om verder te zwemmen.', '#8fc8e8'); } } }
 
   // Omhoog en omlaag
-  const ground = area.floor(me.x, me.z, me.y + (me.horse ? 1.1 : 0.62)), swimY = depth > 1.1 ? WATER - 1.05 : -99, floor = Math.max(ground, swimY);
+  const ground = (g.dungeon ? space.floorAt(me.x, me.z, me.y + 0.62) : area.floor(me.x, me.z, me.y + (me.horse ? 1.1 : 0.62))), swimY = depth > 1.1 ? WATER - 1.05 : -99, floor = Math.max(ground, swimY);
   if (inp.jump) me.want = g.t + 0.13;
   if (me.want > g.t && !me.dead && !(me.st.root?.until > g.t)) {
     if (me.grounded || me.air < 0.1) { me.vy = JUMP * (me.swim ? 1.2 : me.horse ? 1.12 : 1); me.want = 0; me.grounded = false; me.air = 1; me.flips = d.powers.has('double') ? 1 : 0; g.sound('jump'); } else if (me.flips > 0) { me.flips--; me.vy = JUMP; me.want = 0; g.sound('jump'); g.particles.burst(me.x, me.y, me.z, { n: 10, color: '#bff0ff', speed: 2, up: -0.5, size: 0.1, life: 0.4, glow: 1.6 }); }
@@ -117,6 +117,7 @@ export function move(g, dt, inp) {
     if (me.y <= floor) land(g, floor, depth);
     else me.grounded = me.air < 0.08 && me.vy <= 0;
   } else { me.y = floor; me.vy = 0; me.grounded = true; me.air = 0; me.top = me.y; }
+  if (me.grounded && g.dungeon?.steady(me.x, me.z)) me.steady = { x: me.x, y: me.y, z: me.z };
   me.high = me.y - floor;
   me.camY = me.grounded ? lerp(me.camY, me.y, Math.min(1, dt * 16)) : me.y > me.camY ? lerp(me.camY, me.y, Math.min(1, dt * 26)) : me.y;
   if (Math.abs(me.camY - me.y) > 1.4) me.camY = me.y;
@@ -137,7 +138,7 @@ export function move(g, dt, inp) {
     const lvl = g.area.levelAt(me.x, me.z);
     if (hot === 'gif') { if (!swamp) me.st.poison = { until: g.t + 2.5, dps: d.maxHp * 0.05, level: lvl, tick: 0 }; } else if (hot === 'leegte') { me.mana = Math.max(0, me.mana - d.maxMana * 0.12); me.hp -= Math.round(d.maxHp * 0.04); g.hurtFlash(0.04); if (me.hp <= 0) g.die({ name: 'de leegte' }); } else { me.hp -= Math.round(d.maxHp * 0.11); g.hurtFlash(0.14); g.sound('sizzle'); me.st.burn = { until: g.t + 1.5, dps: d.maxHp * 0.03, level: 1, tick: 0 }; if (me.hp <= 0) g.die({ name: 'gloeiende lava' }); }
   }
-  for (const t of g.dungeon?.traps || []) if (t.hit && Math.abs(me.x - t.x) < t.hw + 0.2 && Math.abs(me.z - t.z) < t.hd + 0.2 && me.y < 0.7) { g.sound('spikes'); hurtPlayer(g, 6 + g.area.level * 4, g.area.level, { kind: 'area', from: { x: t.x, z: t.z, name: 'een stekelval' } }); }
+  for (const t of g.dungeon?.traps || []) if (t.hit && Math.abs(me.x - t.x) < t.hw + 0.2 && Math.abs(me.z - t.z) < t.hd + 0.2 && Math.abs(me.y - t.y) < 0.7) { g.sound('spikes'); hurtPlayer(g, 6 + g.area.level * 4, g.area.level, { kind: 'area', from: { x: t.x, z: t.z, name: 'een stekelval' } }); }
 }
 
 function land(g, floor, depth) {
@@ -149,6 +150,7 @@ function land(g, floor, depth) {
   me.top = floor;
   me.bump = clamp(fell * 0.06, 0, 0.28);
   me.glide = false;
+  if (g.dungeon?.deep(me.x, me.z)) return g.sink();
   if (me.plunge) { me.plunge = false; if (depth <= 0.8) return crash(g, fell); }
   if (me.rush?.leap) { const { leap } = me.rush; me.rush = null; me.vx *= 0.2; me.vz *= 0.2; return leapLand(g, leap); }
   if (depth > 0.8) { if (fell > 1) { g.sound('splash'); g.particles.burst(me.x, WATER, me.z, { n: 20, color: ['#bfe8ff', '#ffffff'], speed: 3, up: 4, size: 0.1, life: 0.8, spread: 0.4 }); } return; }
@@ -230,7 +232,7 @@ function strike(g, a) {
   }
   if (hits) g.mana(Math.min(3, 1.4 + hits * 0.4), true);
   for (const c of [...g.critters]) if (!c.dead && dist(c, me) < range && Math.abs(angleDiff(angleTo(me, c), face)) < 0.9) g.hitCritter(c);
-  for (const b of [...(g.dungeon?.breakables || [])]) if (dist(b, me) < range + 0.3 && Math.abs(angleDiff(angleTo(me, b), face)) < arc / 2 + 0.35) g.smash(b);
+  for (const b of [...(g.dungeon?.breakables || [])]) if (dist(b, me) < range + 0.3 && Math.abs(b.y - me.y) < 2.4 && Math.abs(angleDiff(angleTo(me, b), face)) < arc / 2 + 0.35) g.smash(b);
   if (smash) { g.fx.ring(cx, me.y + 0.05, cz, w.aoe, { color: '#e8d8b0', time: 0.32, size: 0.2 }); g.particles.burst(cx, me.y + 0.2, cz, { n: 16, color: ['#b8a888', '#8a7a68'], speed: 3.4, up: 3, size: 0.15, life: 0.6, floor: me.y }); g.shake(0.2); g.sound('thud'); }
   if (hits) g.hitStop = Math.min(0.05, 0.02 + hits * 0.008) * (last || smash ? 1.5 : 1);
 }

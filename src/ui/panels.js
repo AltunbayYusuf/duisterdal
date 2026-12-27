@@ -35,7 +35,7 @@ import { HOME_PRICE, REST, ROOMS } from '../data/home.js';
 import { BLESSINGS, DAY, PARTS, PROJECTS, RANKS } from '../data/village.js';
 import * as V from '../game/village.js';
 import { answer, bless, invest } from '../game/mayor.js';
-import { goals, icon, label, mapOf, places } from './map.js';
+import { drawDungeon, goals, icon, knowledge, label, mapOf, places, pointer } from './map.js';
 import { drawSea, isleAt } from './sea.js';
 import { fogSize, known } from '../game/fog.js';
 import { button, coin, cost, describe, describeSpoil, dps, ess, meter, num, slot, spoilSlot } from './parts.js';
@@ -94,7 +94,7 @@ export class Panels {
     this.items = new Map();
     for (const i of [...p.bag, ...p.stash, ...Object.values(p.gear), ...this.g.sold, ...Object.values(p.mercs).flatMap((m) => Object.values(m.gear))]) if (i && !i.spoil) this.items.set(i.id, i);
     this.hover.hidden = true;
-    const title = this.name === 'poort' ? ZONES[this.data].dungeon.name : this.name === 'kaart' ? `Kaart van ${this.g.world.land.name}` : this.name === 'praat' || this.name === 'huurling' ? `${NPCS[this.data].name} <small>${NPCS[this.data].role}</small>` : TITLES[this.name];
+    const title = this.name === 'poort' ? ZONES[this.data].dungeon.name : this.name === 'kaart' ? (this.g.dungeon ? esc(this.g.dungeon.name) : `Kaart van ${this.g.world.land.name}`) : this.name === 'praat' || this.name === 'huurling' ? `${NPCS[this.data].name} <small>${NPCS[this.data].role}</small>` : TITLES[this.name];
     this.el.innerHTML = `<header><h2>${title}</h2><div class="purse">${coin(p.gold)}${ess(p.essence)}</div><button class="close" data-do="sluit">Sluiten <kbd>Esc</kbd></button></header><div class="body">${this[this.name]()}</div>`;
     this.el.querySelectorAll('.scroll').forEach((x, i) => { x.scrollTop = scroll[i] || 0; });
     this.canvases = [...this.el.querySelectorAll('canvas[data-model]')];
@@ -337,11 +337,19 @@ export class Panels {
   // ---------- Kaart ----------
   kaart() {
     const { p, world } = this.g;
+    if (this.g.dungeon) return this.floors();
     return `<div class="mapwrap"><canvas id="bigmap"></canvas><div class="scroll legend"><h3>${world.main ? 'Gebieden' : 'Dit eiland'}</h3>${world.land.zones.map((z) => { const d = ZONES[z], ok = p.bosses.includes(z), hard = p.level < d.levels[0] - 1; return `<p><b style="color:${z === 'vulkaan' ? '#ff9a7a' : z === 'schaduw' ? '#b89aff' : z === 'moeras' ? '#b8c070' : z === 'bos' ? '#7ac06a' : d.map}">${d.name}</b> <small class="${hard ? 'bad' : ''}">level ${d.levels[0]} tot ${d.levels[1]}</small><br><small>${d.dungeon.name}: ${ok ? `<span class="ok">baas verslagen</span>${p.hard[z]?.best ? `, <span style="color:${HARD[p.hard[z].best].color}">${HARD[p.hard[z].best].name}</span>` : ''}` : `${BOSSES[d.dungeon.boss].name}, level ${d.dungeon.bossLevel}`}</small></p>`; }).join('')}<p class="dim">Klik op de kaart om een vlag te zetten. Die zie je op je kompas.</p>${p.flag ? button('Vlag weghalen', 'vlagWeg') : ''}</div></div>`;
+  }
+  /** In een kerker: de verdiepingen, en wat er nog te doen is. */
+  floors() {
+    const { g } = this, { dungeon: D, storeys, me } = g, here = D.storey(me.x, me.z), { map: m } = D, state = knowledge(D, (D.seen ||= new Set())), rooms = m.rooms.filter((r) => r.type !== 'geheim' || r.found), chests = D.interact.filter((o) => o.kind === 'chest' && !o.hidden && !o.big && D.seen.has(D.roomAt(o.x, o.z)?.id));
+    const list = Array.from({ length: m.floors }, (_, f) => { const { name } = D.look(f), known = storeys.has(f) || f === here; return `<p><b class="${f === here ? 'gold' : known ? '' : 'dim'}">${f + 1}. ${known ? esc((!g.abyss && name) || 'Verdieping') : '???'}</b>${f === here ? '<br><small>Hier ben je nu</small>' : ''}</p>`; });
+    return `<div class="mapwrap"><canvas id="bigmap" style="cursor:default"></canvas><div class="scroll legend"><h3>Verdiepingen</h3><p class="dim">${m.up ? 'Hier klim je omhoog naar de baas.' : 'Hier daal je af naar de baas.'}</p>${list.join('')}<h3>Jouw tocht</h3><p>Kamers gezien: ${rooms.filter((r) => state[r.id] === 2).length} van ${rooms.length}</p><p>Kisten open: ${chests.filter((o) => o.used).length} van ${chests.length} die je zag</p><p>${D.done ? '<span class="ok">De baas is verslagen</span>' : D.opened ? 'Het hek naar de baas is open' : g.key ? '<span class="ok">Je hebt de sleutel van het hek</span>' : 'Een van de vijanden heeft de sleutel van het hek'}</p><p class="dim">Hoe lichter de vloer, hoe hoger ze ligt. Strepen zijn trappen.</p></div></div>`;
   }
   drawMap() {
     const c = document.getElementById('bigmap'), { g } = this, { p } = g, { land } = g.world, HALF = land.size / 2, css = Math.min(innerHeight - 150, innerWidth - 420, 860), k = Math.min(devicePixelRatio || 1, 2), W = Math.round(css * k), x = c.getContext('2d'), s = W / land.size;
     c.style.width = c.style.height = `${css}px`;
+    if (g.dungeon) { this.spots = []; return drawDungeon(c, g, W); }
     c.width = c.height = W;
     x.imageSmoothingEnabled = false;
     x.drawImage(mapOf(g.world), 0, 0, W, W);
@@ -355,17 +363,15 @@ export class Panels {
     for (const o of this.spots) if (o.icon !== 'punt') icon(x, o.icon, ...at(o), o.size * u, o.color);
     if (g.world.main) for (const z of STORY) { const o = z === 'weide' ? { x: 0, z: 62 } : OUTPOSTS[z], [a, b] = at({ x: o.x * 1.32, z: o.z * 1.32 }); label(x, ZONES[z].name, a, b, 25 * u, '#ffffff'); label(x, `${ZONES[z].levels[0]} tot ${ZONES[z].levels[1]}`, a, b + 18 * u, 18 * u, p.level < ZONES[z].levels[0] - 1 ? '#ff8a7a' : '#d8e8c8'); }
     for (const o of goals(g).reverse()) icon(x, o.icon || 'ruit', ...at(o), 11 * u, o.color);
-    if (!g.dungeon) {
-      const [a, b] = at(g.me);
-      x.save(); x.translate(a, b); x.rotate(-g.me.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#120e1a'; x.lineWidth = 3 * u; x.beginPath(); x.moveTo(0, -13 * u); x.lineTo(9 * u, 10 * u); x.lineTo(0, 5 * u); x.lineTo(-9 * u, 10 * u); x.closePath(); x.stroke(); x.fill(); x.restore();
-    }
+    pointer(x, ...at(g.me), g.me.yaw, u);
   }
   mapAt(e) { const r = e.target.getBoundingClientRect(), { size } = this.g.world.land; return { x: ((e.clientX - r.left) / r.width - 0.5) * size, z: ((e.clientY - r.top) / r.height - 0.5) * size, m: size / r.width }; }
   mapTip(e) {
+    if (this.g.dungeon) return '';
     const q = this.mapAt(e), o = (this.spots || []).map((s) => [Math.hypot(s.x - q.x, s.z - q.z) / q.m, s]).filter(([d]) => d < 16).sort((a, b) => a[0] - b[0])[0];
     return o ? `<h4>${esc(o[1].name)}</h4>${o[1].info ? `<small>${esc(o[1].info)}</small>` : ''}` : '';
   }
-  flag(e) { const q = this.mapAt(e), { p } = this.g; p.flag = p.flag && landOf(p.flag.land) === this.g.world.land.id && Math.hypot(p.flag.x - q.x, p.flag.z - q.z) < 14 ? null : { x: Math.round(q.x), z: Math.round(q.z), land: this.g.world.land.id }; this.g.audio?.play('click'); this.render(); }
+  flag(e) { if (this.g.dungeon) return; const q = this.mapAt(e), { p } = this.g; p.flag = p.flag && landOf(p.flag.land) === this.g.world.land.id && Math.hypot(p.flag.x - q.x, p.flag.z - q.z) < 14 ? null : { x: Math.round(q.x), z: Math.round(q.z), land: this.g.world.land.id }; this.g.audio?.play('click'); this.render(); }
 
   // ---------- Zeekaart ----------
   zeekaart() {

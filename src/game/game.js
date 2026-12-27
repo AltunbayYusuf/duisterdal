@@ -3,7 +3,7 @@ import * as R from './rules.js';
 import { ZONES, OUTPOSTS, STORY, WORLD, runesOf } from '../data/zones.js';
 import { HOME, landOf } from '../isles/index.js';
 import { NPCS, PETS } from '../data/quests.js';
-import { BOSSES, GIANTS } from '../data/mobs.js';
+import { BOSSES, GIANTS, MOBS } from '../data/mobs.js';
 import { RARITIES } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
 import { MERCS } from '../data/mercs.js';
@@ -120,7 +120,7 @@ export class Game {
     this.sound(b.type === 'pot' ? 'pot' : 'crate', b);
     this.tally('smashed');
     const r = Math.random(), L = this.area.level;
-    if (r < 0.45) this.gold(b.x, 0.5, b.z, randInt(1, 3) + Math.round(L * 0.6)); else if (r < 0.55) drop(this, b.x, 0.5, b.z, { type: 'hp', n: 1 }); else if (r < 0.62) drop(this, b.x, 0.5, b.z, { type: 'mana', n: 1 });
+    if (r < 0.45) this.gold(b.x, b.y + 0.5, b.z, randInt(1, 3) + Math.round(L * 0.6)); else if (r < 0.55) drop(this, b.x, b.y + 0.5, b.z, { type: 'hp', n: 1 }); else if (r < 0.62) drop(this, b.x, b.y + 0.5, b.z, { type: 'mana', n: 1 });
   }
   breakAround(x, z, r) { for (const b of [...(this.dungeon?.breakables || [])]) if (Math.hypot(b.x - x, b.z - z) < r + b.r) this.smash(b); }
   hitCritter(c) { hitCritter(this, c); }
@@ -397,23 +397,25 @@ export class Game {
     this.closeBack();
     const { stage } = this;
     this.world.show(false);
-    const D = (this.dungeon = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: randInt(1, 1e9), zone, ...hidden(this.p, zone, o), trick: o.abyss ? null : WAYS[def.boss]?.trick, ...o }));
+    this.mods = new Set(o.hard ? modsFor(this.p, zone, o.hard) : []);
+    const D = (this.dungeon = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def, seed: randInt(1, 1e9), zone, ...hidden(this.p, zone, o), trick: o.abyss ? null : WAYS[def.boss]?.trick, dark: this.mods.has('donker') ? 0.35 : 1, ...o }));
     this.area = D;
     this.zone = zone;
     this.abyss = o.abyss || 0;
     this.hard = o.hard || 0;
-    this.mods = new Set(this.hard ? modsFor(this.p, zone, this.hard) : []);
     this.began = this.t;
     this.key = false;
-    if (this.mods.has('donker')) for (const l of D.lights) { l.power *= 0.35; l.range *= 0.7; }
-    if (this.mods.has('menigte')) for (const s of [...D.spawns]) if (!s.key && Math.random() < 0.5) { const x = s.x + rand(-1.4, 1.4), z = s.z + rand(-1.4, 1.4); D.spawns.push(D.open(x, z) && D.space.free(x, z, 0.6, 0) ? { ...s, x, z, elite: false } : { ...s, elite: false }); }
+    this.me.steady = null;
+    this.storeys = new Set([0]);
+    if (this.mods.has('menigte')) for (const s of [...D.spawns]) if (!s.key && Math.random() < 0.5) { const x = s.x + rand(-1.4, 1.4), z = s.z + rand(-1.4, 1.4); D.spawns.push(D.open(x, z) && Math.abs(D.ground(x, z) - s.y) < 0.1 && D.space.free(x, z, 0.6, s.y) ? { ...s, x, z, elite: false } : { ...s, elite: false }); }
     if (this.mods.has('elite')) for (const s of D.spawns) if (Math.random() < 0.35) s.elite = true;
-    this.put(D.start.x, D.start.z, D.start.yaw + Math.PI);
-    for (const s of D.spawns) makeMob(this, s.key ? pick(Object.keys(def.mobs)) : weighted(def.mobs), s.x, s.z, { level: s.level, elite: s.elite, room: s.room, key: s.key, zone });
+    this.put(D.start.x, D.start.z, D.start.yaw + Math.PI, D.start.y);
+    const far = Object.fromEntries(Object.entries(def.mobs).filter(([k]) => MOBS[k].ai?.shot)), high = Object.keys(far).length ? far : def.mobs; // op een balkon staan graag schutters
+    for (const s of D.spawns) makeMob(this, s.key ? pick(Object.keys(def.mobs)) : weighted(s.high && Math.random() < 0.7 ? high : def.mobs), s.x, s.z, { y: s.y, level: s.level, elite: s.elite, room: s.room, key: s.key, zone });
     for (const m of this.mobs) if (m.key) m.name = `Sleutelbewaarder: ${m.def.name}`;
     const b = D.boss;
-    if (!this.abyss || this.abyss % 5 === 0) D.master = makeMob(this, D.bossKind, b.x, b.z, { level: def.bossLevel, room: b.room.id, zone });
-    else for (let i = 0; i < 4 + Math.min(4, Math.floor(this.abyss / 6)); i++) makeMob(this, weighted(def.mobs), b.x + rand(-4, 4), b.z + rand(-4, 4), { level: def.levels[1], elite: i < 2, room: b.room.id, zone });
+    if (!this.abyss || this.abyss % 5 === 0) D.master = makeMob(this, D.bossKind, b.x, b.z, { y: b.y, level: def.bossLevel, room: b.room.id, zone });
+    else for (let i = 0; i < 4 + Math.min(4, Math.floor(this.abyss / 6)); i++) makeMob(this, weighted(def.mobs), b.x + rand(-4, 4), b.z + rand(-4, 4), { y: b.y, level: def.levels[1], elite: i < 2, room: b.room.id, zone });
     this.ui.banner(def.name, this.abyss ? (this.abyss % 5 === 0 ? 'Hier wacht een eindbaas' : 'Vind de sleutel en versla de wachters') : this.hard ? `${HARD[this.hard].name}, level ${def.levels[0]} tot ${def.bossLevel}. ${[...this.mods].map((k) => MODS[k].name).join(' en ')}: ${[...this.mods].map((k) => MODS[k].text).join(', ')}.` : `Level ${def.levels[0]} tot ${def.bossLevel}. Vind de sleutel en versla ${BOSSES[def.boss].name}.`, this.hard ? HARD[this.hard].color : def.light);
     if (this.p.tips.vaten && !this.abyss) this.tip('geheimen', 'In elke kerker is een kamer met een raadsel, en ergens zit een geheime kamer achter een muur met barsten.');
     this.tip('vaten', 'Sla vaten en potten kapot, er zit vaak iets in.');
@@ -445,6 +447,8 @@ export class Game {
   updateDungeon() {
     const D = this.dungeon, { me } = this, r = D.roomAt(me.x, me.z), m = D.master;
     this.inBossRoom = r?.type === 'boss';
+    const f = D.storey(me.x, me.z), { name } = D.look(f);
+    if (me.grounded && name && !this.abyss && !this.storeys.has(f)) { this.storeys.add(f); this.ui.banner(name, `Verdieping ${f + 1} van ${D.map.floors}`, D.def.light); this.sound('gate'); }
     if (this.inBossRoom && !D.done && !me.dead) {
       const inside = Math.abs(me.x - D.X(r.x)) < (r.hw - 0.9) * 1.5 && Math.abs(me.z - D.Z(r.y)) < (r.hh - 0.9) * 1.5;
       if (m && !m.dead && !m.awake && inside) { D.setGate(false); slipIn(this, r); this.bossWakes(m); }
@@ -452,10 +456,24 @@ export class Game {
     }
     if (this.mods.has('puin') && !me.dead && !(this.rubble > this.t) && this.mobs.some((n) => n.awake && !n.dead && dist(n, me) < 14)) {
       this.rubble = this.t + rand(2.4, 4);
-      const x = me.x + rand(-1.5, 1.5), z = me.z + rand(-1.5, 1.5), L = D.def.levels[1];
-      if (D.open(x, z)) { danger(this, { shape: 'circle', x, z, y: 0, r: 2.1, time: 1.15, color: '#a8481e', dmg: R.mobStats({ hp: 1, dmg: 1 }, L).dmg * 1.1, level: L, boom: true, name: 'vallend puin' }); fallingRock(this, x, 0, z, 1.15, 1.6); }
+      const x = me.x + rand(-1.5, 1.5), z = me.z + rand(-1.5, 1.5), L = D.def.levels[1], y = D.floor(x, z, me.y + 1);
+      if (D.open(x, z)) { danger(this, { shape: 'circle', x, z, y, r: 2.1, time: 1.15, color: '#a8481e', dmg: R.mobStats({ hp: 1, dmg: 1 }, L).dmg * 1.1, level: L, boom: true, name: 'vallend puin' }); fallingRock(this, x, y, z, 1.15, 1.6); }
     }
     if (m && !m.awake && !m.dead && this.key && !D.gate.open && !this.inBossRoom && D.opened) D.setGate(true);
+  }
+
+  /** In een afgrond gevallen: dat kost leven, maar je gaat er niet aan dood. Je klautert omhoog waar je het laatst stevig stond. */
+  sink() {
+    const { me, dungeon: D } = this, kind = D.theme.deep || 'water', at = me.steady || D.start, wet = kind === 'water' || kind === 'zee' || kind === 'gif';
+    if (this.trans || me.dead) return;
+    me.hp = Math.max(1, me.hp - Math.round(this.d.maxHp * 0.12));
+    me.inv = this.t + 2;
+    this.wasHit = true;
+    this.hurtFlash(0.2);
+    this.sound(wet ? 'splash' : kind === 'lava' ? 'sizzle' : kind === 'stekels' ? 'spikes' : 'blink', me);
+    this.particles.burst(me.x, me.y + 0.4, me.z, { n: 34, color: { lava: ['#ff9a2e', '#ff5a1f'], gif: ['#8fe84a', '#c8ff8a'], leegte: ['#c56bff', '#5a3a8a'], stekels: ['#d8b878'] }[kind] || ['#bfe8ff', '#ffffff'], speed: 3, up: 5, size: 0.13, life: 0.9, spread: 0.5, glow: wet || kind === 'stekels' ? 0 : 2 });
+    this.tip('afgrond', 'Je bent in een afgrond gevallen. Dat kost je wat leven, en je begint weer waar je het laatst stevig stond. Vijanden lopen er niet over, maar wie vliegt wel.');
+    this.transition(() => { if (this.dungeon === D) { this.put(at.x, at.z, undefined, at.y); me.inv = this.t + 1.5; } });
   }
 
   // ---------- Dood ----------
@@ -477,7 +495,7 @@ export class Game {
   }
   respawn() {
     const { me } = this;
-    if (this.abyss) { this.closeDungeon(); this.put(ABYSS.x, ABYSS.z + 7, 0); this.load(); } else if (this.dungeon) { const s = this.dungeon.start; clearShots(this); this.put(s.x, s.z, s.yaw + Math.PI); for (const m of this.mobs) if (!m.boss && !m.dead) { m.x = m.home.x; m.z = m.home.z; m.awake = false; } this.dungeon.fight = false; if (this.dungeon.opened) this.dungeon.setGate(true); } else { this.clearArea(); if (landOf(this.p.home) === this.world.land.id) this.placeAt(this.p.home); else ashore(this); this.load(); }
+    if (this.abyss) { this.closeDungeon(); this.put(ABYSS.x, ABYSS.z + 7, 0); this.load(); } else if (this.dungeon) { const s = this.dungeon.start; clearShots(this); this.put(s.x, s.z, s.yaw + Math.PI, s.y); for (const m of this.mobs) if (!m.boss && !m.dead) { m.x = m.home.x; m.z = m.home.z; m.base = m.home.y; m.awake = false; } this.dungeon.fight = false; if (this.dungeon.opened) this.dungeon.setGate(true); } else { this.clearArea(); if (landOf(this.p.home) === this.world.land.id) this.placeAt(this.p.home); else ashore(this); this.load(); }
     me.dead = false;
     me.st = {};
     me.guard = 1;

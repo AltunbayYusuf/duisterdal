@@ -52,7 +52,7 @@ export function updateWeather(g, dt) {
 export function moodFor(g, snap = false) {
   if (g.dungeon) {
     const { def, theme } = g.dungeon, boss = g.inBossRoom;
-    return { sky: blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1) * (g.mods.has('donker') ? 0.45 : 1), air: theme.air, lamp: def.theme === 'ice' ? 1.25 : 1.7, snap: true };
+    return { sky: theme.sky || blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1) * (g.mods.has('donker') ? 0.45 : 1), air: theme.air, lamp: theme.lamp ?? 1.05, snap: true };
   }
   const z = ZONES[g.zone], [near, far, cover, mist, air] = PLACE[g.zone], w = g.weather?.kind, out = { ...air };
   const wet = w === 'regen' || w === 'onweer' ? 1 : 0, storm = w === 'sneeuwstorm' || w === 'zandstorm' || w === 'asregen' ? 1 : 0;

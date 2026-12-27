@@ -83,7 +83,7 @@ function hitMobs(g, s) {
     return true;
   }
   for (const c of g.critters) if (!c.dead && Math.hypot(c.x - s.x, c.z - s.z) < c.r + 0.3 && s.y > c.y - 0.1 && s.y < c.y + c.h + 0.25) { g.hitCritter(c); return s.pierce-- <= 0; }
-  for (const b of g.dungeon?.breakables || []) if (Math.hypot(b.x - s.x, b.z - s.z) < b.r + 0.15 && s.y < b.h) { g.smash(b); return s.pierce-- <= 0; }
+  for (const b of g.dungeon?.breakables || []) if (Math.hypot(b.x - s.x, b.z - s.z) < b.r + 0.15 && s.y > b.y - 0.2 && s.y < b.y + b.h) { g.smash(b); return s.pierce-- <= 0; }
   return false;
 }
 
@@ -224,8 +224,8 @@ export function updateDangers(g, dt) {
     g.acting = e.from || e;
     e.fx?.(e);
     g.acting = null;
-    if (e.dmg > 0 && !me.dead && Math.abs(me.y - e.y) < 2.8 && inside(e, me.x, me.z)) hurtPlayer(g, e.dmg, e.level, { kind: 'area', from: e.from || e, hit: e.hit });
-    if (e.dmg > 0 && g.merc && Math.abs(g.merc.y - e.y) < 2.8 && inside(e, g.merc.x, g.merc.z)) hurtMerc(g, e.dmg, e.level, { kind: 'area' });
+    if (e.dmg > 0 && !me.dead && Math.abs(me.y - e.y) < (g.dungeon ? 1.9 : 2.8) && inside(e, me.x, me.z)) hurtPlayer(g, e.dmg, e.level, { kind: 'area', from: e.from || e, hit: e.hit });
+    if (e.dmg > 0 && g.merc && Math.abs(g.merc.y - e.y) < (g.dungeon ? 1.9 : 2.8) && inside(e, g.merc.x, g.merc.z)) hurtMerc(g, e.dmg, e.level, { kind: 'area' });
   }
   for (let i = g.pools.length - 1; i >= 0; i--) {
     const e = g.pools[i];
@@ -236,7 +236,7 @@ export function updateDangers(g, dt) {
     if (Math.random() < 0.5) { const a = rand(0, 6.28), q = Math.sqrt(Math.random()) * e.r; g.particles.burst(e.x + Math.cos(a) * q, e.y + 0.1, e.z + Math.sin(a) * q, { n: 1, color: e.color, speed: 0.3, up: 1.4, size: 0.12, life: 0.6, gravity: -0.6, glow: 1.8 }); }
     if (e.tick < 0.5) continue;
     e.tick -= 0.5;
-    if (e.mine) { const [type, kind] = e.kind === 'gif' ? ['poison', 'poison'] : e.kind === 'ijs' ? ['ice', 'slow'] : ['fire', 'burn']; for (const m of [...g.mobs]) if (!m.dead && !m.buried && Math.hypot(m.x - e.x, m.z - e.z) < e.r + m.r) { if (!m.awake) hurtMob(g, m, 1, { kind: 'skill', type, area: true, knock: 0 }); hurtMob(g, m, e.dps * 0.5, { kind: 'dot', type }); afflict(g, m, kind, 1.5, e.dps * 0.3); } } else if (!me.dead && Math.hypot(me.x - e.x, me.z - e.z) < e.r && me.y - e.y < 0.5) {
+    if (e.mine) { const [type, kind] = e.kind === 'gif' ? ['poison', 'poison'] : e.kind === 'ijs' ? ['ice', 'slow'] : ['fire', 'burn']; for (const m of [...g.mobs]) if (!m.dead && !m.buried && Math.hypot(m.x - e.x, m.z - e.z) < e.r + m.r && Math.abs(m.base - e.y) < 1.8) { if (!m.awake) hurtMob(g, m, 1, { kind: 'skill', type, area: true, knock: 0 }); hurtMob(g, m, e.dps * 0.5, { kind: 'dot', type }); afflict(g, m, kind, 1.5, e.dps * 0.3); } } else if (!me.dead && Math.hypot(me.x - e.x, me.z - e.z) < e.r && me.y - e.y < 0.5 && me.y - e.y > -1.5) {
       if (e.kind === 'web' || e.kind === 'ijs') me.st.slow = { until: g.t + 0.8 };
       else if (!(e.kind === 'gif' && g.d.powers.has('swamp'))) hurtPlayer(g, e.dps * 0.5, e.level, { kind: 'dot', from: { name: e.name } });
     }

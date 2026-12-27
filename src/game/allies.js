@@ -5,6 +5,7 @@ import { dispose } from '../gfx/build.js';
 import { angleDiff, angleTo, clamp, dist } from '../core/util.js';
 import { hurtMob, afflict } from './combat.js';
 import { removeDrop } from './loot.js';
+import { toward } from './steps.js';
 
 export function addAlly(g, model, o) {
   const rig = makeModel(model), { me } = g, a = { rig, x: me.x + 1, z: me.z + 1, y: me.y, r: 0.3, h: 1, yaw: 0, walk: 0, move: 0, cd: 1, t: 0, ...o };
@@ -82,7 +83,7 @@ export function updateAllies(g, dt) {
     if (back || !goal) { goal = me; want = a.summon ? 2.4 : 1.9; }
     if (dist(a, me) > 26 || Math.abs(a.y - me.y) > 9) { a.x = me.x - 1; a.z = me.z - 1; a.y = me.y; }
     for (const b of g.allies) if (b !== a) { const q = dist(a, b); if (q < 0.9) { const w = q > 0.02 ? angleTo(b, a) : a.t * 9; g.area.space.move(a, Math.sin(w) * dt * 2.4, Math.cos(w) * dt * 2.4, 1); } }
-    const D = dist(a, goal), ang = angleTo(a, goal);
+    const D = dist(a, goal), ang = toward(g, a, goal, 0.3);
     if (D > want) {
       const s = Math.min(a.speed * (me.horse ? 1.7 : 1), 2 + D * 2.2) * dt, x = a.x, z = a.z;
       g.area.space.move(a, Math.sin(ang) * s, Math.cos(ang) * s, 1.6);
