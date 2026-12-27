@@ -53,7 +53,7 @@ const HEIGHT = {
 const HF = ZONE_IDS.map((k) => HEIGHT[k]);
 
 /** Hoe ver een plek van een eiland over zee boven water komt: 1 is gewoon land, 0 is open zee. */
-const coastOf = (land, x, z, r) => smooth(land.shore + 12, land.shore - 16, (land.outline ? land.outline(x, z, r) : r) + (noise(x * 0.03, z * 0.03, 77) - 0.5) * 36);
+const coastOf = (land, x, z, r) => smooth(land.shore + 12, land.shore - 16, (land.outline ? land.outline(x, z, r) : r) + (noise(x * 0.03, z * 0.03, 77) - 0.5) * (land.fray ?? 36));
 /** Ruwe hoogte van een eiland over zee, zonder wegen en vlakke stukken. Genoeg voor een tekening op de zeekaart. */
 export function rough(land, x, z) {
   const r = Math.hypot(x, z), coast = r > land.shore + 36 ? 0 : coastOf(land, x, z, r);
@@ -154,7 +154,7 @@ export class Terrain {
       const base = l.lava || l.ice ? raw[this.idx(l.x, l.z)] : 0;
       disc(l.x, l.z, l.r + 10, (k, d, x, z) => {
         const q = d + (noise(x * 0.12, z * 0.12, 83) - 0.5) * 5, inside = smooth(l.r + 1, l.r - 5, q);
-        raw[k] = lerp(raw[k], base + 0.6, smooth(l.r + 10, l.r + 1, d));
+        if (!l.sea) raw[k] = lerp(raw[k], base + 0.6, smooth(l.r + 10, l.r + 1, d)); // een baai loopt gewoon door in zee
         if (q < l.r) {
           if (l.lava) { raw[k] = base - 0.4; lava[k] = 1; } else if (l.ice) { raw[k] = base; ice[k] = 1; } else raw[k] = Math.min(raw[k], -0.45 - l.d * inside);
         }

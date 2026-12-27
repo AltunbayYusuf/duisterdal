@@ -3,6 +3,7 @@ import { T } from '../gfx/textures.js';
 import { bake, shade, blend } from '../gfx/build.js';
 import { mulberry, rand, pick } from '../core/util.js';
 import { HOODS, hood } from '../gfx/hood.js';
+import { BRASS, COPPER, IRON, IVORY, RUST, VERDI, gear } from '../gfx/gears.js';
 import { looks } from '../isles/index.js';
 
 const leaf = (w, h, d, x, y, z, c, sway = 0.5) => [w, h, d, x, y, z, c, T.LEAVES, { leaf: true, sway, flat: h < 0.8 }];
@@ -94,6 +95,59 @@ const B = {
     for (let i = 0; i < 3; i++) { const a = i * 2.1 + r(), h = rand(0.7, 1.4, r), x = Math.cos(a) * 0.24, z = Math.sin(a) * 0.24, q = x * 1.7, w = z * 1.7; p.push([0.05, h, 0.05, x, h / 2, z, '#4a8a70', T.BARK], [0.05, 0.05, 0.3, (x + q) / 2, h, (z + w) / 2, '#4a8a70', T.BARK, { r: [0, Math.PI / 2 - a, 0] }], [0.2, 0.24, 0.2, q, h - 0.14, w, c, T.PLAIN, { glow: 1.5 }], [0.28, 0.08, 0.28, q, h - 0.27, w, blend(c, '#ffffff', 0.4), T.PLAIN, { glow: 1.1 }]); }
     return p;
   },
+  // ---------- Koperstad ----------
+  /** Een boom van koperen buis, met tandwielen als kruin. */
+  koperboom: (r) => {
+    const h = rand(3, 4.8, r), t = pick([COPPER, '#a8623c', '#8a5a40'], r), p = [[0.34, h, 0.34, 0, h / 2, 0, t, T.METAL], [0.62, 0.2, 0.62, 0, 0.1, 0, IRON, T.RIVET], [0.48, 0.14, 0.48, 0, 0.27, 0, BRASS, T.METAL]], n = 3 + Math.floor(r() * 2);
+    for (let y = 1; y < h - 0.6; y += rand(0.8, 1.2, r)) p.push([0.46, 0.13, 0.46, 0, y, 0, shade(t, 1.2), T.METAL]);
+    let y = h - 0.2, R = rand(1.5, 2, r);
+    for (let i = 0; i < n; i++, y += rand(0.5, 0.75, r), R *= 0.74) p.push(...gear(R, 0.2, pick([VERDI, VERDI, COPPER, BRASS], r), { axis: 'y', x: rand(-0.2, 0.2, r), y, z: rand(-0.2, 0.2, r), n: 14, turn: r() * 3, dicht: i % 2 > 0 }));
+    p.push([0.12, y - h + 0.5, 0.12, 0, (y + h) / 2, 0, IRON, T.METAL], [0.24, 0.24, 0.24, 0, y + 0.1, 0, '#ffd88a', T.PLAIN, { glow: 1.2 }]);
+    for (const k of [-1, 1]) { const q = rand(1.2, h - 1, r), l = rand(0.7, 1.1, r); p.push([l, 0.14, 0.14, (k * l) / 2, q, 0, t, T.METAL], [0.16, 0.5, 0.16, k * l, q + 0.2, 0, t, T.METAL], ...gear(0.34, 0.1, pick([VERDI, BRASS], r), { axis: 'y', x: k * l, y: q + 0.5, n: 8, turn: r() })); }
+    return p;
+  },
+  /** Een bosje orgelpijpen. Als de wind erover blaast, hoor je bijna een liedje. */
+  buisboom: (r) => {
+    const p = [], n = 5 + Math.floor(r() * 3), c = pick([VERDI, COPPER, '#7a9a8a'], r);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4 + r(), d = i ? rand(0.3, 0.75, r) : 0, h = rand(1.8, 5.2, r) * (i ? 0.72 : 1), w = rand(0.24, 0.42, r), x = Math.cos(a) * d, z = Math.sin(a) * d, k = i % 3 ? c : pick(RUST, r);
+      p.push([w, h, w, x, h / 2, z, k, T.METAL], [w + 0.1, 0.14, w + 0.1, x, h, z, shade(k, 1.2), T.METAL], [w * 0.7, 0.05, w * 0.7, x, h + 0.08, z, '#1e1614', T.PLAIN], [w + 0.08, 0.1, w + 0.08, x, h * 0.4, z, shade(k, 0.7), T.METAL], [w * 0.5, 0.2, 0.05, x, h * 0.62, z + w / 2, '#ffd88a', T.PLAIN, { glow: 0.9 }]);
+    }
+    p.push([1.7, 0.2, 1.3, 0, 0.08, 0, IRON, T.RIVET], [1.3, 0.2, 1.7, 0, 0.08, 0, IRON, T.RIVET]);
+    return p;
+  },
+  /** Een springveer met een blaadje eraan. Hij wiebelt als je langsloopt. */
+  veerplant: (r) => {
+    const h = rand(0.7, 1.5, r), c = pick([BRASS, COPPER, '#8ab8a0'], r), p = [], n = Math.round(h * 12);
+    for (let i = 0; i < n; i++) { const a = i * 0.9, w = 0.2 * (1 - (i / n) * 0.4); p.push([0.17, 0.06, 0.06, Math.cos(a) * w, (i / n) * h, Math.sin(a) * w, i % 2 ? c : shade(c, 0.85), T.METAL, { r: [0, -a + Math.PI / 2, 0.24], leaf: true, sway: 0.7 }]); }
+    p.push([0.5, 0.05, 0.3, 0.12, h + 0.05, 0, VERDI, T.LEAVES, { leaf: true, sway: 0.9, r: [0, r() * 3, 0.2], flat: true }], [0.16, 0.16, 0.16, 0, h + 0.1, 0, pick(['#ffd88a', '#ff9a5a', '#8ff0c8'], r), T.PLAIN, { leaf: true, sway: 0.9, glow: 1 }]);
+    return p;
+  },
+  /** Bloemen met een tandwiel als hart. */
+  tandbloem: (r) => {
+    const p = [];
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.1 + r(), h = rand(0.45, 1, r), x = Math.cos(a) * 0.26, z = Math.sin(a) * 0.26, c = pick(['#e8a03a', '#d8604a', '#8ad8c0', '#f4ead0'], r);
+      p.push([0.05, h, 0.05, x, h / 2, z, '#4a8a78', T.METAL], ...gear(0.19, 0.06, c, { axis: 'y', x, y: h, z, n: 8, spokes: 0, turn: r() }), [0.13, 0.1, 0.13, x, h + 0.04, z, '#ffe9a0', T.PLAIN, { glow: 1.1 }], [0.24, 0.03, 0.1, x + 0.1, h * 0.4, z, VERDI, T.LEAVES, { flat: true, r: [0, r() * 3, 0.3] }]);
+    }
+    return p;
+  },
+  /** Een struik van koperdraad, groen uitgeslagen. */
+  draadstruik: (r) => {
+    const w = rand(0.8, 1.4, r), c = pick(['#5fa894', '#6fb8a0', '#8aa87a', '#c08a5a'], r), p = [...crown(w, w * 0.8, w, 0, w * 0.36, 0, c)];
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), q = rand(0.3, 0.8, r); p.push([0.11, 0.11, 0.11, Math.cos(a) * w * 0.48, w * q, Math.sin(a) * w * 0.48, pick(['#ffb04a', '#d8a24a', '#ff7a4a'], r), T.PLAIN, { glow: 0.7 }]); }
+    return p;
+  },
+  /** Een groot tandwiel dat half in de grond is gezakt. */
+  tandsteen: (r) => {
+    const R = rand(0.8, 1.5, r), c = pick(RUST, r);
+    return [...gear(R, 0.34, c, { y: R * 0.3, n: 16, turn: r(), dicht: r() < 0.4 }).map((q) => { q[8] = { ...q[8] }; return q; }), [R * 1.5, 0.24, 0.8, 0, 0.06, 0, '#7a9a7a', T.GRASS], [R * 0.6, 0.3, 0.5, R * 0.7, 0.12, 0.2, shade(c, 0.7), T.RIVET, { r: [0, 0.5, 0.2] }]];
+  },
+  /** Een leiding die uit de grond komt, met een kraan eraan. */
+  buis: (r) => {
+    const h = rand(0.7, 1.2, r), l = rand(0.8, 1.6, r), c = pick([COPPER, VERDI, '#8a5a40'], r);
+    return [[0.34, h, 0.34, 0, h / 2, 0, c, T.METAL], [0.46, 0.14, 0.46, 0, 0.08, 0, IRON, T.RIVET], [0.4, 0.4, 0.4, 0, h, 0, shade(c, 1.1), T.METAL], [l, 0.3, 0.3, l / 2, h, 0, c, T.METAL], [0.34, h, 0.34, l, h / 2, 0, c, T.METAL], [0.4, 0.4, 0.4, l, h, 0, shade(c, 1.1), T.METAL], [0.1, 0.3, 0.1, l / 2, h + 0.26, 0, IRON, T.METAL], ...gear(0.2, 0.07, '#c8483a', { axis: 'y', x: l / 2, y: h + 0.42, n: 8 }), [0.2, 0.2, 0.05, l * 0.24, h, 0.18, IVORY, T.DIAL, { fit: true }]];
+  },
   dood: (r) => bare(r, '#6a5c4c', null),
   verkoold: (r) => bare(r, '#2e2626', '#ff6a1f'),
   duister: (r) => bare(r, '#3a2f4e', '#c56bff'),
@@ -170,6 +224,7 @@ export const SOLID = {
   eik: [0.42, 5], berk: [0.32, 5], den: [0.36, 6], sneeuwden: [0.36, 6], donkereik: [0.62, 7], wilg: [0.5, 5], waaiden: [0.36, 4], dood: [0.4, 4], verkoold: [0.4, 4], duister: [0.4, 4], palm: [0.34, 5], cactus: [0.42, 2.6],
   steen: [0.8, 0.95], mossteen: [0.8, 0.95], zandsteen: [0.8, 0.95], ijsblok: [0.8, 0.95], lavasteen: [0.8, 0.95], duistersteen: [0.8, 0.95], boomstam: [0.6, 0.6], stronk: [0.45, 0.5], paddo: [0.32, 2], gloeipaddo: [0.32, 2],
   reuzenzwam: [0.62, 4.6], slankzwam: [0.5, 2.2], plaatboom: [0.6, 4], krulwortel: [0.6, 0.9], mosbult: [0.72, 0.42],
+  koperboom: [0.36, 4], buisboom: [0.74, 3], tandsteen: [0.72, 0.9], buis: [0.4, 1],
   kristal: [0.55, 1.8], ijskristal: [0.55, 1.8], gloedkristal: [0.55, 1.8], ton: [0.38, 0.86], krat: [0.5, 0.86], hooibaal: [0.68, 0.9], paal: [0.52, 3.2], lantaarn: [0.2, 2.3], fakkel: [0.14, 2], wegwijzer: [0.14, 2],
 };
 

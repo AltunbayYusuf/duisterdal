@@ -42,6 +42,8 @@ function apart(D, room, A, B) {
 }
 
 test('je loopt in elke kerker van de ingang naar de baas, over drie verdiepingen en langs elke zijkamer', () => {
+  const die = g.die;
+  g.die = () => {}; // hij is pas level 30 en in de verste kerkers is een spijkerval dan dodelijk
   for (const zone of WORLD) {
     const { D } = enter(zone), { map } = D, up = !!THEMES[D.def.theme].up, seen = new Set(), from = me.y;
     for (const room of [...map.rooms].sort((a, b) => (a.type === 'boss') - (b.type === 'boss') || a.id - b.id)) { // de baas het laatst, want daar valt het hek achter je dicht
@@ -53,6 +55,7 @@ test('je loopt in elke kerker van de ingang naar de baas, over drie verdiepingen
     assert.ok((up ? -1 : 1) * (from - D.boss.y) > 6, `${zone}: ${up ? 'omhoog' : 'omlaag'} van ${from} naar ${D.boss.y}`);
     g.closeDungeon();
   }
+  g.die = die;
 });
 
 test('elke soort vijand vindt je over een trap, uit een kuil en over een brug', () => {

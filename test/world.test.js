@@ -297,6 +297,7 @@ test('bijzondere vondsten uit zware kerkers komen alleen daar vandaan en hun kra
   }
   const wear = (slot, unique) => { g.p.gear[slot] = R.makeItem(30, 'legendarisch', { unique }); g.changed(); };
   wear('amulet', 'krijgstrofee');
+  wear('cape', 'schimmenmantel');
   let shade = false;
   for (let round = 0; round < 6; round++) {
     const foes = [-1, 0, 1].map((x) => makeMob(g, 'zompie', x, 76.5, { level: 30, awake: true, elite: x === 0 }));

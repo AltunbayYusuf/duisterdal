@@ -11,6 +11,7 @@ import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
 import { HOME, looks } from '../isles/index.js';
 import { placeHarbour } from './ship.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
+import { CLOCKWORK, alarmClock } from './clockwork.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
 import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, seals, horseModel, windColumn, pinwheel, herbModel, crossMark, beacon, lever, springCap, puffball } from './objects.js';
@@ -31,10 +32,10 @@ const GROUND = {
   schaduw: { [T.DIRT]: ['#3f3458', '#352c4c'], [T.ASH]: ['#564a78', '#413761'], [T.GRASS]: ['#6a4f9c', '#46658a'], [T.STONE]: ['#4f4470', '#433a62'], [T.COBBLE]: ['#6f6490', '#5f5580'] },
   ...looks('ground'),
 };
-const COMMON = { [T.GRASS]: ['#6fb24a', '#93b84c'], [T.DIRT]: ['#a57a4c', '#8f683e'], [T.SAND]: ['#dccb98', '#cfb884'], [T.SNOW]: ['#e2eaf4', '#ccdcee'], [T.STONE]: ['#a2a2a6', '#8f8f95'], [T.COBBLE]: ['#b8b0a4', '#a8a094'], [T.MUD]: ['#6b5b3d', '#544a34'], [T.SANDSTONE]: ['#dca863', '#c98f50'], [T.ICE]: ['#a8dcf4', '#92cbea'], [T.LAVA]: ['#ffffff', '#ffffff'], [T.MAGMA]: ['#6f5f5c', '#5d4f4d'], [T.ASH]: ['#5f5150', '#4a4043'], [T.CRYSTAL]: ['#c56bff', '#a04ae0'] };
+const COMMON = { [T.BRICK]: ['#b47e58', '#9c6a4a'], [T.GRASS]: ['#6fb24a', '#93b84c'], [T.DIRT]: ['#a57a4c', '#8f683e'], [T.SAND]: ['#dccb98', '#cfb884'], [T.SNOW]: ['#e2eaf4', '#ccdcee'], [T.STONE]: ['#a2a2a6', '#8f8f95'], [T.COBBLE]: ['#b8b0a4', '#a8a094'], [T.MUD]: ['#6b5b3d', '#544a34'], [T.SANDSTONE]: ['#dca863', '#c98f50'], [T.ICE]: ['#a8dcf4', '#92cbea'], [T.LAVA]: ['#ffffff', '#ffffff'], [T.MAGMA]: ['#6f5f5c', '#5d4f4d'], [T.ASH]: ['#5f5150', '#4a4043'], [T.CRYSTAL]: ['#c56bff', '#a04ae0'] };
 const PAL = ZONE_IDS.map((z) => { const m = {}; for (const k of Object.keys(COMMON)) m[k] = (GROUND[z][k] || COMMON[k]).map((h) => [...rgb(h)]); return m; });
 // Zijkant van een blok: [texture, zone-afhankelijke kleur]
-const SIDE = { [T.GRASS]: T.DIRT, [T.DIRT]: T.DIRT, [T.SAND]: T.SANDSTONE, [T.SNOW]: T.STONE, [T.STONE]: T.STONE, [T.COBBLE]: T.DIRT, [T.MUD]: T.MUD, [T.SANDSTONE]: T.SANDSTONE, [T.ICE]: T.ICE, [T.LAVA]: T.MAGMA, [T.MAGMA]: T.STONE, [T.ASH]: T.STONE, [T.CRYSTAL]: T.STONE };
+const SIDE = { [T.GRASS]: T.DIRT, [T.DIRT]: T.DIRT, [T.SAND]: T.SANDSTONE, [T.SNOW]: T.STONE, [T.STONE]: T.STONE, [T.COBBLE]: T.DIRT, [T.BRICK]: T.DIRT, [T.MUD]: T.MUD, [T.SANDSTONE]: T.SANDSTONE, [T.ICE]: T.ICE, [T.LAVA]: T.MAGMA, [T.MAGMA]: T.STONE, [T.ASH]: T.STONE, [T.CRYSTAL]: T.STONE };
 const FRINGE = new Set([T.GRASS, T.SNOW]);
 const UVS = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
@@ -69,6 +70,7 @@ export class Overworld {
     this.moving = [];
     this.winds = [];
     this.springs = [];
+    this.rides = [];
     this.breakables = [];
     this.regrow = [];
     this.radius = radius;
@@ -115,7 +117,7 @@ export class Overworld {
     for (const [sx, sy, sz] of site.smoke) { const [ax, az] = at(sx, sz); this.smoke.push([ax, y + sy, az]); }
     for (const c of site.cooks) { const [cx, cz] = at(c.x, c.z); this.thing({ kind: 'kook', x: cx, y, z: cz, r: 2.9, label: 'Koken' }); }
     for (const c of site.chests) { const [cx, cz] = at(c.x, c.z); this.addChest(cx, cz, c.rot + (q * Math.PI) / 2, c.y === null ? undefined : y + c.y, o); }
-    for (const m of site.moving) { const [mx, mz] = at(m.x, m.z); this.addMoving(m.kind, mx, y + (m.y || 0), mz, (q * Math.PI) / 2 + (m.rot || 0), { ...o, power: m.power, y: y + (m.y || 0) }); }
+    for (const m of site.moving) { const [mx, mz] = at(m.x, m.z); this.addMoving(m.kind, mx, y + (m.y || 0), mz, (q * Math.PI) / 2 + (m.rot || 0), { ...o, power: m.power, y: y + (m.y || 0), data: m }); }
     return { x, y, z, at };
   }
 
@@ -133,6 +135,7 @@ export class Overworld {
 
   addMoving(kind, x, y, z, rot, o) {
     let g;
+    if (CLOCKWORK[kind]) return CLOCKWORK[kind](this, x, y, z, rot, o?.data || {});
     if (kind === 'blades') g = blades();
     else if (kind === 'beam') g = lightBeam();
     else if (kind === 'shrine') { g = shrineOrb(); g.userData.y = y; this.thing({ kind: 'shrine', id: `${this.tag}s${Math.round(x)}_${Math.round(z)}`, x, y: y - 1, z, r: 3, mesh: g, label: 'Raak het altaar aan' }); }
@@ -162,8 +165,11 @@ export class Overworld {
     return g;
   }
   /** Een stuifzwam. Wat er gebeurt als hij barst, staat bij de gevechten van het eiland. */
-  addPuff(x, z, y = this.terrain.height(x, z)) {
-    const mesh = puffball(), o = { type: 'stuif', x, y, z, r: 0.62, h: 1.1, mesh };
+  addPuff(x, z, y) { return this.addBreak('stuif', puffball(), x, z, y); }
+  /** Een wekker die afloopt als je erop slaat. */
+  addClock(x, z, y) { return this.addBreak('wekker', alarmClock(), x, z, y); }
+  addBreak(type, mesh, x, z, y = this.terrain.height(x, z)) {
+    const o = { type, x, y, z, r: 0.62, h: 1.1, mesh };
     mesh.position.set(x, y, z);
     mesh.rotation.y = x * 3;
     this.group.add(mesh);
@@ -194,15 +200,15 @@ export class Overworld {
     }
   }
   /** Springzwammen en stuifzwammen verspreid over het land; bij elk kamp staan er een paar die je kunt laten barsten. */
-  addGrowth({ veer = 0, stuif = 0 }) {
+  addGrowth({ veer = 0, stuif = 0, wekker = 0, stoom = 0 }) {
     const r = mulberry(515), zone = this.land.zones[0], far = (at, d) => ![...this.springs, ...this.breakables].some((s) => dist(s, at) < d);
     for (const c of this.camps) for (let i = 0, n = 0; i < 24 && n < 2; i++) {
       const a = r() * 6.283, q = c.r * (0.7 + r() * 0.6), x = c.x + Math.sin(a) * q, z = c.z + Math.cos(a) * q, y = this.terrain.height(x, z);
       if (Math.abs(y - this.terrain.height(c.x, c.z)) > 1 || !this.space.free(x, z, 0.9, y) || !far({ x, z }, 3) || this.interact.some((o) => dist(o, { x, z }) < 3)) continue;
-      this.addPuff(x, z);
+      if (stuif) this.addPuff(x, z); else this.addClock(x, z);
       n++;
     }
-    for (const [n, gap, add] of [[veer, 26, (at) => this.addSpring(at.x, at.z)], [stuif, 14, (at) => this.addPuff(at.x, at.z)]]) for (let i = 0, made = 0; i < n * 6 && made < n; i++) {
+    for (const [n, gap, add] of [[veer, 26, (at) => this.addSpring(at.x, at.z)], [stuif, 14, (at) => this.addPuff(at.x, at.z)], [wekker, 14, (at) => this.addClock(at.x, at.z)], [stoom, 26, (at) => CLOCKWORK.stoomgat(this, at.x, this.terrain.height(at.x, at.z), at.z, 0, {})]]) for (let i = 0, made = 0; i < n * 6 && made < n; i++) {
       const at = this.spot(zone, r);
       if (!at) break;
       if (!far(at, gap)) continue;
@@ -294,7 +300,7 @@ export class Overworld {
     // Bezienswaardigheden
     let rune = 0;
     POIS.forEach((p, i) => {
-      const zone = this.zoneAt(p.x, p.z), s = S(i * 53 + 17), q = p.type === 'dock' ? 2 : (Math.floor(this.rng() * 4));
+      const zone = this.zoneAt(p.x, p.z), s = S(i * 53 + 17), q = p.type === 'dock' ? 2 : p.q ?? Math.floor(this.rng() * 4);
       SITES[p.type](s, zone, p.dead);
       const lvl = this.levelAt(p.x, p.z);
       const b = this.build(s, p.x, p.z, p.type === 'pyramid' || p.type === 'oasis' ? 0 : q, { zone, y: p.type === 'oasis' ? 0.5 : undefined, gold: p.type === 'pyramid' });
@@ -488,7 +494,7 @@ export class Overworld {
         const up = (v) => (v > y + 0.1 ? (v > y + 0.9 ? 0.2 : 0.13) : 0);
         const N = up(n), O = up(S), W = up(w), E = up(e);
         ao[0] = 1 - W - O - up(h[k + SIZE - 1]) * 0.7; ao[1] = 1 - E - O - up(h[k + SIZE + 1]) * 0.7; ao[2] = 1 - E - N - up(h[k - SIZE + 1]) * 0.7; ao[3] = 1 - W - N - up(h[k - SIZE - 1]) * 0.7;
-        const rot = s === T.SANDSTONE || s === T.COBBLE || s === T.SAND ? 0 : Math.floor(hash(x, z, 145) * 4), i0 = l.size;
+        const rot = s === T.SANDSTONE || s === T.COBBLE || s === T.SAND || s === T.BRICK ? 0 : Math.floor(hash(x, z, 145) * 4), i0 = l.size;
         for (let q = 0; q < 4; q++) {
           const uv = UVS[(q + rot) % 4], f = ao[q];
           push(x + (q === 1 || q === 2 ? 1 : 0), y, z + (q < 2 ? 1 : 0), 0, 1, 0, c[0] * f, c[1] * f, c[2] * f, uv[0], uv[1], s);

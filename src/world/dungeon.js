@@ -51,7 +51,7 @@ export class Dungeon {
     this.paths = new Paths(m, Object.assign((t) => this.X(t), { at: (x) => Math.round(x / TS + this.ox) }), Object.assign((t) => this.Z(t), { at: (z) => Math.round(z / TS + this.oy) }));
     this.group = new THREE.Group();
     this.deco = new Blocks();
-    for (const k of ['interact', 'lights', 'fires', 'moving', 'breakables', 'traps', 'spawns', 'niches', 'late', 'springs']) this[k] = [];
+    for (const k of ['interact', 'lights', 'fires', 'moving', 'breakables', 'traps', 'spawns', 'niches', 'late', 'springs', 'rides']) this[k] = [];
     this.clearLanes();
     this.furnish(trick);
     this.build();

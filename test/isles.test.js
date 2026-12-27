@@ -49,7 +49,7 @@ for (const isle of ISLES) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = i - H + 0.5, z = j - H + 0.5, k = j * N + i;
       if (Math.hypot(x, z) > terrain.edge) continue;
-      const floor = space.floorAt(x, z, terrain.height(x, z) + 1.6);
+      const floor = space.floorAt(x, z, terrain.depth(x, z) > 1.1 ? WATER + 2.6 : terrain.height(x, z) + 1.6); // boven diep water telt het dek van een schip
       y[k] = terrain.depth(x, z) > 1.1 ? Math.max(floor, WATER - 1.05) : floor;
       kind[k] = space.free(x, z, 0.36, floor) ? (y[k] > floor ? 2 : 1) : 0;
     }
@@ -176,7 +176,7 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
       kill: (goal) => { for (let i = 0; i < goal.n; i++) kill(goal.mobs[i % goal.mobs.length]); },
       find: (goal) => {
         const o = land.pois.find((q) => q.name === goal.poi), ground = g.world.terrain.height(o.x, o.z);
-        g.put(o.x, o.z);
+        g.put(o.x, o.z, undefined, goal.high ? ground : undefined);
         play(g, 1.2, care);
         if (!goal.high) return;
         // Hier moet je bovenop staan: beneden telt niet, op het hoogste punt wel

@@ -41,6 +41,7 @@ import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 import { ashore, goTo, lightFire } from './lands.js';
 import { air, find, powers } from '../isles/fights.js';
+import { updateRides } from './rides.js';
 
 export const DAY = 840; // tellen per etmaal
 const CHEST_WAIT = 720, SHRINE_WAIT = 300, HERB_WAIT = 600;
@@ -742,6 +743,7 @@ export class Game {
     { const { home, village } = this.world; this.room = this.dungeon ? null : home.owned && home.inside(me.x, me.z) && me.y < home.y + 3 ? 'huis' : village.inside(me.x, me.z, me.y); }
     this.indoors = !!this.room;
     if (this.indoors && me.horse) { this.dismount(); this.ui.msg('Je paard wacht buiten.', '#ffcf8a'); }
+    updateRides(this, dt);
     move(this, dt, inp);
     fight(this, dt, inp);
     recover(this, dt);

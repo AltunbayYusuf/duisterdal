@@ -11,8 +11,10 @@ import { fire, danger, pool } from './shots.js';
 import { bossThink, stopBoss } from './bosses.js';
 import { updateDoom } from './forms.js';
 import { landing, toward } from './steps.js';
+import { quirks } from './quirks.js';
+import { still } from './still.js';
 
-const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25);
+const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25), STILL = tinted('#ffd9a0', 0.5);
 const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth, treant: () => '#6a9a3a', spider: () => '#7ab83a', eye: () => '#b05cff', worm: () => '#8a5a2a', flyer: () => '#a8b83a' };
 
 export function makeMob(g, kind, x, z, o = {}) {
@@ -285,6 +287,7 @@ function think(g, m, dt) {
   const far = dist(m, m.home), lost = hidden || D > 38 || (!g.dungeon && far > 46);
   if (lost) { m.lose = (m.lose || 0) + dt; if (m.lose > (hidden ? 0.6 : 2.5) || far > 60) { m.awake = false; m.lose = 0; m.goal = { ...m.home }; cd.move = 9; m.atk = null; return; } } else m.lose = 0;
 
+  if (!m.act && quirks(g, m, dt)) return;
   if (special(g, m, dt, D)) return;
   m.dive = 0;
   if (m.task) { if (m.task(dt)) return; m.task = null; m.leap = 0; } // even iets anders te doen dan vechten
@@ -371,6 +374,13 @@ export function updateMob(g, m, dt) {
   tickStatus(g, m, dt);
   if (m.doom) updateDoom(g, m);
   if (m.dead) return;
+  if (still(g, m)) { // de tijd staat stil: hij blijft precies zo hangen
+    m.t -= dt;
+    m.flash -= dt;
+    rig.skin(m.flash > 0 ? flash : STILL);
+    if (Math.random() < 0.05) g.particles.burst(m.x, m.y + m.h * 0.6, m.z, { n: 1, color: '#ffe8b8', speed: 0.2, up: 0.1, size: 0.08, life: 1.2, gravity: 0, glow: 2, spread: m.r });
+    return;
+  }
 
   // Terugslag
   if (m.kx || m.kz) { g.area.space.move(m, m.kx * dt, m.kz * dt, 1.1); const f = Math.max(0, 1 - dt * 7); m.kx *= f; m.kz *= f; if (Math.abs(m.kx) + Math.abs(m.kz) < 0.3) m.kx = m.kz = 0; }
@@ -403,7 +413,7 @@ export function updateMob(g, m, dt) {
   rig.skin(m.flash > 0 || (m.fuse && Math.sin(m.fuse * 22) > 0.3) ? flash : has(g, m, 'freeze') ? FROZEN : has(g, m, 'poison') ? POISON : has(g, m, 'curse') ? CURSED : m.skin || null);
   if (D > 55 && (m.skipA = !m.skipA)) return;
   const eye = me.y + 1.4 - (m.y + rig.eye);
-  rig.animate({ t: stuck ? 0 : m.t, walk: m.walk, move: Math.max(0, m.move), atk: m.atk ? m.atk.t / m.atk.dur : 0, hover: m.hov, look: m.awake ? clamp(eye / Math.max(2, D), -0.6, 0.6) : 0, hop: m.ai.hop ? (m.awake && m.hopT < 0.62 ? m.hopT / 0.62 : 0) : m.act?.kind === 'leap' ? clamp((m.act.t - m.act.wind) / m.act.time, 0, 0.99) : 0, dive: m.dive, charge: m.charge, buried: m.dig, breath: m.breath, kneel: low, lean: m.act?.kind === 'charge' && !m.charge ? 0.25 : 0, block: m.blockT > g.t });
+  rig.animate({ slump: m.slack > g.t ? 1 : 0, t: stuck ? 0 : m.t, walk: m.walk, move: Math.max(0, m.move), atk: m.atk ? m.atk.t / m.atk.dur : 0, hover: m.hov, look: m.awake ? clamp(eye / Math.max(2, D), -0.6, 0.6) : 0, hop: m.ai.hop ? (m.awake && m.hopT < 0.62 ? m.hopT / 0.62 : 0) : m.act?.kind === 'leap' ? clamp((m.act.t - m.act.wind) / m.act.time, 0, 0.99) : 0, dive: m.dive, charge: m.charge, buried: m.dig, breath: m.breath, kneel: low, lean: m.act?.kind === 'charge' && !m.charge ? 0.25 : 0, block: m.blockT > g.t });
   if (m.move > 0) m.move = Math.max(0, m.move - dt * 3);
   if (has(g, m, 'stun') && Math.random() < 0.3) g.particles.burst(m.x, m.y + m.h + 0.2, m.z, { n: 1, color: '#ffe95a', speed: 0.8, up: 0.4, size: 0.08, life: 0.5, gravity: 0, glow: 2, spread: 0.3 });
   if (m.elite && Math.random() < 0.12) g.particles.burst(m.x, m.y + 0.3, m.z, { n: 1, color: m.halo, speed: 0.4, up: 1.2, size: 0.09, life: 0.8, gravity: -0.4, glow: 2, spread: m.r });

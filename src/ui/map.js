@@ -13,7 +13,7 @@ import { MEDALS, medalOf, title } from '../game/glide.js';
 import { known } from '../game/fog.js';
 import { TAU, clamp, hash } from '../core/util.js';
 
-const COLOR = { [T.GRASS]: [104, 172, 74], [T.DIRT]: [150, 112, 72], [T.SAND]: [226, 206, 142], [T.SNOW]: [238, 244, 250], [T.STONE]: [132, 132, 138], [T.COBBLE]: [166, 158, 148], [T.MUD]: [98, 86, 56], [T.SANDSTONE]: [204, 166, 96], [T.ICE]: [168, 220, 246], [T.LAVA]: [255, 106, 20], [T.MAGMA]: [150, 58, 34], [T.ASH]: [92, 82, 88], [T.CRYSTAL]: [200, 80, 240] };
+const COLOR = { [T.GRASS]: [104, 172, 74], [T.DIRT]: [150, 112, 72], [T.SAND]: [226, 206, 142], [T.SNOW]: [238, 244, 250], [T.STONE]: [132, 132, 138], [T.COBBLE]: [166, 158, 148], [T.BRICK]: [176, 116, 78], [T.MUD]: [98, 86, 56], [T.SANDSTONE]: [204, 166, 96], [T.ICE]: [168, 220, 246], [T.LAVA]: [255, 106, 20], [T.MAGMA]: [150, 58, 34], [T.ASH]: [92, 82, 88], [T.CRYSTAL]: [200, 80, 240] };
 const TINT = { weide: [1, 1, 1], bos: [0.55, 0.72, 0.55], moeras: [0.78, 0.86, 0.62], woestijn: [1, 1, 1], sneeuw: [1, 1, 1], vulkaan: [1, 0.86, 0.82], schaduw: [0.82, 0.68, 1.2] };
 
 /** De kaart van een eiland; die wordt pas getekend als je haar nodig hebt. */

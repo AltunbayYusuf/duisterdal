@@ -2,9 +2,10 @@
 // eindbaas. De gewone tabellen (vijanden, buit, opdrachten...) nemen hier hun deel uit mee met `all`.
 import { storm } from './storm.js';
 import { zwam } from './zwam.js';
+import { koper } from './koper.js';
 
 export const HOME = 'duisterdal';
-export const ISLES = [storm, zwam];
+export const ISLES = [storm, zwam, koper];
 export const ISLE = Object.fromEntries(ISLES.map((i) => [i.id, i]));
 /** Alles van één soort van alle eilanden samen, zoals all('mobs'). */
 export const all = (k) => Object.assign({}, ...ISLES.map((i) => i[k]));

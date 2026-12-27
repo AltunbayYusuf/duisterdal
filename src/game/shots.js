@@ -4,6 +4,7 @@ import { projectileModel } from '../gfx/fx.js';
 import { angleDiff, dist, rand } from '../core/util.js';
 import { hurtMob, hurtPlayer, afflict, blast } from './combat.js';
 import { hurtMerc } from './merc.js';
+import { still } from './still.js';
 
 const Z = new THREE.Vector3(0, 0, 1), dir = new THREE.Vector3();
 const SOLID_SHOT = new Set(['arrow', 'bolt', 'knife', 'bomb', 'rock']);
@@ -15,7 +16,7 @@ const SOLID_SHOT = new Set(['arrow', 'bolt', 'knife', 'bomb', 'rock']);
 export function fire(g, o) {
   const d = o.dir ? dir.set(...o.dir) : dir.set(o.to.x - o.x, o.to.y - o.y, o.to.z - o.z);
   d.normalize();
-  const s = { name: o.mine ? undefined : g.acting?.name, foe: !o.mine && g.me.merc ? g.me : null, r: 0.12, life: 2.6, pierce: 0, size: 1, color: '#ffffff', type: 'phys', ...o, vx: d.x * o.speed, vy: d.y * o.speed, vz: d.z * o.speed, t: 0, done: new Set(), mesh: projectileModel(o.kind, o.color, o.size || 1) };
+  const s = { name: o.mine ? undefined : g.acting?.name, who: o.mine ? null : g.acting, foe: !o.mine && g.me.merc ? g.me : null, r: 0.12, life: 2.6, pierce: 0, size: 1, color: '#ffffff', type: 'phys', ...o, vx: d.x * o.speed, vy: d.y * o.speed, vz: d.z * o.speed, t: 0, done: new Set(), mesh: projectileModel(o.kind, o.color, o.size || 1) };
   s.mesh.position.set(s.x, s.y, s.z);
   s.mesh.quaternion.setFromUnitVectors(Z, d);
   g.stage.scene.add(s.mesh);
@@ -95,6 +96,7 @@ function hitPlayer(g, s) {
   if (r === 'parry' || r === 'kaats') {
     // Terug naar de schutter, met jouw kracht.
     s.mine = true;
+    s.who = null;
     s.homing = 0.6;
     s.dmg = g.d.dmg * 1.4;
     s.vx *= -1.2; s.vy *= -0.4; s.vz *= -1.2;
@@ -129,7 +131,7 @@ export function updateShots(g, dt) {
   const { space } = g.area;
   for (let i = g.shots.length - 1; i >= 0; i--) {
     const s = g.shots[i];
-    if (!s) continue;
+    if (!s || still(g, s.who)) continue; // zolang de tijd stilstaat, blijft hij in de lucht hangen
     s.t += dt;
     if (s.orbit) { if (s.t > s.life || g.me.dead) drop(g, i); else circle(g, s, dt); continue; }
     if (s.aura && (s.aura.next = (s.aura.next || 0) - dt) <= 0) { s.aura.next = s.aura.every; g.fx.ring(s.x, s.y - 0.4, s.z, s.aura.r, { color: s.color, time: 0.3, size: 0.16 }); for (const m of [...g.mobs]) if (!m.dead && !m.buried && Math.hypot(m.x - s.x, m.z - s.z) < s.aura.r + m.r && Math.abs(m.y + m.h / 2 - s.y) < s.aura.r + m.h / 2) { hurtMob(g, m, s.aura.dmg, { type: s.type, kind: 'skill', area: true, knock: 0 }); if (s.type === 'fire') afflict(g, m, 'burn', 3, s.aura.dmg * 0.4); } }
@@ -180,7 +182,7 @@ export function inside(o, x, z) {
  */
 export function danger(g, o) {
   o.y ??= g.area.floor(o.x, o.z, g.me.y + 3);
-  const e = { name: g.acting?.name, ...o, t: 0 };
+  const e = { name: g.acting?.name, who: o.from ?? g.acting, ...o, t: 0 };
   if (!o.quiet) e.mark = g.fx.mark((x, z) => g.area.floor(x, z, o.y + 1.4), { ...o, stay: 0.15 });
   g.dangers.push(e);
   return e;
@@ -216,8 +218,9 @@ export function updateDangers(g, dt) {
   for (let i = g.dangers.length - 1; i >= 0; i--) {
     const e = g.dangers[i];
     if (!e) continue; // sneuvelt de baas aan je doornen, dan is alles in één keer weg
-    e.t += dt;
     if (e.cancel?.()) { if (e.mark) g.fx.remove(e.mark); g.dangers.splice(i, 1); continue; }
+    if (still(g, e.who)) { if (e.mark) e.mark.t = Math.max(0, e.mark.t - dt); continue; }
+    e.t += dt;
     if (e.t < e.time) continue;
     g.dangers.splice(i, 1);
     if (e.boom) { g.fx.boom(e.x, e.y, e.z, e.r || 2.4, e.color || '#ff8a2e'); g.sound('boom', e); if (dist(e, me) < 14) g.shake(0.35); }

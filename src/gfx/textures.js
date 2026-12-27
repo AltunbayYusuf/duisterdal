@@ -120,6 +120,30 @@ const DRAW = {
   MYCEL: (x, y) => { const c = cells(x, y, 7, 103), n = soft(x, y, 4, 104); return c.edge < 0.62 ? g(1.06 + 0.12 * n, 0.95) : c.edge < 1.4 ? g(0.86 + 0.08 * n) : g(0.7 + 0.18 * n + 0.06 * h(x, y, 105)); },
   /** Dezelfde draden met niets ertussen, als een vlies. */
   LACE: (x, y) => { const c = cells(x, y, 6, 106); return g(c.edge < 0.9 ? 1.1 : 0.8, c.edge < 0.9 ? 1 : 0); },
+  /** Een plaat koper met klinknagels in de hoeken. */
+  RIVET: (x, y) => {
+    const v = 0.84 + 0.1 * soft(x, y, 3, 107) + 0.05 * h(x, y, 108), a = Math.min(x, 15 - x), b = Math.min(y, 15 - y);
+    if (!x || !y) return g(v * 0.56);
+    if (x === 1 || y === 1) return g(v * 1.1);
+    return a > 1 && a < 4 && b > 1 && b < 4 ? g(a === 2 && b === 2 ? 1.24 : a === 3 && b === 3 ? v * 0.66 : v * 0.96) : g(v);
+  },
+  /** Een wijzerplaat zonder wijzers: twaalf streepjes op bleek email. */
+  DIAL: (x, y) => {
+    const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy), q = Math.abs((((Math.atan2(dx, dy) / Math.PI) * 6 + 12.5) % 1) - 0.5);
+    if (r > 7.9) return g(0.34);
+    if (r > 6.9) return g(0.52);
+    return r > 4.7 && r < 6.5 && q < 0.2 ? g(0.2) : g(0.97 + 0.05 * soft(x, y, 4, 109), 0.94);
+  },
+  /** Tandwielen die in elkaar grijpen, als reliëf in een muur. */
+  COG: (x, y) => {
+    for (const [cx, cy, R, w] of [[4.5, 5, 4.2, 9], [12.5, 12, 3.4, 7], [12.5, -4, 3.4, 7], [-3.5, 12, 3.4, 7]]) {
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy), t = Math.cos(Math.atan2(dy, dx) * w) > 0 ? 0.9 : 0;
+      if (r < 1.1) return g(0.5);
+      if (r < R - 1.6) return g(0.82 + 0.06 * h(x, y, 110));
+      if (r < R + t) return g(1.08);
+    }
+    return g(0.46 + 0.08 * h(x, y, 111));
+  },
 };
 const SKULL = ['.XXXXX..', 'XXXXXXX.', 'X..X..X.', 'X..X..X.', 'XXX.XXX.', '.XXXXX..', '.X.X.X..', '........'];
 const BOOK = [[0.62, 0.16, 0.13], [0.16, 0.3, 0.52], [0.2, 0.42, 0.24], [0.56, 0.4, 0.16], [0.38, 0.2, 0.46], [0.5, 0.46, 0.4]];

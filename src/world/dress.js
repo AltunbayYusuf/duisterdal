@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { DEEP, TS } from './dungeonmap.js';
 import { SIDES } from './masonry.js';
 import { PIECES, RELIEFS } from './furniture.js';
-import { Builder, shade } from '../gfx/build.js';
-import { glowing } from '../gfx/material.js';
+import { Builder, shade, sharedGeo } from '../gfx/build.js';
+import { glowing, solid } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
+import { gear } from '../gfx/gears.js';
 import { hash, rand, randInt, shuffle } from '../core/util.js';
 import * as isles from '../isles/rooms.js';
 
@@ -89,7 +90,20 @@ class Dresser {
       if (fire) D.fires.push({ x: X, y: p.y + fire + 0.2, z: Z, color });
     }
     if (s.beam) this.beam(p, s.beam);
+    for (const o of s.spin || []) this.spin(o, ...at(o.x, o.z), p.y + o.y, (q * Math.PI) / 2);
     return s;
+  }
+  /** Een onderdeel dat echt draait, of met `swing` heen en weer zwaait. s = grootte. */
+  spin({ parts, s = 1, axis = 'z', speed, swing }, x, z, y, rot) {
+    const { D } = this, g = new THREE.Group(), m = new THREE.Mesh(sharedGeo(parts), solid);
+    m.receiveShadow = true;
+    m.scale.setScalar(s);
+    g.position.set(x, y, z);
+    g.rotation.y = rot;
+    g.add(m);
+    g.userData.tick = (dt, t) => { m.rotation[axis] = swing ? Math.sin(t * speed) * swing : m.rotation[axis] + dt * speed; };
+    D.group.add(g);
+    D.moving.push(g);
   }
   /** Hier kun je niet doorheen, dus vijanden lopen eromheen. */
   avoid({ x, z, r, hw, hd }) {
@@ -202,7 +216,8 @@ function runner({ D, c, theme }, p, q, long, wide) {
 }
 
 /** Wat er in een afgrond gebeurt: vallend water of lava, rotsen, ijsschotsen en drijvend hout. */
-const FALLS = { water: ['#8fe8e4', T.FALL, '#4fe0d0', 0.12], gif: ['#a8e85a', T.FALL, '#8fe84a', 0.2], lava: ['#ffffff', T.LAVA, '#ff6a1f', 0], zee: ['#7ae0d8', T.FALL, '#5fffe0', 0.14], leegte: ['#9a5cf0', T.FALL, '#a85aff', 0.5], mist: ['#a8dcf8', T.ICE, '#8fd8ff', 0.1], stekels: ['#e0b070', T.SAND, '#ffb45a', 0] };
+const FALLS = { water: ['#8fe8e4', T.FALL, '#4fe0d0', 0.12], gif: ['#a8e85a', T.FALL, '#8fe84a', 0.2], lava: ['#ffffff', T.LAVA, '#ff6a1f', 0], zee: ['#7ae0d8', T.FALL, '#5fffe0', 0.14], leegte: ['#9a5cf0', T.FALL, '#a85aff', 0.5], mist: ['#a8dcf8', T.ICE, '#8fd8ff', 0.1], raderen: ['#fff0dc', T.FALL, '#ffc88a', 0.3], stekels: ['#e0b070', T.SAND, '#ffb45a', 0] };
+const COGS = ['#a8784a', '#8a6248', '#6f8a78'].map((c, i) => gear(1, 0.24, c, { axis: 'y', n: 12 + i * 4 }));
 function depths(d, r) {
   const { D, c } = d, m = D.map, kind = D.theme.deep || 'water', [color, tex, light, glow] = FALLS[kind], spots = [], floor = [];
   for (let j = r.y - r.hh; j <= r.y + r.hh; j++) for (let i = r.x - r.hw; i <= r.x + r.hw; i++) {
@@ -229,6 +244,7 @@ function depths(d, r) {
     else if (kind === 'lava') D.deco.box([s, 0.4, s * 0.8, x, y + 0.08, z, '#3a2c2c', T.MAGMA, { r: [0.1, a, 0.1] }]);
     else if (kind === 'zee') D.deco.box([s * 1.4, 0.12, 0.34, x, y + 0.05, z, '#7a5a3a', T.PLANK, { r: [0.05, a, 0.08] }]);
     else if (kind === 'mist') D.deco.box([s * 1.3, 0.3, s, x, y + 0.1, z, '#c8ecff', T.ICE, { r: [0.08, a, 0.06] }]);
+    else if (kind === 'raderen') { if (s > 0.9) d.spin({ parts: COGS[Math.floor(a)], s: s * 1.7, axis: 'y', speed: a - 1.5 }, x, z, y + 0.5 + s, 0); }
     else if (kind === 'stekels') D.deco.add(new Builder().parts(PIECES.schedels(c).parts), x, y, z, Math.floor(a), 0.8);
   }
 }
@@ -247,7 +263,8 @@ export function dressHall(D, l, flat) {
 export function dressWalls(D) {
   for (const n of D.niches) {
     const { x, y, z, seed: w } = n, q = n.nx ? (n.nx > 0 ? 1 : 3) : n.nz > 0 ? 0 : 2, b = new Builder(), kind = D.def.theme, flame = D.theme.flame || '#ffd88a', put = (parts) => b.parts(parts), skull = (s) => [[0.3 * s, 0.26 * s, 0.3 * s, 0, 0.19 * s, 0, '#e4d8bc', T.BONE], [0.2 * s, 0.1 * s, 0.22 * s, 0, 0.05 * s, 0.05, '#c8bca0', T.BONE], [0.08 * s, 0.08 * s, 0.05, -0.08 * s, 0.2 * s, 0.14 * s, '#1c1512'], [0.08 * s, 0.08 * s, 0.05, 0.08 * s, 0.2 * s, 0.14 * s, '#1c1512']], candles = [[-0.24, 0.3], [0.2, 0.42], [0.3, 0.2]].flatMap(([a, h]) => [[0.1, h, 0.1, a, h / 2, 0, '#efe6d2', T.BONE], [0.05, 0.11, 0.05, a, h + 0.06, 0, flame, T.PLAIN, { glow: 2.2 }]]);
-    if (kind === 'ice') put(w < 0.6 ? candles : [[0.34, 0.5, 0.26, 0, 0.25, 0, '#c8dcec', T.STONE], [0.2, 0.22, 0.2, 0, 0.6, 0, '#c8dcec', T.STONE], [0.6, 0.4, 0.06, 0, 0.5, -0.1, '#d8ecfa', T.FEATHER]]);
+    if (isles.NICHES[kind]) put(isles.NICHES[kind](w, candles));
+    else if (kind === 'ice') put(w < 0.6 ? candles : [[0.34, 0.5, 0.26, 0, 0.25, 0, '#c8dcec', T.STONE], [0.2, 0.22, 0.2, 0, 0.6, 0, '#c8dcec', T.STONE], [0.6, 0.4, 0.06, 0, 0.5, -0.1, '#d8ecfa', T.FEATHER]]);
     else if (kind === 'tomb') put(w < 0.5 ? [[0.36, 0.5, 0.34, 0, 0.25, 0, '#d8c49a', T.SANDSTONE], [0.38, 0.1, 0.36, 0, 0.3, 0, '#3f7fb8', T.CLOTH], [0.26, 0.26, 0.26, 0, 0.62, 0, '#ffcf3e', T.METAL]] : candles);
     else if (kind === 'temple') put(w < 0.5 ? [[0.4, 0.3, 0.34, 0, 0.16, 0, '#ffcf3e', T.METAL, { glow: 0.2 }], [0.44, 0.18, 0.3, 0, 0.38, 0.03, '#ffcf3e', T.METAL, { glow: 0.2 }], [0.1, 0.1, 0.1, -0.14, 0.5, 0.04, '#2f8a7a'], [0.1, 0.1, 0.1, 0.14, 0.5, 0.04, '#2f8a7a']] : candles);
     else if (kind === 'shadow') put(w < 0.4 ? [...skull(1.2), ...candles.slice(4)] : w < 0.7 ? [[0.74, 0.42, 0.28, 0, 0.21, 0, '#ffffff', T.BOOKS]] : candles);

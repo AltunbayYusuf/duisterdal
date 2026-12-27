@@ -113,6 +113,14 @@ const SOUNDS = {
   boing: (s) => { s.tone(150, 620, 0.2, { type: 'sine', v: 0.34 }); s.tone(300, 1180, 0.16, { type: 'triangle', v: 0.1, at: 0.02 }); s.tone(620, 420, 0.3, { type: 'sine', v: 0.12, at: 0.18, vib: 18 }); s.noise(0.1, { f: 500, to: 160, v: 0.4 }); },
   poef: (s) => { s.noise(0.06, { f: 900, to: 300, v: 0.7 }); s.noise(0.9, { type: 'bandpass', f: 900, to: 260, q: 0.8, v: 0.5, a: 0.02 }); s.tone(210, 70, 0.22, { type: 'sine', v: 0.4 }); },
   zucht: (s) => { s.noise(2.2, { type: 'bandpass', f: 260, to: 120, q: 2, v: 0.8, a: 0.7 }); for (const f of [55, 82, 110]) s.tone(f, f * 0.88, 2.2, { type: 'sawtooth', v: 0.09, lp: 420, vib: 4, a: 0.5 }); },
+  /** Koperstad: een tik, een gong, een straal stoom, een wekker, en een veer die opwindt of afloopt. */
+  tik: (s) => { s.noise(0.02, { type: 'bandpass', f: 2600, q: 5, v: 0.6 }); s.tone(1900, 1500, 0.03, { type: 'triangle', v: 0.16 }); s.noise(0.02, { type: 'bandpass', f: 1500, q: 5, v: 0.4, at: 0.24 }); },
+  gong: (s) => { for (const [f, v] of [[98, 0.42], [147, 0.2], [196, 0.18], [247, 0.13], [311, 0.09], [415, 0.05]]) s.tone(f, f * 0.992, 3.4, { type: 'sine', v }); s.noise(0.07, { f: 900, to: 200, v: 0.5 }); },
+  stoom: (s) => { s.noise(0.9, { ...SHARP, f: 2600, v: 0.3, a: 0.04 }); s.noise(0.5, { type: 'bandpass', f: 700, to: 1500, q: 0.8, v: 0.4, a: 0.02 }); s.tone(120, 300, 0.2, { type: 'triangle', v: 0.16 }); },
+  wekker: (s) => { for (let i = 0; i < 16; i++) { s.tone(i % 2 ? 2350 : 2090, 2200, 0.045, { type: 'triangle', v: 0.13, at: i * 0.05 }); s.noise(0.012, { ...SHARP, f: 4200, v: 0.16, at: i * 0.05 }); } },
+  opwind: (s) => { for (let i = 0; i < 7; i++) { s.noise(0.02, { type: 'bandpass', f: 1500 + i * 130, q: 4, v: 0.5, at: i * 0.055 }); s.tone(300 + i * 60, 340 + i * 60, 0.03, { v: 0.05, at: i * 0.055 }); } },
+  afloop: (s) => { for (let i = 0, t = 0; i < 7; i++, t += 0.05 + i * 0.022) { s.noise(0.02, { type: 'bandpass', f: 2200 - i * 190, q: 4, v: 0.45, at: t }); } s.tone(420, 140, 0.7, { type: 'triangle', v: 0.1 }); },
+  fluit: (s) => { for (const f of [622, 740, 932]) { s.tone(f * 0.96, f, 0.4, { type: 'triangle', v: 0.1, a: 0.03 }); s.tone(f, f * 0.9, 1.1, { type: 'triangle', v: 0.1, a: 0.05, at: 0.55 }); } s.noise(1.6, { type: 'bandpass', f: 2400, q: 1, v: 0.16, a: 0.05 }); },
   golf: (s) => { s.noise(4.4, { f: 380, to: 1100, v: 0.8, a: 1.6 }); s.noise(3.4, { type: 'bandpass', f: 1400, to: 3000, q: 0.6, v: 0.35, a: 1.4, at: 0.9 }); s.tone(55, 41, 3.6, { type: 'sine', v: 0.4, a: 1 }); },
   // Het dorp
   klok: (s) => { for (const [f, v] of [[262, 0.3], [524, 0.16], [629, 0.12], [786, 0.08], [1048, 0.05]]) s.tone(f, f * 0.997, 2.6, { type: 'sine', v }); s.noise(0.04, { ...SHARP, f: 2200, v: 0.12 }); },

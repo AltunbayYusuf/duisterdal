@@ -3,8 +3,9 @@
 import * as mastery from '../game/mastery.js';
 import * as storm from './storm_fight.js';
 import * as zwam from './zwam_fight.js';
+import * as koper from './koper_fight.js';
 
-const BY = { storm, zwam }, ALL = [...Object.values(BY), mastery];
+const BY = { storm, zwam, koper }, ALL = [...Object.values(BY), mastery];
 /** Zoekt iets op bij alle eilanden, zoals find('SPECIALS', 'golf'). */
 export const find = (kind, key) => { for (const isle of ALL) { const o = isle[kind]?.[key]; if (o) return o; } return null; };
 

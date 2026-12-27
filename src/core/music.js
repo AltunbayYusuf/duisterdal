@@ -99,6 +99,7 @@ export class Music {
     hot *= 0.55;
     if (kind === 'dans') { if (i === 0 || i === 6) this.kick(t, 0.16); if (i === 4 || i === 12) this.hat(t, 0.05, 2600); if (i % 4 === 2) this.hat(t, 0.025); }
     if (kind === 'hand') { if ([0, 6, 10].includes(i)) this.tom(t, i ? 150 : 96, 0.2); if ([3, 4, 12, 14].includes(i)) this.tom(t, 260, 0.08); }
+    if (kind === 'klok') { if (i % 4 === 0) this.hat(t, i % 8 ? 0.03 : 0.05, i % 8 ? 2200 : 3600); if (i === 0) this.tom(t, 74, 0.14); }
     if (kind === 'diep' && (i === 0 || i === 3 || (i === 11 && bar % 2))) this.tom(t, 62, 0.22);
     if (kind === 'strijd') { if (i % 4 === 0) this.kick(t, 0.22); if (i === 4 || i === 12) this.snare(t, 0.13); if (i % 2 === 0) this.hat(t, i % 4 ? 0.05 : 0.03); if (bar % 4 === 3 && i > 11) this.tom(t, 220 - i * 8, 0.15); return; }
     // Vijanden in de buurt: trommels eronder.

@@ -61,6 +61,7 @@ export function hurtMob(g, m, amount, o = {}) {
     }
     if (has(g, m, 'curse')) amount *= 1.15;
     if (has(g, m, 'freeze')) amount *= 1.25;
+    if (m.slack > g.t) amount *= 1.5; // zijn veer is afgelopen
     // Een schild vangt klappen van voren op, behalve als de drager zelf uithaalt.
     if (m.def.ai?.shield && !m.atk && !has(g, m, 'stun') && !has(g, m, 'freeze') && !o.area && Math.abs(angleDiff(angleTo(m, o.kind === 'ally' && o.from ? o.from : me), m.yaw)) < 1.1) {
       if (o.heavy) { afflict(g, m, 'stun', 1.2); txt = 'Schild gebroken!'; } else { amount *= 0.3; m.blockT = g.t + 0.4; txt = 'Geblokt'; g.sound('block', m); }
@@ -302,6 +303,7 @@ export function afflictPlayer(g, kind, raw, level) {
   if (kind === 'burn') s.burn = { until: g.t + 3, dps: raw * 0.15, level, tick: 0 };
   if (kind === 'slow') s.slow = { until: g.t + 2.2 };
   if (kind === 'root') s.root = { until: g.t + 1.1 };
+  if (kind === 'tijd') { for (let i = 0; i < g.cds.length; i++) if (g.cds[i] > 0) g.cds[i] += 1; g.popup('Je tijd is gestolen!', '#ffd88a'); g.tip('tijd', 'Een tijddief! Elke klap laat je een tel langer wachten op je vaardigheden. Dood hem en je krijgt je tijd terug.'); }
 }
 export function tickPlayerStatus(g, dt) {
   for (const k of ['poison', 'burn']) {

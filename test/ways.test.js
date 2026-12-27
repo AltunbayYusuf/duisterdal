@@ -109,6 +109,14 @@ const PLAY = {
     if (there && k.list[i].hot.visible) press(g, i);
     return inp;
   },
+  sleutel(g, b, k) {
+    // Zijn veer is leeg: om hem heen lopen tot je achter hem staat, en dan aan de sleutel draaien
+    const [o] = k.spots, back = b.yaw + Math.PI, off = angleDiff(angleTo(b, g.me), back);
+    if (!k.open) return go(g, b, b, 4)[0];
+    if (dist(g.me, o) < o.r - 0.1) { press(g); return { yaw: angleTo(g.me, b) + Math.PI }; }
+    const a = back + (Math.abs(off) > 0.7 ? off - Math.sign(off) * 0.7 : 0), r = b.r + 1.3;
+    return go(g, { x: b.x + Math.sin(a) * r, z: b.z + Math.cos(a) * r }, b, 0.3)[0];
+  },
 };
 
 test('elke eindbaas heeft een list die je echt kunt uitvoeren, in elke fase', () => {
@@ -333,7 +341,7 @@ test('de spullen voor een list staan niet in de weg', () => {
     for (const o of k.spots) {
       g.put(...Object.values(k.P(0, -9)));
       let t = 0;
-      for (; t < 14; t += DT) { g.me.hp = g.d.maxHp; g.me.inv = g.t + 9; g.me.st = {}; g.boss.speed = 0; g.boss.cd.atk = g.boss.cd.special = 1e9; const [inp, there] = go(g, o, o, 1.9); step(g, inp); if (there && (g.target === o || !k.ready(o))) break; }
+      for (; t < 14; t += DT) { g.me.hp = g.d.maxHp; g.me.inv = g.t + 9; g.me.st = {}; g.boss.speed = 0; g.boss.cd.atk = g.boss.cd.special = 1e9; if (k.kind === 'sleutel') { g.boss.act ??= { t: 0, dur: 99 }; g.boss.slack = g.t + 1; } const [inp, there] = go(g, o, o, Math.min(1.9, o.r - 0.2)); step(g, inp); if (there && (g.target === o || !k.ready(o))) break; }
       assert.ok(t < 14, `${zone}: ${o.label} is niet te bereiken`);
     }
     // De ingang en het midden zijn vrij

@@ -6,9 +6,12 @@ import { sharedGeo, shade, blend, rgb } from './build.js';
 import { solid, flash, tinted, ghostly, glowing } from './material.js';
 import { weaponParts, offhandParts } from './gear.js';
 import { myceel, slak } from './models_zwam.js';
+import { HATS_KOPER, keyParts, ketel, klokkenmaker, trein, watch } from './models_koper.js';
 import { clamp, lerp } from '../core/util.js';
 
 const { sin, cos, PI, abs, max } = Math;
+
+const SOFT = new Set([T.FUR, T.SKIN, T.SCALE]);
 
 export class Rig {
   constructor(model) {
@@ -37,6 +40,7 @@ export class Rig {
   }
 
   mesh(parts, parent, mat) {
+    if (this.model.metal) parts = parts.map((p) => (SOFT.has(p[7]) ? [...p.slice(0, 7), T.METAL, ...p.slice(8)] : p)); // van koper in plaats van vlees en bont
     const m = new THREE.Mesh(sharedGeo(parts), mat || this.base);
     m.castShadow = !mat || !mat.transparent;
     m.receiveShadow = !mat;
@@ -58,6 +62,7 @@ const HUMAN_EYE = '#2a1c14';
 
 /** Hoofddeksels. s = de maat van het hoofd. */
 const HATS = {
+  ...HATS_KOPER,
   bandana: (s, c = '#a83a2e') => [[s + 0.05, 0.15, s + 0.05, 0, s * 0.88, 0, c, T.CLOTH], [s + 0.03, 0.07, s + 0.03, 0, s + 0.02, 0, c, T.CLOTH], [0.13, 0.11, 0.1, 0.05, s * 0.84, -s / 2 - 0.06, shade(c, 0.8), T.CLOTH], [0.08, 0.26, 0.05, 0.1, s * 0.6, -s / 2 - 0.07, c, T.CLOTH, { r: [0.15, 0, 0.3] }], [0.08, 0.2, 0.05, -0.02, s * 0.62, -s / 2 - 0.07, shade(c, 0.9), T.CLOTH, { r: [0.15, 0, -0.2] }]],
   tricorn: (s, c = '#2c2632') => [
     [s + 0.3, 0.05, s + 0.3, 0, s + 0.01, 0, c, T.CLOTH], [s + 0.02, 0.24, s + 0.02, 0, s + 0.13, -0.01, shade(c, 1.15), T.CLOTH],
@@ -77,6 +82,7 @@ function face(m, parts, s, z) {
   const glow = m.eyes ? 1.6 : 0, c = m.eyes || (m.bones ? '#1a1210' : HUMAN_EYE), y = s * 0.56, ex = s * 0.22;
   if (!m.eyes && !m.bones) for (const k of [-1, 1]) parts.push([0.1, 0.08, 0.02, k * (ex + 0.015), y, z, '#f4f0e8']);
   for (const k of [-1, 1]) parts.push([m.bones && !m.eyes ? 0.11 : 0.065, m.bones && !m.eyes ? 0.11 : 0.08, 0.03, k * ex, y, z + 0.004, c, T.PLAIN, { glow }]);
+  if (m.cheeks) for (const k of [-1, 1]) parts.push([0.11, 0.08, 0.02, k * (ex + 0.05), s * 0.34, z + 0.002, m.cheeks]);
   if (m.patch) parts.push([0.15, 0.14, 0.05, -ex, y, z + 0.012, '#14100e', T.CLOTH], [s + 0.04, 0.05, s + 0.04, 0, y + 0.09, 0, '#14100e', T.CLOTH, { r: [0, 0, -0.14] }]);
   if (m.bones) parts.push([0.05, 0.07, 0.03, 0, s * 0.36, z, '#1a1210'], [0.24, 0.025, 0.03, 0, s * 0.2, z, '#3a2f26']);
   else if (!m.mask && !m.beard) parts.push([0.14, 0.03, 0.02, 0, s * 0.22, z, shade(m.skin, 0.6)]);
@@ -102,6 +108,7 @@ function humanoid(r, m) {
   if (m.wraps) for (const [y, x] of [[0.16, 0.02], [0.34, -0.03], [0.52, 0.03]]) torso.push([w + 0.04, 0.09, d + 0.04, x, y, 0, shade(m.skin, 0.86), T.CLOTH, { r: [0, 0, x * 3] }]);
   if (m.plate) torso.push([w + 0.08, th * 0.66, d + 0.1, 0, th * 0.64, 0, m.plate, T.METAL], [0.12, th * 0.5, 0.04, 0, th * 0.62, d / 2 + 0.06, shade(m.plate, 1.25), T.METAL], [w + 0.04, 0.14, d + 0.06, 0, 0.1, 0, trim, T.CLOTH]);
   if (m.belly) torso.push([w * 0.8, th * 0.62, 0.22, 0, th * 0.36, d / 2 + 0.06, shade(m.skin, 1.05), T.SKIN]);
+  if (m.dial) torso.push([0.34, 0.34, 0.06, 0, th * 0.55, d / 2 + 0.03, '#d8a24a', T.METAL], [0.28, 0.28, 0.08, 0, th * 0.55, d / 2 + 0.03, '#f4ead0', T.DIAL, { fit: true, glow: 0.6 }]);
   if (m.chain) torso.push([0.34, 0.05, 0.03, 0, th - 0.12, d / 2 + 0.02, '#ffcf3e', T.METAL], [0.13, 0.13, 0.04, 0, th - 0.24, d / 2 + 0.03, '#ffcf3e', T.METAL]);
   if (m.robe) torso.push([w + 0.06, hip * 0.5, d + 0.08, 0, -hip * 0.22, 0, m.cloth, T.CLOTH], [w + 0.16, hip * 0.48, d + 0.18, 0, -hip * 0.7, 0, shade(m.cloth, 0.86), T.CLOTH], [w + 0.19, 0.06, d + 0.21, 0, -hip * 0.9, 0, m.plate || '#d8b45a', T.CLOTH]);
   if (m.sack) torso.push([0.62, 0.66, 0.46, 0, 0.42, -0.4, '#a8783e', T.CLOTH], [0.26, 0.14, 0.2, 0, 0.8, -0.38, '#7a5228', T.CLOTH], [0.14, 0.1, 0.1, 0.16, 0.78, -0.3, '#ffcf3e', T.METAL, { glow: 0.6 }]);
@@ -166,6 +173,7 @@ function humanoid(r, m) {
     [0.4, 0.3, 0.42, 0, 0.02, 0, shade(m.claw, 0.8), T.SCALE], [0.54, 0.46, 0.34, 0, -0.32, 0.02, m.claw, T.SCALE], [0.62, 0.1, 0.4, 0, -0.14, 0.02, '#e8a06a', T.SCALE],
     [0.24, 0.62, 0.28, -0.17, -0.8, 0.02, m.claw, T.SCALE, { r: [0, 0, 0.12] }], [0.15, 0.46, 0.2, 0.2, -0.72, 0.02, shade(m.claw, 0.9), T.SCALE, { r: [0, 0, -0.22] }], ...[-0.62, -0.78, -0.94].map((y) => [0.09, 0.07, 0.16, -0.05, y, 0.02, '#f4e8d0', T.BONE]),
   ], r.j.armL);
+  if (m.key) r.joint('key', 0, th * 0.6, -d / 2, keyParts(m.key), r.j.torso);
   if (m.bomb) r.joint('bomb', 0, 0.42, 0.42, [[0.42, 0.42, 0.42, 0, 0, 0, '#2a2a32', T.METAL], [0.12, 0.1, 0.12, 0, 0.25, 0, '#6a6a72', T.METAL], [0.05, 0.16, 0.05, 0, 0.36, 0, '#d8b878', T.CLOTH], [0.09, 0.09, 0.09, 0, 0.46, 0, '#ffb02e', T.PLAIN, { glow: 2.5 }]], r.j.torso);
 
   r.height = (hip + th + s + (m.helm || m.crown ? 0.15 : 0)) * r.scale;
@@ -184,6 +192,8 @@ function humanoid(r, m) {
     j.armR.rotation.set(sw * 0.6 + (slouch ? -1.25 : m.weapon ? -0.35 : 0), 0, 0.06 + breathe * 0.02);
     if (m.shield) j.armL.rotation.set(-0.75 + sw * 0.1, 0.35, 0);
     if (m.bomb) { j.armL.rotation.set(-1.1, 0.5, 0); j.armR.rotation.set(-1.1, -0.5, 0); }
+    if (j.key) { if (!a.slump) r.wound = a.t; j.key.rotation.z = (r.wound || 0) * 3.4; }
+    if (a.slump) { j.torso.rotation.x = 0.44; j.head.rotation.set(0.6, 0, 0.12); j.armL.rotation.set(-0.46, 0, 0); j.armR.rotation.set(-0.46, 0, 0); return; }
     if (a.talk) { j.armR.rotation.x = -0.7 - sin(a.t * 6) * 0.25; j.head.rotation.x += sin(a.t * 7) * 0.05; }
     if (j.cape) j.cape.rotation.x = 0.1 + a.move * 0.55 + sin(a.t * 3 + r.phase) * 0.05 * (1 + a.move * 2);
     if (j.tail) j.tail.rotation.y = sin(a.t * 3 + r.phase) * 0.4;
@@ -259,6 +269,7 @@ function beast(r, m) {
   if (m.caps) for (const [x, z, s] of [[0.1, 0.3, 0.26], [-0.12, 0.02, 0.34], [0.08, -0.28, 0.22]]) body.push([0.07, 0.16, 0.07, x, h / 2 + 0.07, z, '#f0e6d8', T.SKIN], [s, 0.1, s, x, h / 2 + 0.18, z, m.caps, T.CAP, { glow: 0.7 }]);
   if (o.wool) body.push([w * 0.82, 0.12, len * 0.86, 0, h / 2 + 0.04, 0, '#ffffff', T.THATCH]);
   if (o.spine) for (let i = 0; i < 5; i++) body.push([0.1, 0.22 - abs(i - 2) * 0.03, 0.14, 0, h / 2 + 0.1, 0.36 - i * 0.2, dark, T.LAVA, { glow: 1, r: [-0.35, 0, 0] }]);
+  if (m.stack) body.push([0.16, 0.44, 0.16, 0, h / 2 + 0.2, 0.26, '#5a5f68', T.METAL], [0.24, 0.08, 0.24, 0, h / 2 + 0.44, 0.26, '#c4744a', T.METAL], [w + 0.04, h * 0.7, 0.1, 0, 0, 0.34, '#d8a24a', T.METAL], [w + 0.04, h * 0.7, 0.1, 0, 0, -0.3, '#d8a24a', T.METAL], ...[-1, 1].map((k) => [0.03, 0.2, 0.3, k * (w / 2 + 0.01), 0, 0.02, '#ff8a2e', T.MAGMA, { glow: 1.4 }]));
   if (m.saddle) body.push([w + 0.08, 0.1, 0.52, 0, h / 2 + 0.03, 0, '#7a3a22', T.CLOTH], [w * 0.7, 0.14, 0.12, 0, h / 2 + 0.12, 0.26, '#5a2a18', T.BARK], [w * 0.8, 0.2, 0.1, 0, h / 2 + 0.14, -0.27, '#5a2a18', T.BARK], [w + 0.12, h * 0.7, 0.36, 0, 0, 0, '#a83a2a', T.CLOTH]);
   r.joint('trunk', 0, by, 0, body);
 
@@ -322,7 +333,8 @@ function spider(r, m) {
   if (!crab && !scorp) body.push([0.07, 0.16, 0.08, -0.09, -0.2, 0.42, '#e8dcc0', T.BONE], [0.07, 0.16, 0.08, 0.09, -0.2, 0.42, '#e8dcc0', T.BONE]);
   if (scorp) body.push([0.5, 0.3, 0.5, 0, -0.02, -0.26, m.skin, T.SCALE], [0.42, 0.26, 0.3, 0, -0.02, -0.6, shade(m.skin, 0.85), T.SCALE]);
   const bd = r.joint('trunk', 0, y, 0, body);
-  if (!crab && !scorp) r.joint('abdomen', 0, 0.06, -0.08, [[0.7, 0.56, 0.74, 0, 0.12, -0.4, m.skin, T.FUR], [0.2, 0.1, 0.42, 0, 0.42, -0.4, m.cloth, T.CRYSTAL, { glow: m.queen ? 0.9 : 0.2 }], [0.5, 0.4, 0.1, 0, 0.12, -0.8, shade(m.skin, 0.75), T.FUR], ...(m.queen ? [-1, 0, 1].map((k) => [0.1, 0.3, 0.1, k * 0.2, 0.5, -0.5 - abs(k) * -0.12, m.cloth, T.CRYSTAL, { glow: 0.8, r: [-0.4, 0, k * -0.3] }]) : [])], bd);
+  if (m.dial) r.joint('abdomen', 0, 0.06, -0.08, watch(m.cloth), bd);
+  else if (!crab && !scorp) r.joint('abdomen', 0, 0.06, -0.08, [[0.7, 0.56, 0.74, 0, 0.12, -0.4, m.skin, T.FUR], [0.2, 0.1, 0.42, 0, 0.42, -0.4, m.cloth, T.CRYSTAL, { glow: m.queen ? 0.9 : 0.2 }], [0.5, 0.4, 0.1, 0, 0.12, -0.8, shade(m.skin, 0.75), T.FUR], ...(m.queen ? [-1, 0, 1].map((k) => [0.1, 0.3, 0.1, k * 0.2, 0.5, -0.5 - abs(k) * -0.12, m.cloth, T.CRYSTAL, { glow: 0.8, r: [-0.4, 0, k * -0.3] }]) : [])], bd);
   if (m.queen) r.mesh([[0.36, 0.08, 0.1, 0, 0.2, 0.36, '#ffcf3e', T.METAL], ...[-0.14, 0, 0.14].map((x) => [0.07, x ? 0.14 : 0.22, 0.07, x, 0.3, 0.36, '#ffcf3e', T.METAL, { glow: 0.3 }])], bd);
   if (scorp || crab) for (const k of [-1, 1]) r.joint(k < 0 ? 'clawL' : 'clawR', k * 0.3, 0, 0.36, [[0.12, 0.12, 0.42, k * 0.1, 0, 0.16, m.skin, T.SCALE], [0.28, 0.2, 0.3, k * 0.14, 0.02, 0.46, crab ? m.cloth : m.skin, T.SCALE], [0.08, 0.14, 0.26, k * 0.22, 0.02, 0.7, m.cloth, T.SCALE], [0.08, 0.14, 0.26, k * 0.06, 0.02, 0.7, m.cloth, T.SCALE]], bd);
   if (scorp) {
@@ -661,7 +673,7 @@ function dragon(r, m) {
   };
 }
 
-const KINDS = { myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
+const KINDS = { klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
 
 export function makeModel(model) {
   const r = new Rig(model);

@@ -1,7 +1,7 @@
 // Personages, opdrachten en prestaties.
 // Doelen: kill (mobs, n), boss (zone), visit (kamp), chest (n), giant (id), rune (n), level (n),
 // upgrade (n), sell (n), craft (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n),
-// find (ga kijken bij poi op land, met `high` minstens zo hoog), barst (laat n stuifzwammen barsten op land), vuur (steek het vuur van dit eiland aan). Met `land` tellen kisten en runen alleen op dat eiland. Beloning: xp en goud schalen met het level van de opdracht.
+// find (ga kijken bij poi op land, met `high` minstens zo hoog), barst (laat n stuifzwammen barsten of wekkers aflopen op land), vuur (steek het vuur van dit eiland aan). Met `land` tellen kisten en runen alleen op dat eiland. Beloning: xp en goud schalen met het level van de opdracht.
 
 import { MERCS } from './mercs.js';
 import { count as built } from '../game/village.js';
