@@ -2,6 +2,7 @@
 // Je kunt haar bij elke winkel verkopen, of er bij de smid gear van laten maken.
 // look = vorm uit gfx/spoils.js, c en c2 = kleuren, rare = zeldzaamheid, glow = hoe sterk ze licht geeft.
 import { ZONES } from './zones.js';
+import { all } from '../isles/index.js';
 
 const G = 'gewoon', O = 'ongewoon', Z = 'zeldzaam', E = 'episch', L = 'legendarisch', M = 'mythisch';
 
@@ -126,6 +127,7 @@ export const SPOILS = {
   scepter: { name: 'Robijnen scepter', look: 'scepter', c: '#e8bd4a', c2: '#ff2e4a', rare: E, value: 1150 },
   koningskroon: { name: 'Verloren koningskroon', look: 'crown', c: '#ffcf3e', c2: '#3a8aff', rare: L, value: 2500 },
   ster: { name: 'Ster van Duisterdal', look: 'star', c: '#fff6c8', c2: '#ffcf3e', rare: M, value: 7500 },
+  ...all('spoils'),
 };
 export const TREASURES = Object.keys(SPOILS).filter((id) => SPOILS[id].value);
 
@@ -138,6 +140,7 @@ export const DROPS = {
   ijswolf: ['wittevacht', 'ijstand'], yeti: ['yetihaar', 'yetihoorn'], ijsmagier: ['vorststof', 'koudevlam'], vorstkrijger: ['rijpijzer', 'runenpenning'], harpij: ['harpijveer', 'stormveer'], ijsgolem: ['ijsscherf', 'golemhart'],
   duivel: ['duivelshoorn', 'zielencontract'], golem: ['gloeisteen', 'magmahart'], vuurmagier: ['vuurpoeder', 'vonk'], hellehond: ['schroeivacht', 'hellehondtand'], magmaslijm: ['magmaklodder', 'vuuropaal'], magmaslijmpje: ['magmaklodder', 'vuuropaal'], vuurgeest: ['warmeas', 'flesgeest'],
   ridder: ['zwartstaal', 'zegelring'], oog: ['leegteglas', 'starendoog'], sluiper: ['schaduwdoek', 'moordlijst'], necromant: ['grafkaars', 'dodenboek'], nachtmerrie: ['zwartemanen', 'nachthoef'], schim: ['sluier', 'gefluister'],
+  ...all('drops'),
 };
 /** De trofee van een reus of eindbaas. */
 export const TROPHY = Object.fromEntries(Object.entries(SPOILS).filter(([, s]) => s.trophy).map(([id, s]) => [s.trophy, id]));
@@ -194,6 +197,8 @@ export const CRAFTS = {
   zwartharnas: { name: 'Harnas van zwart staal', slot: 'armor', zone: 'schaduw', rare: L, color: '#3a3450', trim: '#d65cff', affixes: { dmgPct: 1.5, hpPct: 1.6, armorPct: 1.5, regen: 1.5 }, need: { alzienpupil: 1, zwartstaal: 10, starendoog: 1 } },
   setschaduw: { set: 'nacht', zone: 'schaduw', rare: E, need: { kroonscherf: 1, zwartemanen: 5, leegteglas: 6 } },
   duisterkroon: { name: 'Kroon van Duisterdal', slot: 'helm', zone: 'schaduw', rare: M, color: '#fff0b0', trim: '#c56bff', affixes: { dmgPct: 1.7, hpPct: 1.6, crit: 1.6, spell: 1.6, cdr: 1.5 }, need: { kroonscherf: 5, koningskroon: 1, dodenboek: 1 } },
+
+  ...all('crafts'),
 };
 
 /** Bijzondere waren: wat je bij elke winkel voor je goud kunt krijgen, naast gear en drankjes. */

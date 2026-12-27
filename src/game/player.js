@@ -6,6 +6,7 @@ import { updateSkills } from './abilities.js';
 import { wings, soar, boost, plunge, crash } from './glide.js';
 import { leapLand } from './forms.js';
 import { WATER } from '../world/terrain.js';
+import { find, powers } from '../isles/fights.js';
 
 export const EYE = 1.62;
 const GRAVITY = 20, JUMP = 7.3, DASH_TIME = 0.2, DASH_SPEED = 19;
@@ -58,6 +59,7 @@ export function move(g, dt, inp) {
     if (me.horse) g.dismount();
     if (d.powers.has('mask')) g.nextCrit = true;
     if (d.powers.has('night')) g.nextDouble = 2;
+    powers(g, 'dash');
     g.sound('dash');
     g.tally('dashes');
   }
@@ -98,7 +100,7 @@ export function move(g, dt, inp) {
   const went = Math.hypot(me.x - x0, me.z - z0);
   me.moving = len > 0.1 && went > 0.2 * dt;
   if (me.grounded) me.walk += went;
-  if (!g.dungeon) { const R = Math.hypot(me.x, me.z); if (R > 352) { me.x *= 352 / R; me.z *= 352 / R; if (!(g.edgeMsg > g.t)) { g.edgeMsg = g.t + 6; g.ui.msg('De zee is hier te ruw om verder te zwemmen.', '#8fc8e8'); } } }
+  if (!g.dungeon) { const R = Math.hypot(me.x, me.z), { edge } = g.world.terrain; if (R > edge) { me.x *= edge / R; me.z *= edge / R; if (!(g.edgeMsg > g.t)) { g.edgeMsg = g.t + 6; g.ui.msg('De zee is hier te ruw om verder te zwemmen.', '#8fc8e8'); } } }
 
   // Omhoog en omlaag
   const ground = area.floor(me.x, me.z, me.y + (me.horse ? 1.1 : 0.62)), swimY = depth > 1.1 ? WATER - 1.05 : -99, floor = Math.max(ground, swimY);
@@ -250,6 +252,7 @@ function shoot(g) {
     return;
   }
   const pierce = (w.pierce || 0) + (d.powers.has('endless') ? 1 : 0) + (Math.random() * 100 < d.pierce ? 1 : 0), kind = w.style === 'crossbow' ? 'bolt' : 'arrow';
+  if ([...d.powers].some((k) => find('POWERS', k)?.shot?.(g, base, to))) { me.kick = 1; return; }
   const many = d.powers.has('twin') && Math.random() < 0.35 ? [-0.09, 0, 0.09] : [0];
   for (const a of many) fire(g, { ...base, to: turned(a), kind, color: '#ffffff', pierce, gravity: 1.5, knock: kind === 'bolt' ? 5 : 2, boom: d.powers.has('blast') ? 2.2 : 0, heavy: kind === 'bolt' });
   g.sound(kind === 'bolt' ? 'crossbow' : 'bow');

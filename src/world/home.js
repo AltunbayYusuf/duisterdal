@@ -10,7 +10,8 @@ import { FISH } from '../data/fish.js';
 import { BOSSES, GIANTS, MOBS } from '../data/mobs.js';
 import { PETS } from '../data/quests.js';
 import { allStars, stars } from '../data/ways.js';
-import { ZONES, STORY } from '../data/zones.js';
+import { ZONES, STORY, WORLD } from '../data/zones.js';
+import { ISLE, ISLES } from '../isles/index.js';
 import { chestModel, herbModel } from './objects.js';
 import { solidsOf } from './space.js';
 import { OWN } from './buildings.js';
@@ -183,8 +184,17 @@ export class Home {
       if (stars(p, id) === 3) this.inner.add(mesh([0, 0.785].map((r) => [0.13, 0.13, 0.03, x, y + 0.13, -3.2, '#ffe95a', T.METAL, { glow: 1, r: [0, 0, r] }]), false)); // op alle manieren verslagen
     });
     row(STORY, 0.965, (z) => BOSSES[ZONES[z].dungeon.boss].model, p.bosses, '#ffc23a', 0.72);
-    row(Object.keys(GIANTS), 1.96, (id) => MOBS[GIANTS[id].base].model, p.giants, '#d8804a', 0.62);
-    this.thing('trofee', -0.2, -3.1, 2.3, `Trofeeën: ${p.bosses.length + p.giants.length} van 14`);
+    row(Object.keys(GIANTS).filter((id) => STORY.includes(GIANTS[id].zone)), 1.96, (id) => MOBS[GIANTS[id].base].model, p.giants, '#d8804a', 0.62);
+    // Van over zee: per eiland een beeldje van de eindbaas, met de reus ernaast
+    if (p.bosses.some((z) => ISLE[z]) || p.giants.some((id) => ISLE[GIANTS[id].zone])) {
+      this.put([[5, 0.07, 0.42, -0.2, 2.72, -3.46, DARK, T.PLANK, { c: 0 }]]);
+      ISLES.forEach((isle, i) => {
+        const x = -2.4 + i * 0.735, show = (model, dx, color, h) => { const m = statue(model, color, h, 0.5, 0.45); m.position.set(x + dx, 2.755, -3.44); this.inner.add(m); };
+        if (p.bosses.includes(isle.id)) show(BOSSES[isle.zone.dungeon.boss].model, -0.1, '#ffc23a', 0.42);
+        for (const id of Object.keys(isle.giants)) if (p.giants.includes(id)) show(MOBS[GIANTS[id].base].model, 0.22, '#d8804a', 0.26);
+      });
+    }
+    this.thing('trofee', -0.2, -3.1, 2.3, `Trofeeën: ${p.bosses.length + p.giants.length} van ${WORLD.length + Object.keys(GIANTS).length}`);
     this.light(-0.2, 2.4, -1.7, '#ffe0a8', 6, 6);
   }
   standbeeld(p) {

@@ -46,19 +46,21 @@ export class Stage {
     this.quality = 'middel';
   }
 
-  addWater(terrain) {
-    this.water = makeWater(terrain, this.sky);
-    this.scene.add(this.water);
+  /** De zee rond het eiland waar je nu bent; elk eiland heeft zijn eigen. */
+  useSea(world) {
+    if (this.water) this.water.visible = false;
+    if (!world.sea) this.scene.add((world.sea = makeWater(world.terrain, this.sky)));
+    this.water = world.sea;
   }
 
-  setQuality(q, world) {
+  setQuality(q, ...worlds) {
     this.quality = q;
     const o = QUALITY[q];
     this.lights.setCount(o.lights);
     this.sky.setShadow(o.shadow);
     this.particles.amount = this.air.amount = o.dust;
     if (this.renderer) { this.renderer.shadowMap.enabled = o.shadow > 0; this.renderer.shadowMap.needsUpdate = true; }
-    if (world) { world.setRadius(o.radius); world.grassRange = o.grass; }
+    for (const w of worlds) if (w) { w.setRadius(o.radius); w.grassRange = o.grass; }
     this.scene.traverse((m) => { if (m.material && !m.isPoints) for (const k of Array.isArray(m.material) ? m.material : [m.material]) k.needsUpdate = true; });
     this.resize();
   }

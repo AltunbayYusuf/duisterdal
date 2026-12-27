@@ -17,7 +17,7 @@ export class Folk {
   }
 
   // ---------- Waar je kunt lopen ----------
-  free(x, z) { const { space, terrain } = this.g.world; return space.free(x, z, R, terrain.height(x, z)); }
+  free(x, z) { const { space, terrain } = this.g.main; return space.free(x, z, R, terrain.height(x, z)); }
   /** Vrije punten met rechte lijnen ertussen; klopt weer als er iets bijgebouwd is. */
   graph() {
     const free = (x, z) => this.free(x, z);
@@ -27,7 +27,7 @@ export class Folk {
     const start = nodes.reduce((a, b) => (Math.hypot(b.x, b.z - 9) < Math.hypot(a.x, a.z - 9) ? b : a)), seen = new Set([start]);
     for (const n of seen) for (const m of n.next) seen.add(m);
     this.nodes = [...seen];
-    this.version = this.g.world.village.version;
+    this.version = this.g.main.village.version;
   }
   /** Kun je in een rechte lijn van a naar b? */
   clear(a, b) {
@@ -50,18 +50,18 @@ export class Folk {
   // ---------- Wie er woont ----------
   set() {
     const { g } = this;
-    if (this.version !== g.world.village.version) this.graph();
+    if (this.version !== g.main.village.version) this.graph();
     for (const def of FOLK) {
       const here = !def.from || built(g.p, def.from), f = this.list.find((x) => x.id === def.id);
       if (here && !f) this.add(def);
-      if (!here && f) { g.world.group.remove(f.rig.group); dispose(f.rig.group); this.list.splice(this.list.indexOf(f), 1); }
+      if (!here && f) { g.main.group.remove(f.rig.group); dispose(f.rig.group); this.list.splice(this.list.indexOf(f), 1); }
     }
     for (const f of this.list) { f.way = []; f.at = this.nearest(f); if (dist(f.at, f) > 1.5) { f.x = f.at.x; f.z = f.at.z; } }
   }
   add(def) {
     const { g } = this, n = pick(this.nodes.filter((x) => !x.door)), rig = makeModel({ kind: 'humanoid', ...def.look }), doors = this.nodes.filter((x) => x.door);
     const f = { kind: 'bewoner', id: def.id, def, rig, h: rig.height, x: n.x, z: n.z, y: 0, r: 2.6, yaw: rand(0, 6), at: n, way: [], wait: rand(0, 4), t: rand(0, 9), gait: 0, speed: def.kid ? 2.9 : def.id === 'baltus' ? 0.9 : rand(1.25, 1.6), home: doors[FOLK.indexOf(def) % doors.length], away: false, guard: !!def.look.weapon, label: `Praat met ${def.name}`, last: '', nextTalk: rand(2, 12) };
-    g.world.group.add(rig.group);
+    g.main.group.add(rig.group);
     this.list.push(f);
   }
 
@@ -145,7 +145,7 @@ export class Folk {
       const group = f.rig.group, hop = cheer && f.face !== undefined ? Math.max(0, Math.sin((g.t + f.jump * 3) * (f.def.kid ? 9 : 6.5))) * (f.def.kid ? 0.4 : 0.22) : 0;
       group.visible = D < 62;
       if (!group.visible) continue;
-      f.y = g.world.floor(f.x, f.z, f.y + 0.8);
+      f.y = g.main.floor(f.x, f.z, f.y + 0.8);
       group.position.set(f.x, f.y + hop, f.z);
       group.rotation.y = f.yaw;
       if (D < 45) f.rig.animate({ t: f.t, walk: f.gait * 2.4, move, atk: 0, hover: 0, talk: !!f.say || (cheer && f.face !== undefined) });

@@ -17,7 +17,7 @@ export function invest(g, id) {
   g.sound('buy');
   if (n === PARTS) p.village.last = id;
   if (n < PARTS) {
-    g.world.village.set(p);
+    g.main.village.set(p);
     g.folk.set();
     stepAside(g, id);
     g.after(0.3, () => g.sound('crate'));
@@ -34,16 +34,16 @@ export function invest(g, id) {
 
 /** Staat er ineens een muur waar jij staat, dan zet je een stap opzij. */
 function stepAside(g, id) {
-  const { me, world } = g, at = world.village.view(id);
-  if (!world.space.free(me.x, me.z, 0.4, me.y)) g.put(at.x, at.z, at.yaw);
+  const { me, main } = g, at = main.village.view(id);
+  if (!main.space.free(me.x, me.z, 0.4, me.y)) g.put(at.x, at.z, at.yaw);
 }
 
 /** Het bouwwerk is klaar: iedereen komt kijken. */
 function open(g, id, grown) {
   const { name, color, gives } = PROJECTS[id];
   g.transition(() => {
-    const at = g.world.village.view(id);
-    g.world.village.set(g.p);
+    const at = g.main.village.view(id);
+    g.main.village.set(g.p);
     g.seat();
     if (g.me.horse) g.dismount();
     g.put(at.x, at.z, at.yaw);
@@ -116,7 +116,7 @@ export function answer(g, text) {
 // ---------- Uitkijktoren ----------
 /** De verrekijker vult een groot stuk van de kaart in en zet een vlaggetje bij iets dat je nog niet had. */
 export function scope(g) {
-  const { p, me, world } = g, n = reveal(p, me.x, me.z, 9.2);
+  const { p, me, world } = g, n = reveal(p, me.x, me.z, 9.2, world.land);
   const left = world.interact.filter((o) => (o.kind === 'rune' && !p.runes.includes(o.id)) || (o.kind === 'chest' && !g.chestOpen(o)) || (o.kind === 'wind' && !p.routes[o.id])).filter((o) => p.level >= ZONES[world.zoneAt(o.x, o.z)].levels[0] - 1);
   g.tally('scope');
   g.sound('reel');
@@ -139,7 +139,7 @@ export function updateTown(g, dt) {
 }
 /** Wat er op het kistje van de kas staat, en een tip als je iets kunt laten bouwen. */
 export function slowTown(g) {
-  const { p, world } = g, { tax } = world.village, n = V.taxNow(p);
+  const { p, main } = g, { tax } = main.village, n = V.taxNow(p);
   if (tax && V.count(p)) tax.label = n ? `Haal ${fmt(n)} goud belasting op` : 'De kas is leeg';
   if (g.safe && Math.hypot(g.me.x, g.me.z) < 40 && p.level >= 5 && !Object.keys(p.village.paid).length && p.gold >= V.partPrice('tuin')) g.tip('dorp', 'Burgemeester Alva wil het dorp laten groeien. Met jouw goud komen er gebouwen, nieuwe bewoners en vaste voordelen bij. Praat met Alva of kijk naar de blauwe bouwtekeningen.');
 }

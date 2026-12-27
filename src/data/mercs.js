@@ -49,7 +49,7 @@ export const MERCS = {
       night: ['Donker. Goed. Dan zien ze mij ook niet.'],
       level: ['Je wordt sterker. Ik zag het.'],
       idle: ['Stil hier. Goed.', 'Ik heb ooit een hele zin gezegd. Hij viel tegen.', 'Mijn schild heet Greet.', 'Als je moe bent, leun maar.', 'Er zit een steentje in mijn laars. Al drie jaar.'],
-      zones: { weide: 'Gras. Prima.', bos: 'Bomen. Dat zijn ook een soort muren.', moeras: 'Mijn laarzen zijn vol. Ik zeg niet waarmee.', woestijn: 'Zand in het harnas. Overal zand.', sneeuw: 'Koud. Lekker.', vulkaan: 'Hier smelt mijn schild. Greet vindt het niks.', schaduw: 'Hier stond mijn broer.' },
+      zones: { weide: 'Gras. Prima.', bos: 'Bomen. Dat zijn ook een soort muren.', moeras: 'Mijn laarzen zijn vol. Ik zeg niet waarmee.', woestijn: 'Zand in het harnas. Overal zand.', sneeuw: 'Koud. Lekker.', vulkaan: 'Hier smelt mijn schild. Greet vindt het niks.', schaduw: 'Hier stond mijn broer.', storm: 'Ik kan niet zwemmen. Greet wel, die zinkt gewoon.' },
     },
   },
   jet: {
@@ -79,7 +79,7 @@ export const MERCS = {
       night: ['Schieten in het donker. Eindelijk een uitdaging.'],
       level: ['Kijk jou eens groeien! Dat komt door mij.'],
       idle: ['Wist je dat ik een keer een vlieg uit de lucht schoot? De vlieg weet het nog.', 'Zullen we wedden wie de volgende raakt? Om tien goud?', 'Mijn boog is ouder dan Dirk. En buigzamer.', 'Ik zing ook. Zal ik? Nee? Je weet niet wat je mist.', 'Als je een pijl vindt: die is van mij.'],
-      zones: { weide: 'De koeien kijken weer naar mij. Ze weten het nog.', bos: 'Finn zit hier ergens. Doe alsof je me niet kent.', moeras: 'Ik ruik niets. Ik wíl niets ruiken.', woestijn: 'Eindelijk vrij zicht. Hier kan ik een hele dag ver schieten.', sneeuw: 'Mijn vingers! Ik heb die nodig!', vulkaan: 'Gratis brandende pijlen. Ik klaag niet.', schaduw: 'Hier maak ik geen grapjes. Nou ja. Eentje dan.' },
+      zones: { weide: 'De koeien kijken weer naar mij. Ze weten het nog.', bos: 'Finn zit hier ergens. Doe alsof je me niet kent.', moeras: 'Ik ruik niets. Ik wíl niets ruiken.', woestijn: 'Eindelijk vrij zicht. Hier kan ik een hele dag ver schieten.', sneeuw: 'Mijn vingers! Ik heb die nodig!', vulkaan: 'Gratis brandende pijlen. Ik klaag niet.', schaduw: 'Hier maak ik geen grapjes. Nou ja. Eentje dan.', storm: 'Een pijl tegen deze wind in? Let op en leer.' },
     },
   },
   linde: {
@@ -109,7 +109,7 @@ export const MERCS = {
       night: ['Het is laat. Je hoort eigenlijk in bed.'],
       level: ['Ik zie het aan je houding. Je groeit.'],
       idle: ['Je loopt scheef. Laat me straks je enkel zien.', 'Een appel per dag, en een drankje per gevecht.', 'Ik heb gewonnen met kaarten van Dirk. Hij weet nog niet dat we speelden.', 'Neurie ik te hard? Mooi.', 'Rechtop lopen. Je bent een held, geen garnaal.'],
-      zones: { weide: 'Kamille, madeliefjes... een hele apotheek.', bos: 'Niet aan de spinnen zitten. Ook niet aan de zachte.', moeras: 'Als je hier iets drinkt, zeg ik het maar één keer.', woestijn: 'Hoofd bedekken. Nee, een helm telt niet.', sneeuw: 'Handen in je mouwen. Je hebt er maar twee.', vulkaan: 'Alles hier is slecht voor je longen. Alles.', schaduw: 'Blijf dicht bij het licht. Dat ben ik.' },
+      zones: { weide: 'Kamille, madeliefjes... een hele apotheek.', bos: 'Niet aan de spinnen zitten. Ook niet aan de zachte.', moeras: 'Als je hier iets drinkt, zeg ik het maar één keer.', woestijn: 'Hoofd bedekken. Nee, een helm telt niet.', sneeuw: 'Handen in je mouwen. Je hebt er maar twee.', vulkaan: 'Alles hier is slecht voor je longen. Alles.', schaduw: 'Blijf dicht bij het licht. Dat ben ik.', storm: 'Zout water in een wond. Dat wordt gillen vandaag.' },
     },
   },
   snik: {
@@ -139,7 +139,7 @@ export const MERCS = {
       night: ['Donker is fijn. In donker is iedereen klein.'],
       level: ['Baas wordt groot! Snik blijft klein. Is goed.'],
       idle: ['Wat zit er in die kist? En in die? En in die?', 'Snik had vroeger een steen. Het was een goede steen.', 'Als Snik rijk is, koopt Snik een deur. En dan een huis eromheen.', 'Mag Snik die knoop hebben? Die daar. Van jouw jas.', 'Grom rook naar soep. Snik mist soep.'],
-      zones: { weide: 'Hier woonde Snik! In een gat! Was goed gat.', bos: 'Spinnen kietelen. En dan bijten ze.', moeras: 'Oh! Ruikt naar thuis!', woestijn: 'Veel zand. Geen goud. Snik heeft gekeken.', sneeuw: 'Snik ziet zijn voeten niet meer. Heeft Snik nog voeten?', vulkaan: 'Rode soep! Niet drinken, Snik. Niet drinken.', schaduw: 'Snik houdt baas zijn mantel vast. Is dat goed?' },
+      zones: { weide: 'Hier woonde Snik! In een gat! Was goed gat.', bos: 'Spinnen kietelen. En dan bijten ze.', moeras: 'Oh! Ruikt naar thuis!', woestijn: 'Veel zand. Geen goud. Snik heeft gekeken.', sneeuw: 'Snik ziet zijn voeten niet meer. Heeft Snik nog voeten?', vulkaan: 'Rode soep! Niet drinken, Snik. Niet drinken.', schaduw: 'Snik houdt baas zijn mantel vast. Is dat goed?', storm: 'Boot ging op en neer. Snik zijn ontbijt ook.' },
     },
   },
 };

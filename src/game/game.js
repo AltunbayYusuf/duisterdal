@@ -1,18 +1,20 @@
 // Het spel zelf: houdt alles bij elkaar en regelt gebieden, buit, dood, reizen en kerkers.
 import * as R from './rules.js';
-import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
+import { ZONES, OUTPOSTS, STORY, WORLD, runesOf } from '../data/zones.js';
+import { HOME, landOf } from '../isles/index.js';
 import { NPCS, PETS } from '../data/quests.js';
-import { BOSSES } from '../data/mobs.js';
+import { BOSSES, GIANTS } from '../data/mobs.js';
 import { RARITIES } from '../data/items.js';
 import { HARD, MODS } from '../data/hard.js';
 import { MERCS } from '../data/mercs.js';
 import { CLASSES } from '../data/classes.js';
 import { ARMS, ARM_AT } from '../data/arms.js';
+import { MASTER_AT } from '../data/mastery.js';
 import { Overworld } from '../world/overworld.js';
 import { Dungeon } from '../world/dungeon.js';
-import { VILLAGE, ABYSS, POIS } from '../world/layout.js';
+import { VILLAGE, ABYSS } from '../world/layout.js';
 import { makeModel } from '../gfx/models.js';
-import { TAU, angleDiff, angleTo, clamp, dist, fmt, pick, rand, randInt, smooth, weighted } from '../core/util.js';
+import { TAU, angleDiff, angleTo, clamp, dist, fmt, pick, rand, randInt, short, smooth, weighted } from '../core/util.js';
 import { newBody, move, fight, recover } from './player.js';
 import { useSkill } from './abilities.js';
 import { clearArms, updateArms } from './arms.js';
@@ -22,7 +24,7 @@ import { callGuards } from './bossroom.js';
 import { updateShots, updateDangers, clearShots, danger, fallingRock } from './shots.js';
 import { updateSpawns, updateCritters, hitCritter, removeCritter, campWait, giantWait } from './spawn.js';
 import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
-import { checkAchievements, checkReady, onEvent, refreshBounties } from './quests.js';
+import { checkAchievements, checkReady, lookAround, onEvent, refreshBounties } from './quests.js';
 import { gain, useFeather } from './trade.js';
 import { digUp, placeHunt } from './hunt.js';
 import { foeOf, helpUp, join, mercModel, refit, seatMercs, slipIn, updateMerc } from './merc.js';
@@ -37,6 +39,8 @@ import { WAYS } from '../data/ways.js';
 import { spare, won } from './ways.js';
 import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
+import { ashore, goTo, lightFire } from './lands.js';
+import { air, powers } from '../isles/fights.js';
 
 export const DAY = 840; // tellen per etmaal
 const CHEST_WAIT = 720, SHRINE_WAIT = 300, HERB_WAIT = 600;
@@ -51,7 +55,7 @@ export class Game {
     const quiet = new Proxy({}, { get: () => () => {} });
     Object.assign(this, { stage, p: player, ui: ui || quiet, audio, look: look || (() => {}), particles: stage.particles, fx: stage.fx, lights: stage.lights });
     this.t = 0;
-    this.mobs = []; this.critters = []; this.drops = []; this.shots = []; this.dangers = []; this.pools = []; this.waves = []; this.allies = []; this.floats = []; this.timers = []; this.npcs = [];
+    this.mobs = []; this.critters = []; this.drops = []; this.shots = []; this.dangers = []; this.pools = []; this.waves = []; this.allies = []; this.floats = []; this.timers = [];
     // me is wie er aan de beurt is om geslagen te worden: bijna altijd de speler zelf, soms zijn huurling
     this.me = this.hero = newBody();
     this.merc = this.trail = null;
@@ -61,25 +65,27 @@ export class Game {
     this.arms = [];
     this.shops = {}; this.sold = []; this.shrines = {}; this.giantWait = {}; this.told = new Set();
     this.streak = 0; this.streakT = -99; this.shakeV = 0; this.hitStop = 0; this.fade = 0; this.night = 0; this.abyss = 0; this.hard = 0; this.mods = new Set(); this.embers = 0;
-    this.world = world || new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles, terrain });
+    // main is Duisterdal, isle het eiland over zee dat nu klaarstaat, en world het eiland waar je bent
+    this.main = this.world = world || new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles, terrain });
+    this.isle = null;
+    this.people = {};
     this.area = this.world;
     this.dungeon = null;
-    if (!stage.water) stage.addWater(this.world.terrain);
+    stage.useSea(this.world);
     this.d = R.derive(player);
     this.me.hp = this.d.maxHp;
     this.me.mana = this.d.maxMana;
     this.world.village.set(player);
     this.world.village.hammer = (w) => { this.sound('thunk', w); this.particles.burst(w.x + Math.sin(w.yaw) * 0.8, w.y ?? 0.8, w.z + Math.cos(w.yaw) * 0.8, { n: 5, color: ['#d8c090', '#c8a878'], speed: 1.4, up: 1.6, size: 0.07, life: 0.5, spread: 0.12 }); };
-    this.placeNpcs();
+    this.settle();
     this.folk = new Folk(this);
     this.placeAt(player.home || 'dorp');
-    this.world.seals?.userData.set(STORY.slice(0, 6).map((z) => player.bosses.includes(z)));
+    this.main.seals?.userData.set(STORY.slice(0, 6).map((z) => player.bosses.includes(z)));
     refreshBounties(player);
     setPet(this);
     if (player.hire) join(this);
-    for (const w of this.world.winds) { w.route ||= makeRoute(this.world, w); w.stone.label = windLabel(player, w); }
-    this.world.home.set(player);
-    this.world.home.creak = () => this.sound('creak', this.world.home.front);
+    this.main.home.set(player);
+    this.main.home.creak = () => this.sound('creak', this.main.home.front);
     this.slow = 0;
     this.zone = this.world.zoneAt(this.me.x, this.me.z);
     placeHunt(this);
@@ -102,7 +108,7 @@ export class Game {
   float(m, text, color = '#ffffff', size = 1, sub = '') { if (this.floats.length > 60) this.floats.shift(); this.floats.push({ x: m.x + rand(-0.3, 0.3), y: m.y + (m.h || 1) + 0.25, z: m.z + rand(-0.3, 0.3), text, sub, color, size, t: 0, dx: rand(-0.5, 0.5) }); }
   popup(text, color = '#ffffff') { this.ui.popup(text, color); }
   tip(key, text) { if (!this.p.tips[key]) { this.p.tips[key] = 1; this.ui.tip(text); } }
-  heal(n, quiet) { const { me, d } = this, h = Math.min(d.maxHp - me.hp, n); if (me.dead || h <= 0) return; me.hp += h; if (!quiet && h >= 1) this.popup(`+${Math.round(h)}`, '#7aff8a'); }
+  heal(n, quiet) { const { me, d } = this, h = Math.min(d.maxHp - me.hp, n); if (me.dead || h <= 0) return; me.hp += h; if (!quiet && h >= 1) this.popup(`+${short(h)}`, '#7aff8a'); }
   mana(n) { this.me.mana = Math.min(this.d.maxMana, this.me.mana + n); }
   setBuff(key, time, v, name) { this.buff[key] = { until: this.t + time, time, v, name: name || this.buff[key]?.name }; }
   push(a, f) { this.me.px = Math.sin(a) * f; this.me.pz = Math.cos(a) * f; }
@@ -246,12 +252,12 @@ export class Game {
     clearShots(this);
     if (!D) return;
     const first = !this.abyss && !p.bosses.includes(this.zone);
-    if (first) { p.bosses.push(this.zone); this.world.seals?.userData.set(STORY.slice(0, 6).map((z) => p.bosses.includes(z))); }
+    if (first) { p.bosses.push(this.zone); this.main.seals?.userData.set(STORY.slice(0, 6).map((z) => p.bosses.includes(z))); }
     this.sound('victory');
     const run = this.hard && finishHard(p, this.zone, this.hard, this.t - this.began), time = run && clockTime(this.t - this.began);
     if (run) { this.tally(this.hard > 1 ? 'mythic' : 'heroic'); if (run.first && this.hard === 1) this.after(5, () => this.ui.msg('Mythisch staat nu open voor deze kerker.', '#ff5ad0')); }
     if (!this.abyss) won(this, m);
-    this.ui.banner(`${m.name} ${m.spared ? 'gespaard' : 'verslagen'}!`, run ? `${HARD[this.hard].name} gehaald in ${time}${run.record && !run.first ? ', een nieuw record' : ''}` : this.abyss ? 'De weg omlaag is open' : m.kind === 'schaduwkoning' ? 'Het licht keert terug in Duisterdal' : first && this.zone !== 'schaduw' ? 'Je hebt een zegel van Morvath' : m.spared ? WAYS[m.kind].spared : 'Pak je beloning', '#ffcf3e');
+    this.ui.banner(`${m.name} ${m.spared ? 'gespaard' : 'verslagen'}!`, run ? `${HARD[this.hard].name} gehaald in ${time}${run.record && !run.first ? ', een nieuw record' : ''}` : this.abyss ? 'De weg omlaag is open' : m.kind === 'schaduwkoning' ? 'Het licht keert terug in Duisterdal' : first && this.zone !== 'schaduw' && STORY.includes(this.zone) ? 'Je hebt een zegel van Morvath' : m.spared ? WAYS[m.kind].spared : 'Pak je beloning', '#ffcf3e');
     this.after(1.6, () => this.dungeon === D && this.reward());
     if (first) this.after(9, () => this.tip('zwaar', 'Deze kerker kun je nu ook op Heldhaftig spelen, met sterkere vijanden en betere buit. Kies dat aan de poort.'));
     checkReady(this);
@@ -273,16 +279,16 @@ export class Game {
   }
 
   // ---------- Reizen ----------
-  /** Kort zwart beeld, en daartussen gebeurt er iets. */
-  transition(fn) {
+  /** Kort zwart beeld, en daartussen gebeurt er iets. hold = zoveel tellen langer zwart, zoals op zee. */
+  transition(fn, hold = 0) {
     if (this.trans) return;
     this.locked = true;
-    this.trans = { t: 0, fn };
+    this.trans = { t: 0, fn, hold };
   }
   runTransition(dt) {
     const q = this.trans;
     q.t += dt;
-    if (!q.ran) { this.fade = Math.min(1, q.t / 0.3); if (q.t >= 0.32) { q.ran = true; q.t = 0; q.fn(); this.snap = true; } } else { this.fade = Math.max(0, 1 - q.t / 0.45); if (q.t > 0.45) { this.trans = null; this.locked = false; this.fade = 0; } }
+    if (!q.ran) { this.fade = Math.min(1, q.t / 0.3); if (q.t >= 0.32) { q.ran = true; q.t = -q.hold; q.fn(); this.snap = true; } } else { this.fade = clamp(1 - q.t / 0.45, 0, 1); if (q.t > 0.45) { this.trans = null; this.locked = false; this.fade = 0; } }
   }
 
   /** y is alleen nodig waar meer vloeren boven elkaar liggen, zoals op de uitkijktoren. */
@@ -296,11 +302,27 @@ export class Game {
     for (const a of this.allies) { a.x = x + 1; a.z = z + 1; a.y = me.y; }
   }
   stoneOf(id) { return this.world.interact.find((o) => o.kind === 'way' && o.id === id); }
-  /** Zet de speler bij een reissteen, met de blik naar het midden van het kamp. */
+  /** Zet de speler bij een reissteen, met de blik naar het midden van het kamp. Ligt die op een ander eiland, dan staat dat er nu. */
   placeAt(id) {
+    if (landOf(id) !== this.world.land.id) { goTo(this, landOf(id)); this.placeAt(id); this.enter(); return; }
     if (id === 'dorp' || !OUTPOSTS[id]) { this.area = this.world; this.put(...VILLAGE.spawn, 0); return; }
     const s = this.stoneOf(id), o = OUTPOSTS[id], a = angleTo(s, o);
     this.put(s.x + Math.sin(a) * 2.2, s.z + Math.cos(a) * 2.2, a + Math.PI);
+  }
+  /** Verdergaan waar je gebleven was. at komt uit het bewaarde spel; oude spellen weten nog niets van andere eilanden. */
+  resume(at) {
+    if (!at) return;
+    if (landOf(at.land) !== this.world.land.id) goTo(this, landOf(at.land));
+    if (Math.hypot(at.x, at.z) >= this.world.terrain.edge - 2) return;
+    this.put(at.x, at.z, at.yaw, at.y);
+    this.enter();
+  }
+  /** Je bent net op een ander eiland aangekomen: lucht, mist en muziek horen meteen bij dit gebied. */
+  enter() { this.zone = this.world.zoneAt(this.me.x, this.me.z); this.nextZone = null; }
+  /** Naam en level van het gebied waar je bent. */
+  announce(z = this.zone) {
+    const [a, b] = ZONES[z].levels, risky = this.p.level < a - 1;
+    this.ui.banner(ZONES[z].name, risky ? `Level ${a} tot ${b}. Pas op, dit is nog te gevaarlijk voor jou!` : `Level ${a} tot ${b}`, risky ? '#ff6a5a' : '#ffffff');
   }
   clearArea() {
     for (const m of [...this.mobs]) removeMob(this, m);
@@ -327,7 +349,7 @@ export class Game {
   portalHome() {
     if (this.casting || this.me.dead || this.locked) return;
     if (this.boss) return this.popup('Niet tijdens een gevecht met een baas', '#ff8a6a');
-    if (Math.hypot(this.me.x, this.me.z) < 43 && !this.dungeon) return this.popup('Je bent al in het dorp', '#c9c9c9');
+    if (Math.hypot(this.me.x, this.me.z) < 43 && !this.dungeon && this.world.main) return this.popup('Je bent al in het dorp', '#c9c9c9');
     if (this.me.horse) this.dismount();
     this.casting = { t: 0, time: 2.4, name: 'Stadsportaal' };
     this.sound('charge');
@@ -340,17 +362,17 @@ export class Game {
     this.particles.burst(me.x + Math.cos(a) * r, me.y + c.t * 0.8, me.z + Math.sin(a) * r, { n: 2, color: ['#7ac8ff', '#ffffff'], speed: 0.4, up: 1, size: 0.1, life: 0.7, gravity: -1, glow: 2.4, spread: 0.05 });
     if (c.t < c.time) return;
     this.casting = null;
-    const back = this.dungeon ? null : { x: me.x, z: me.z };
+    const back = this.dungeon ? null : { x: me.x, z: me.z, land: this.world.land.id };
     this.transition(() => { this.closeDungeon(); this.clearArea(); this.p.home = 'dorp'; this.placeAt('dorp'); this.load(); this.openBack(back); });
     this.sound('portal');
   }
   openBack(at) {
     this.closeBack();
     if (!at) return;
-    const o = this.world.addPortal(-2.2, 12.5, 0.5, '#7ac8ff', 'Terug naar waar je was');
+    const o = this.main.addPortal(-2.2, 12.5, 0.5, '#7ac8ff', 'Terug naar waar je was');
     this.back = { ...at, o, until: this.t + 300 };
   }
-  closeBack() { if (this.back) this.world.removeThing(this.back.o); this.back = null; }
+  closeBack() { if (this.back) this.main.removeThing(this.back.o); this.back = null; }
 
   // ---------- Kerkers ----------
   enterDungeon(zone, hard = 0) {
@@ -455,7 +477,7 @@ export class Game {
   }
   respawn() {
     const { me } = this;
-    if (this.abyss) { this.closeDungeon(); this.put(ABYSS.x, ABYSS.z + 7, 0); this.load(); } else if (this.dungeon) { const s = this.dungeon.start; clearShots(this); this.put(s.x, s.z, s.yaw + Math.PI); for (const m of this.mobs) if (!m.boss && !m.dead) { m.x = m.home.x; m.z = m.home.z; m.awake = false; } this.dungeon.fight = false; if (this.dungeon.opened) this.dungeon.setGate(true); } else { this.clearArea(); this.placeAt(this.p.home); this.load(); }
+    if (this.abyss) { this.closeDungeon(); this.put(ABYSS.x, ABYSS.z + 7, 0); this.load(); } else if (this.dungeon) { const s = this.dungeon.start; clearShots(this); this.put(s.x, s.z, s.yaw + Math.PI); for (const m of this.mobs) if (!m.boss && !m.dead) { m.x = m.home.x; m.z = m.home.z; m.awake = false; } this.dungeon.fight = false; if (this.dungeon.opened) this.dungeon.setGate(true); } else { this.clearArea(); if (landOf(this.p.home) === this.world.land.id) this.placeAt(this.p.home); else ashore(this); this.load(); }
     me.dead = false;
     me.st = {};
     me.guard = 1;
@@ -492,6 +514,7 @@ export class Game {
     if (o.kind === 'kruid') return !(this.p.picked[o.id] > this.p.time - HERB_WAIT);
     if (o.kind === 'shrine') return !(this.shrines[o.id] > this.t);
     if (o.kind === 'wind') return !!this.p.glider && !this.route;
+    if (o.kind === 'vuur') return !this.p.vuren.includes(o.id);
     if (o.kind === 'gate') return !this.dungeon.gate.open && !this.boss;
     if (o.kind === 'list') return !!this.boss && !this.boss.kneel && this.dungeon.trick.ready(o);
     if (o.kind === 'raadsel') return !this.dungeon.riddle.done && this.dungeon.riddle.logic.phase !== 'speelt';
@@ -501,7 +524,7 @@ export class Game {
   findTarget() {
     const { me } = this, f = me.yaw + Math.PI;
     let best = null, score = 1e9;
-    for (const list of [this.area.interact, this.dungeon ? [] : this.npcs, this.dungeon ? [] : this.folk.list, this.merc?.dead ? [this.merc.help] : []]) for (const o of list) {
+    for (const list of [this.area.interact, this.dungeon ? [] : this.npcs, this.dungeon || !this.world.main ? [] : this.folk.list, this.merc?.dead ? [this.merc.help] : []]) for (const o of list) {
       const D = Math.hypot(o.x - me.x, o.z - me.z);
       if (D > o.r || Math.abs(o.y - me.y) > 3 || !this.usable(o)) continue;
       const a = Math.abs(angleDiff(angleTo(me, o), f));
@@ -529,13 +552,13 @@ export class Game {
       case 'kas': collect(this); slowTown(this); break;
       case 'kijker': scope(this); break;
       case 'stash': this.sound('chest'); this.ui.open('opslag'); break;
-      case 'board': refreshBounties(p); this.ui.open('bord'); break;
+      case 'board': refreshBounties(p, false, this.world.land.id); this.ui.open('bord'); break;
       case 'abyss': this.ui.open('afgrond'); break;
       case 'way': this.useStone(o); break;
       case 'dungeon': this.ui.open('poort', o.zone); break;
       case 'leave': this.leaveDungeon(); break;
       case 'next': this.enterAbyss(this.abyss + 1); break;
-      case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); this.put(b.x, b.z); this.load(); }); this.sound('portal'); break; }
+      case 'back': { const b = this.back; this.closeBack(); this.transition(() => { this.clearArea(); if (b.land !== HOME) goTo(this, b.land); this.put(b.x, b.z); this.enter(); this.load(); }); this.sound('portal'); break; }
       case 'gate': if (this.key) { this.dungeon.opened = true; this.dungeon.setGate(true); this.sound('gate'); } else { this.sound('locked'); this.ui.msg('Het hek zit op slot. De sleutelbewaarder heeft de sleutel.', '#ffcf3e'); } break;
       case 'chest': if (o.locked) { this.sound('locked'); explain(this, this.dungeon.riddle.kind); } else this.openChest(o); break;
       case 'raadsel': this.dungeon.riddle.use(this, o); break;
@@ -545,10 +568,12 @@ export class Game {
       case 'schat': digUp(this); break;
       case 'wind': startRoute(this, o.wind); break;
       case 'water': startFish(this); break;
+      case 'schip': this.sound('talk'); this.ui.open('zeekaart'); break;
+      case 'vuur': lightFire(this, o); break;
       case 'kook': this.sound('talk'); this.ui.open('koken', o.home ? 'thuis' : ''); break;
       case 'huis': case 'bed': this.sound('talk'); this.ui.open(o.kind); break;
       case 'werkbank': this.sound('talk'); this.ui.open('werkbank', ''); break;
-      case 'trofee': this.sound('equip'); this.ui.msg(`${p.bosses.length} van de 7 eindbazen en ${p.giants.length} van de 7 reuzen staan in je kast.`, '#ffcf8a'); break;
+      case 'trofee': this.sound('equip'); this.ui.msg(`${p.bosses.length} van de ${WORLD.length} eindbazen en ${p.giants.length} van de ${Object.keys(GIANTS).length} reuzen staan in je kast.`, '#ffcf8a'); break;
       case 'kruid': {
         p.picked[o.id] = Math.round(p.time);
         o.mesh.visible = false;
@@ -563,7 +588,7 @@ export class Game {
         p.runes.push(o.id);
         p.skillPoints++; p.bonusSkill++;
         this.gainXp(Math.round(R.xpWorth(Math.max(1, Math.min(p.level, this.area.levelAt(o.x, o.z)))) * 0.15));
-        this.ui.banner('Runensteen gevonden', `${p.runes.length} van de ${this.world.runeCount}. Je krijgt 1 vaardigheidspunt.`, '#7affe8');
+        this.ui.banner('Runensteen gevonden', `${runesOf(p, this.world.land.id).length} van de ${this.world.runeCount} op dit eiland. Je krijgt 1 vaardigheidspunt.`, '#7affe8');
         this.particles.burst(o.x, o.y + 2.4, o.z, { n: 40, color: ['#7affe8', '#ffffff'], speed: 3, up: 2, size: 0.12, life: 1.2, gravity: 0, glow: 2.4 });
         this.sound('rune');
         checkReady(this);
@@ -618,30 +643,39 @@ export class Game {
     for (let i = 0; i < 40; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16, x = q.x + Math.sin(a) * (q.r - 0.9), z = q.z + Math.cos(a) * (q.r - 0.9); if (space.free(x, z, 0.8, y)) return [x, z, a]; }
     return null;
   }
+  /** Zet de mensen en de vliegroutes van dit eiland klaar, één keer per eiland. */
+  settle() {
+    const { world, p } = this, { id } = world.land, fresh = !this.people[id];
+    this.npcs = this.people[id] ||= [];
+    if (fresh) this.placeNpcs();
+    for (const w of world.winds) { w.route ||= makeRoute(world, w); w.stone.label = windLabel(p, w); }
+    world.setFire(p.vuren.includes(id));
+  }
   placeNpcs() {
+    const { land } = this.world;
     for (const [id, def] of Object.entries(NPCS)) {
-      const at = def.poi ? this.beside(POIS.find((q) => q.name === def.poi)) : def.zone ? OUTPOSTS[def.zone].npcAt : def.project ? VILLAGE.town[id] : VILLAGE.npcs[id];
+      if (!def.harbour && (def.land || HOME) !== land.id) continue;
+      const at = def.harbour ? land.harbour.npc : def.poi ? this.beside(land.pois.find((q) => q.name === def.poi)) : def.zone ? OUTPOSTS[def.zone].npcAt : def.project ? VILLAGE.town[id] : VILLAGE.npcs[id];
       if (!at) continue;
-      const [x, z] = at, rig = makeModel(MERCS[id] ? mercModel(this.p, id) : { kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, def.poi || def.zone ? 1e9 : 1), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
+      const [x, z] = at, rig = makeModel(MERCS[id] ? mercModel(this.p, id) : { kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, def.poi || def.zone || def.harbour ? 1e9 : 1), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
       rig.group.position.set(x, y, z);
       this.world.group.add(rig.group);
       const solid = this.world.space.add({ x, z, r: 0.42, top: y + 1.8, bottom: y });
       this.npcs.push({ kind: 'npc', id, def, x, y, z, r: 3, h: rig.height, rig, rot, yaw: rot, t: rand(0, 9), label: `Praat met ${def.name}`, solid, away: false, worn: '' });
     }
-    seatMercs(this);
-    this.seat();
+    if (this.world.main) { seatMercs(this); this.seat(); }
   }
   /** Nieuwe bewoners staan er pas als hun gebouw klaar is. */
   seat() {
-    const { space } = this.world;
-    for (const n of this.npcs) {
+    const { space } = this.main;
+    for (const n of this.people[HOME]) {
       const { project } = n.def, away = project && !built(this.p, project);
       if (!project || n.away === away) continue;
       n.away = away;
       n.rig.group.visible = !away;
       space.remove(n.solid);
       if (away) continue;
-      n.y = this.world.floor(n.x, n.z, 1);
+      n.y = this.main.floor(n.x, n.z, 1);
       n.rig.group.position.y = n.y;
       Object.assign(n.solid, { top: n.y + 1.8, bottom: n.y });
       space.add(n.solid);
@@ -706,7 +740,7 @@ export class Game {
     updateArms(this, dt);
     updateMerc(this, dt);
     updateRoute(this, dt);
-    if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); this.dungeon.trick?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); this.folk.update(dt); updateTown(this, dt); this.world.update(dt, this.t, me, this.night); }
+    if (this.dungeon) { this.updateDungeon(); this.dungeon.update(dt, this.t, me); this.dungeon.riddle?.update(dt, this); this.dungeon.trick?.update(dt, this); senseWall(this, dt); } else { updateSpawns(this, dt); updateCritters(this, dt); this.updateNpcs(dt); if (this.world.main) { this.folk.update(dt); updateTown(this, dt); } this.world.update(dt, this.t, me, this.night); }
     this.findTarget();
 
     for (let i = this.floats.length - 1; i >= 0; i--) if ((this.floats[i].t += dt) > 1.1) this.floats.splice(i, 1);
@@ -715,6 +749,7 @@ export class Game {
     if (this.streak && this.t - this.streakT > 5.5) this.streak = 0;
 
     updateWeather(this, dt);
+    if (!this.dungeon) air(this, dt);
     if ((this.slow -= dt) <= 0) { this.slow = 0.5; this.slowTick(); }
   }
 
@@ -722,18 +757,17 @@ export class Game {
     const { me, p, d } = this;
     this.embers = d.powers.has('ember') ? Math.min(5, this.mobs.filter((m) => !m.dead && m.st.burn?.until > this.t && dist(m, me) < 10).length) : 0;
     if (d.powers.has('wraith') && !me.dead && !(this.wraithAt > this.t) && this.mobs.some((m) => m.awake && !m.dead && dist(m, me) < 14)) { this.wraithAt = this.t + 12; summonWraith(this); }
+    powers(this, 'tick');
     if (!this.dungeon) {
-      seatMercs(this);
-      slowTown(this);
-      if (this.safe && !p.hire && p.level >= 4 && p.gold >= dayPrice(p, 'dirk') * 1.5 && Math.hypot(me.x, me.z) < 40) this.tip('huurling', 'Achter de smidse zit een groepje huurlingen bij het vuur. Voor goud vechten ze een hele dag met je mee. Vanzelf gaan ze nooit mee.');
+      lookAround(this);
+      if (this.world.main) this.slowHome();
       if (p.level >= ARM_AT && d.kind && !this.safe) this.tip('wapen', `Je ${d.weapon.name.toLowerCase()} heeft een eigen vaardigheid: ${ARMS[d.kind].name}. Druk op C. Elk soort wapen kan iets anders.`);
       const z = this.world.zoneAt(me.x, me.z);
       // Pas na een seconde aan de andere kant telt het, anders springt de naam op de grens heen en weer.
       if (z === this.zone) this.nextZone = null; else if (this.nextZone !== z) this.nextZone = z; else {
         this.zone = z;
         this.nextZone = null;
-        const [a, b] = ZONES[z].levels, risky = p.level < a - 1;
-        this.ui.banner(ZONES[z].name, risky ? `Level ${a} tot ${b}. Pas op, dit is nog te gevaarlijk voor jou!` : `Level ${a} tot ${b}`, risky ? '#ff6a5a' : '#ffffff');
+        this.announce();
       }
       for (const o of this.world.interact) {
         if (o.kind === 'chest') o.mesh.userData.open(this.chestOpen(o));
@@ -742,13 +776,22 @@ export class Game {
         else if (o.kind === 'way' && o.id !== 'dorp' && !p.visited.includes(o.id) && dist(o, me) < 9) this.useStoneFirst(o);
       }
       if (this.back && this.back.until < this.t) this.closeBack();
-      if (dist(this.world.home, me) < 70) this.world.home.set(p); // nieuwe trofeeën, vissen of dieren
-      if (!p.glider && p.level >= 3 && !p.quests.active.p1) this.tip('pip', 'Uitvinder Pip staat bij de molen, ten zuidwesten van het dorp. Pip zoekt iemand die durft te vliegen.');
-      if (!p.rod && p.level >= 2 && !p.quests.active.f1 && dist(me, POIS.find((q) => q.type === 'dock')) < 60) this.tip('teun', 'Op de steiger hier in de buurt zit visser Teun. Hij leert je vissen.');
       if (this.world.winds.some((w) => dist(w, me) < 12)) { if (p.glider) this.tip('wind', 'Dit is warme lucht. Spring erin en houd spatie vast, dan stijg je op. Druk op vooruit om weg te vliegen.'); else this.tip('wind0', 'Hier stijgt warme lucht op. Met zweefvleugels kun je je erdoor laten optillen.'); }
     } else for (const o of this.dungeon.interact) if (o.kind === 'shrine') o.mesh.userData.active(this.usable(o));
+    if (p.level >= MASTER_AT) this.tip('meester', 'Meesterschap is open! Druk op K en kijk helemaal onderaan. Ook met volle vaardigheden blijf je zo sterker worden met elk punt.');
     if (CLASSES[p.cls].skills.some((s) => R.formOpen(p, s, 1))) this.tip('vormen', 'Je hebt een variant vrijgespeeld. Druk op K en kies onder je vaardigheid welke je gebruikt. Wisselen kan altijd en is gratis.');
     checkAchievements(this);
+  }
+  /** Wat elke halve tel alleen in Duisterdal zelf gebeurt. */
+  slowHome() {
+    const { me, p, main } = this;
+    seatMercs(this);
+    slowTown(this);
+    if (dist(main.home, me) < 70) main.home.set(p); // nieuwe trofeeën, vissen of dieren
+    if (this.safe && !p.hire && p.level >= 4 && p.gold >= dayPrice(p, 'dirk') * 1.5 && Math.hypot(me.x, me.z) < 40) this.tip('huurling', 'Achter de smidse zit een groepje huurlingen bij het vuur. Voor goud vechten ze een hele dag met je mee. Vanzelf gaan ze nooit mee.');
+    if (!p.glider && p.level >= 3 && !p.quests.active.p1) this.tip('pip', 'Uitvinder Pip staat bij de molen, ten zuidwesten van het dorp. Pip zoekt iemand die durft te vliegen.');
+    if (!p.rod && p.level >= 2 && !p.quests.active.f1 && dist(me, main.land.pois.find((q) => q.type === 'dock')) < 60) this.tip('teun', 'Op de steiger hier in de buurt zit visser Teun. Hij leert je vissen.');
+    if (p.level >= 4 && !p.tally.sailed && dist(me, main.land.harbour) < 60) this.tip('mare', 'Aan de rivier ligt het schip van kapitein Mare. Mare vaart naar eilanden over zee, waar het heel wat zwaarder is dan hier.');
   }
   /** Een kamp telt als gevonden zodra je bij de reissteen komt. */
   useStoneFirst(o) {

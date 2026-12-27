@@ -1,6 +1,6 @@
 // Schade in beide richtingen, effecten zoals vuur en gif, en alles wat er gebeurt als iets sterft.
 import * as R from './rules.js';
-import { angleDiff, angleTo, clamp, dist, rand } from '../core/util.js';
+import { angleDiff, angleTo, clamp, dist, rand, short } from '../core/util.js';
 import { dropLoot } from './loot.js';
 import { makeMob, wake } from './mobs.js';
 import { stopBoss } from './bosses.js';
@@ -9,6 +9,7 @@ import { onKill } from './quests.js';
 import { updateDoom } from './forms.js';
 import { hurtMerc, mercKill } from './merc.js';
 import { begs, finish } from './ways.js';
+import { factor, powers } from '../isles/fights.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
 
@@ -55,6 +56,7 @@ export function hurtMob(g, m, amount, o = {}) {
       if (g.embers) amount *= 1 + 0.08 * g.embers;
       if (d.powers.has('midnight') && (g.dungeon || g.night > 0.5)) amount *= 1.15;
       if (g.buff.power) amount *= 1 + g.buff.power.v;
+      amount *= factor(g, 'deal', m);
       if (g.nextDouble) { amount *= g.nextDouble; g.nextDouble = 0; }
     }
     if (has(g, m, 'curse')) amount *= 1.15;
@@ -70,7 +72,7 @@ export function hurtMob(g, m, amount, o = {}) {
   m.hp -= amount;
   m.hitT = g.t;
   if (m.doom) m.doom.sum += amount;
-  g.float(m, String(amount), dot ? ELEMENT[type] : crit ? '#ffd23e' : ELEMENT[type], crit ? 1.55 : dot ? 0.75 : 1, txt);
+  g.float(m, short(amount), dot ? ELEMENT[type] : crit ? '#ffd23e' : ELEMENT[type], crit ? 1.55 : dot ? 0.75 : 1, txt);
   if (!dot) {
     m.flash = 0.09;
     const y = m.y + m.h * 0.6;
@@ -115,6 +117,7 @@ function onHitEffects(g, m, amount, o, crit) {
     if (d.powers.has('sun') && (g.sunHits = (g.sunHits || 0) + proc) >= 4) { g.sunHits = 0; blast(g, m.x, m.y + 0.8, m.z, 3.2, d.dmg * 1.3, 'fire'); }
     if (d.powers.has('doom') && !(g.doomAt > g.t)) { g.doomAt = g.t + 4; meteor(g, m.x, m.z, 3.4, d.dmg * 2.6, 0.55); }
   }
+  powers(g, 'hit', m, o, crit);
   if (o.head) g.tally('headshots');
 }
 function extra(g, m, v, type) { if (!m.dead) { m.hp -= Math.round(v * R.damageDealtFactor(m.level, g.p.level)); if (Math.random() < 0.35) g.float(m, `+${Math.round(v)}`, ELEMENT[type], 0.75); } }
@@ -203,6 +206,7 @@ export function killMob(g, m) {
   if (m.kind === 'schatgoblin') g.tally('thieves');
   if (d.powers.has('souls')) { g.heal(d.maxHp * 0.08); g.mana(d.maxMana * 0.08); }
   if (d.powers.has('frenzy')) g.setBuff('haste', 5, 0.25);
+  powers(g, 'kill', m);
   if (d.powers.has('pyro') && has(g, m, 'burn')) for (const n of g.mobs) if (!n.dead && dist(n, m) < 4.5) afflict(g, n, 'burn', 3, m.st.burn.dps, true);
   if (d.powers.has('spread') && has(g, m, 'poison')) { g.fx.ring(m.x, m.y + 0.4, m.z, 5, { color: '#9be05a', time: 0.4, size: 0.2 }); for (const n of g.mobs) if (!n.dead && !n.buried && dist(n, m) < 5) { if (!n.awake) wake(g, n); afflict(g, n, 'poison', 5, m.st.poison.dps, true); } }
   if (d.powers.has('shatter') && has(g, m, 'freeze')) g.after(0.04, () => blast(g, m.x, m.y + 0.7, m.z, 3.4, d.dmg * 1.1, 'ice', { each: (n) => afflict(g, n, 'freeze', 1.3) }));
@@ -249,8 +253,9 @@ export function hurtPlayer(g, raw, level, o = {}) {
   }
   let dmg = o.kind === 'fall' ? Math.round(raw) : dot ? Math.max(1, Math.round(raw * R.damageTakenFactor(level, p.level) * d.takenMult * (1 - R.armorReduction(d.armor, level) * 0.6))) : R.incomingDamage(raw * rand(0.9, 1.1), level, p, d);
   if (g.buff.guard) dmg = Math.round(dmg * (1 - g.buff.guard.v));
+  dmg *= factor(g, 'take', o.from);
   if (d.manashield && me.mana > 5) { const part = Math.min(dmg * (d.manashield / 100), me.mana * 1.5); dmg -= Math.round(part); me.mana -= part / 1.5; }
-  dmg = Math.max(1, dmg);
+  dmg = Math.max(1, Math.round(dmg));
   me.hp -= dmg;
   me.lastHit = g.t;
   g.wasHit = true;
@@ -264,6 +269,7 @@ export function hurtPlayer(g, raw, level, o = {}) {
       if (d.powers.has('web')) afflict(g, o.from, 'slow', 3);
       if (me.frost?.until > g.t) { afflict(g, o.from, 'freeze', 1.5); hurtMob(g, o.from, me.frost.dmg, { kind: 'skill', type: 'ice', area: true, knock: 0 }); }
       if (d.powers.has('ember')) afflict(g, o.from, 'burn', 3, d.dmg * 0.4);
+      powers(g, 'hurt', o);
       if (o.from.def?.ai?.leech || o.from.elite?.some((e) => e.leech) || g.mods.has('bloed')) { const m = o.from; m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.06); g.particles.burst(m.x, m.y + m.h * 0.6, m.z, { n: 6, color: '#ff3a4a', speed: 1.4, up: 1.6, size: 0.09, glow: 1.6 }); }
     }
     if (d.powers.has('nova') && !(g.novaAt > g.t)) { g.novaAt = g.t + 12; freezeAround(g, 6, 1.6); }

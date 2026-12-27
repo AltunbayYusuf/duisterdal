@@ -5,13 +5,14 @@ import { danger, pool, wave, fire, fallingRock } from './shots.js';
 import { walk, turn, swing, blinkTo, jumpTo, shootAt, walkStraight } from './mobs.js';
 import { helper, roomTick } from './bossroom.js';
 import { forget, kneeling } from './ways.js';
+import { find } from '../isles/fights.js';
 
 /** Begin een actie die `dur` tellen duurt; tick(dt, t) mag true geven om eerder te stoppen. */
-const act = (m, dur, tick) => { m.act = { t: 0, dur, tick }; };
+export const act = (m, dur, tick) => { m.act = { t: 0, dur, tick }; };
 const dead = (m) => () => m.dead;
 
 /** Kring van projectielen rond de baas. */
-function ringShot(g, m, n, off = 0, speed = 10, dmg = 0.6) {
+export function ringShot(g, m, n, off = 0, speed = 10, dmg = 0.6) {
   const y = Math.min(m.base + 1.1, m.base + m.h * 0.5);
   for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; fire(g, { x: m.x + Math.sin(a) * m.r, y, z: m.z + Math.cos(a) * m.r, dir: [Math.sin(a), 0, Math.cos(a)], speed, kind: 'orb', color: m.def.shot || m.def.model.cloth || '#ffb05a', size: 1.5, dmg: m.dmg * dmg, level: m.level, hit: m.hit, life: 3.2 }); }
   g.sound('cast', m);
@@ -236,7 +237,7 @@ export function bossThink(g, m, dt, D) {
   if (cd.special <= 0) {
     const list = [...m.def.specials, ...(m.phase2 ? m.def.phase2 || [] : [])].filter((s) => s !== m.last);
     m.last = (!m.giant && g.dungeon?.trick?.special()) || pick(list);
-    SPECIALS[m.last](g, m);
+    (SPECIALS[m.last] || find('SPECIALS', m.last))(g, m);
     cd.special = (m.phase > 2 ? rand(1.1, 2) : m.phase2 ? rand(1.6, 2.8) : rand(2.6, 4)) + (m.act?.dur || 0);
     return;
   }

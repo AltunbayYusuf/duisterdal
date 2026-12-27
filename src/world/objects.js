@@ -91,6 +91,31 @@ export function lightBeam() {
   return g;
 }
 
+/** De lamp van een vuurtoren over zee. Hij is dood tot je hem aansteekt, en draait daarna dag en nacht. */
+export function beacon() {
+  const g = new THREE.Group(), spin = new THREE.Group(), lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.1), glowing('#39414f', 0.2)), fire = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.7), glowing('#fff2c0', 3.2));
+  for (const k of [0, Math.PI]) for (const [w, h, l, a] of [[2.4, 1.7, 84, 0.07], [1.1, 0.8, 70, 0.16]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l).translate(0, 0, l / 2), glowing('#ffe9a0', 0.9, a)); m.rotation.y = k; m.renderOrder = 3; spin.add(m); }
+  g.add(lamp, fire, spin);
+  g.userData.light = (on) => { spin.visible = fire.visible = on; lamp.material = on ? glowing('#ffb84a', 2.4, 0.55) : glowing('#39414f', 0.2); };
+  g.userData.light(false);
+  g.userData.tick = (dt, t) => { if (!spin.visible) return; spin.rotation.y = t * 0.42; fire.rotation.y = t * 2.1; fire.scale.setScalar(1 + Math.sin(t * 9) * 0.08); };
+  return g;
+}
+
+/** De hendel naast de deur van de vuurtoren. */
+export function lever() {
+  const g = new THREE.Group(), arm = new THREE.Group();
+  g.add(mesh([[0.5, 1.1, 0.5, 0, 0.55, 0, '#5a5f68', T.METAL], [0.6, 0.12, 0.6, 0, 1.12, 0, '#3a3e48', T.METAL], [0.56, 0.3, 0.06, 0, 0.62, 0.26, '#e8bd4a', T.METAL]]));
+  arm.position.set(0, 1.12, 0);
+  arm.add(mesh([[0.12, 0.8, 0.12, 0, 0.4, 0, '#8f97a6', T.METAL], [0.26, 0.22, 0.22, 0, 0.86, 0, '#c23a2e', T.PLAIN, { glow: 0.3 }]]));
+  g.add(arm);
+  let want = -0.7;
+  arm.rotation.x = want;
+  g.userData.pull = (on) => { want = on ? 0.9 : -0.7; };
+  g.userData.tick = (dt) => { arm.rotation.x += (want - arm.rotation.x) * Math.min(1, dt * 4); };
+  return g;
+}
+
 /** Zuil van warme lucht: strepen die omhoog wervelen. */
 export function windColumn(r, high) {
   const n = 26, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), glowing('#d8f6ff', 1.1, 0.32), n), mat = new THREE.Matrix4();

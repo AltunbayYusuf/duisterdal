@@ -2,14 +2,15 @@
 import * as R from './rules.js';
 import { QUESTS, NPCS, ACHIEVEMENTS } from '../data/quests.js';
 import { MOBS, BOSSES, GIANTS } from '../data/mobs.js';
-import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
+import { ZONES, OUTPOSTS, STORY, WORLD, reached, runesOf } from '../data/zones.js';
+import { HOME, landOf } from '../isles/index.js';
 import { HARD } from '../data/hard.js';
 import { FISH } from '../data/fish.js';
 import { cleared, countHard } from './hard.js';
 import { bondRank } from './hire.js';
 import { count as built } from './village.js';
-import { GIANT_SPOTS, VILLAGE } from '../world/layout.js';
-import { clamp, fmt, pick, polar, randInt } from '../core/util.js';
+import { ABYSS, LANDS, VILLAGE } from '../world/layout.js';
+import { clamp, dist, fmt, pick, polar, randInt } from '../core/util.js';
 
 export const questDef = (p, id) => QUESTS[id] || p.quests.offers[id];
 
@@ -18,7 +19,8 @@ export function goalLabel(goal) {
     case 'boss': return `Versla ${BOSSES[ZONES[goal.zone].dungeon.boss].name}`;
     case 'visit': return `Vind ${OUTPOSTS[goal.zone].name}`;
     case 'giant': return `Versla ${GIANTS[goal.id].name}`;
-    case 'rune': return 'Vind runenstenen';
+    case 'rune': return goal.land ? `Vind runenstenen op ${LANDS[goal.land].name}` : 'Vind runenstenen';
+    case 'vuur': return `Steek het grote vuur van ${LANDS[goal.zone].name} aan`;
     case 'level': return `Bereik level ${goal.n}`;
     case 'hard': return `${goal.n > 1 ? `Speel ${goal.n} verschillende kerkers` : 'Speel een kerker'} uit op ${HARD[goal.level].name}`;
     case 'fish': return 'Vang vissen';
@@ -39,7 +41,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { village: () => built(p), bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), rune: () => p.runes.length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
+  const have = { village: () => built(p), bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), vuur: () => +p.vuren.includes(goal.zone), rune: () => runesOf(p, goal.land).length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -69,41 +71,52 @@ export function tracked(p) {
   return ids.sort((a, b) => (b === p.quests.track) - (a === p.quests.track) || !!questDef(p, b).main - !!questDef(p, a).main).slice(0, 3);
 }
 
-/** Waar moet je heen? { x, z, label } of null. */
+/** Waar moet je heen? { x, z, label } of null. Ligt het doel over zee, dan wijst het naar het schip van kapitein Mare. */
 export function questGoal(g, id) {
-  const { p } = g;
+  const { p, world } = g, here = world.land.id;
   if (!id) return null;
-  const q = questDef(p, id);
-  if (isReady(p, id)) { const n = g.npcs.find((e) => e.id === q.giver); return n ? { x: n.x, z: n.z, label: n.def.name } : q.bounty ? { x: 5.6, z: -11, label: 'Prikbord' } : null; }
-  const door = (zone) => { const d = ZONES[zone].dungeon; return { x: d.door?.x ?? d.x, z: d.door?.z ?? d.z, label: d.name }; };
+  const q = questDef(p, id), at = (o, label) => ({ x: o.x, z: o.z, label });
+  const on = (land, spot) => (land === here ? spot() : at(world.land.harbour, `Schip naar ${LANDS[land].name}`));
+  const nearest = (list) => list.sort((a, b) => dist(a, g.me) - dist(b, g.me))[0], things = (kind) => nearest(world.interact.filter((o) => o.kind === kind));
+  const person = (who, label = NPCS[who].name) => { const n = g.npcs.find((e) => e.id === who); return n ? at(n, label) : on(NPCS[who].land || HOME, () => null); };
+  const door = (zone) => on(landOf(zone), () => { const d = ZONES[zone].dungeon; return at(d.door || d, d.name); });
+  if (isReady(p, id)) return q.bounty ? on(q.land || HOME, () => at(things('board'), 'Prikbord')) : person(q.giver);
   for (let i = 0; i < q.goals.length; i++) {
     const [a, b] = goalState(p, id, i), goal = q.goals[i];
     if (a >= b) continue;
     if (goal.type === 'boss') return door(goal.zone);
     if (goal.type === 'pages') return door(STORY.find((z) => !p.pages.includes(z)));
-    if (goal.type === 'hire' || (['duo', 'bond'].includes(goal.type) && !p.hire)) return { x: VILLAGE.mercs[0], z: VILLAGE.mercs[1], label: 'Huurlingen' };
+    if (goal.type === 'hire' || (['duo', 'bond'].includes(goal.type) && !p.hire)) return on(HOME, () => ({ x: VILLAGE.mercs[0], z: VILLAGE.mercs[1], label: 'Huurlingen' }));
     if (['secret', 'riddle', 'riddles', 'duo'].includes(goal.type)) return door(STORY.filter((z) => p.level >= ZONES[z].dungeon.levels[0] - 1).at(-1) || 'weide');
-    if (goal.type === 'visit') return { ...pickXZ(OUTPOSTS[goal.zone]), label: OUTPOSTS[goal.zone].name };
-    if (goal.type === 'giant') return { ...pickXZ(GIANT_SPOTS[goal.id]), label: GIANTS[goal.id].name };
-    if (goal.type === 'upgrade' || goal.type === 'craft') { const n = g.npcs.find((e) => e.id === 'bram'); return n && { x: n.x, z: n.z, label: n.def.name }; }
-    if (goal.type === 'sell') { const n = g.npcs.filter((e) => e.def.does === 'shop').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return n && { x: n.x, z: n.z, label: n.def.name }; }
-    if (goal.type === 'routes') { const w = g.world.winds.filter((o) => !p.routes[o.id]).sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return w ? { x: w.x, z: w.z, label: w.name } : null; }
-    if (goal.type === 'hard') { const z = STORY.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1); return z ? door(z) : null; }
-    if (['fish', 'species', 'oldfish'].includes(goal.type)) { const n = g.npcs.find((e) => e.id === 'teun'); return n && { x: n.x, z: n.z, label: n.def.poi }; }
-    if (goal.type === 'cook') { const c = g.world.interact.filter((o) => o.kind === 'kook').sort((a, b) => Math.hypot(a.x - g.me.x, a.z - g.me.z) - Math.hypot(b.x - g.me.x, b.z - g.me.z))[0]; return { x: c.x, z: c.z, label: 'Kookvuur' }; }
-    if (goal.type === 'village') { const n = g.npcs.find((e) => e.id === 'alva'); return n && { x: n.x, z: n.z, label: n.def.name }; }
-    if (goal.type === 'house' || goal.type === 'rooms') return { ...g.world.home.front, label: p.house ? 'Jouw huis' : 'Huis te koop' };
-    if (goal.type === 'abyss') return { x: 27, z: -52, label: 'De Afgrond' };
+    if (goal.type === 'visit') return on(landOf(goal.zone), () => at(OUTPOSTS[goal.zone], OUTPOSTS[goal.zone].name));
+    if (goal.type === 'giant') { const land = landOf(GIANTS[goal.id].zone); return on(land, () => at(LANDS[land].giants[goal.id], GIANTS[goal.id].name)); }
+    if (goal.type === 'find') return on(goal.land, () => at(world.land.pois.find((o) => o.name === goal.poi), goal.poi));
+    if (goal.type === 'vuur') return on(goal.zone, () => { const o = things('vuur'); return o && at(o, 'Het grote vuur'); });
+    if (goal.land && goal.land !== here) return on(goal.land, () => null);
+    if (goal.type === 'upgrade' || goal.type === 'craft') return person('bram');
+    if (goal.type === 'sell') { const n = nearest(g.npcs.filter((e) => e.def.does === 'shop')); return n ? at(n, n.def.name) : null; }
+    if (goal.type === 'routes') { const w = nearest(world.winds.filter((o) => !p.routes[o.id])); return w ? at(w, w.name) : null; }
+    if (goal.type === 'hard') { const z = WORLD.filter((k) => cleared(p, k) >= goal.level - 1 && cleared(p, k) < goal.level).at(-1); return z ? door(z) : null; }
+    if (['fish', 'species', 'oldfish'].includes(goal.type)) return here === HOME ? person('teun', NPCS.teun.poi) : null; // over zee kun je overal langs de kust vissen
+    if (goal.type === 'cook') { const c = things('kook'); return c ? at(c, 'Kookvuur') : null; }
+    if (goal.type === 'village') return person('alva');
+    if (goal.type === 'house' || goal.type === 'rooms') return on(HOME, () => at(world.home.front, p.house ? 'Jouw huis' : 'Huis te koop'));
+    if (goal.type === 'abyss') return on(HOME, () => at(ABYSS, 'De Afgrond'));
     if (goal.type === 'kill' && goal.mobs) {
-      const zone = STORY.find((z) => goal.mobs.some((m) => ZONES[z].mobs[m]));
+      const zone = WORLD.find((z) => goal.mobs.some((m) => ZONES[z].mobs[m]));
       if (!zone || zone === g.zone) return null;
-      return zone === 'weide' ? { x: 0, z: 70, label: ZONES.weide.name } : { ...polar(ZONES[zone].deg, 170), label: ZONES[zone].name };
+      return on(landOf(zone), () => (zone === 'weide' ? { x: 0, z: 70, label: ZONES.weide.name } : { ...polar(ZONES[zone].deg, 170), label: ZONES[zone].name }));
     }
     return null;
   }
   return null;
 }
-const pickXZ = (o) => ({ x: o.x, z: o.z });
+
+/** Doelen waarvoor je ergens moet gaan kijken: die tellen zodra je er bent. */
+export function lookAround(g) {
+  const { land } = g.world, found = (goal) => goal.type === 'find' && goal.land === land.id && land.pois.some((o) => o.name === goal.poi && dist(o, g.me) < o.r + 2);
+  for (const id of Object.keys(g.p.quests.active)) if (questDef(g.p, id).goals.some((goal, i) => found(goal) && !g.p.quests.active[id][i])) return bump(g, found);
+}
 
 export function accept(g, id) {
   const { p } = g, q = questDef(p, id);
@@ -168,23 +181,25 @@ export function checkReady(g) {
 
 export function onKill(g, m) { bump(g, (goal) => goal.type === 'kill' && (goal.mobs ? goal.mobs.includes(m.kind) : m.elite && (!goal.zone || goal.zone === m.zone))); }
 /** type: 'chest', 'upgrade', 'fish', 'cook', 'sell', 'craft', 'secret' of 'riddle'; andere doelen worden afgelezen van de speler. */
-export const onEvent = (g, type, n = 1) => bump(g, (goal) => goal.type === type, n);
+export const onEvent = (g, type, n = 1) => bump(g, (goal) => goal.type === type && (!goal.land || goal.land === g.world.land.id), n);
 
 // ---------- Prikbord ----------
 const BOUNTY_TEXT = ['De beloning is echt. De vijanden helaas ook.', 'Vraag niet waarom. Doe het gewoon.', 'Vorige held is niet teruggekomen. Succes!', 'Spoed! En graag met bewijs.', 'Betaald door de gezamenlijke boeren.'];
 const TITLES = ['Opruimen', 'Jachtseizoen', 'Overlast', 'Plaag', 'Grote schoonmaak'];
 
+/** De premies op het bord van een eiland. Elk eiland heeft zijn eigen prikbord, met premies voor de vijanden die daar leven. */
+export const offersAt = (p, land = HOME) => Object.keys(p.quests.offers).filter((id) => (p.quests.offers[id].land || HOME) === land);
 /** Zorgt dat er altijd drie premies op het bord hangen die bij je level passen. */
-export function refreshBounties(p, force = false) {
-  const open = Object.keys(p.quests.offers).filter((id) => !p.quests.active[id]);
-  if (force) for (const id of open) delete p.quests.offers[id];
-  while (Object.keys(p.quests.offers).filter((id) => !p.quests.active[id]).length < 3) {
-    const zones = STORY.filter((z) => ZONES[z].levels[0] <= p.level + 1), zone = zones[Math.max(0, zones.length - 1 - (Math.random() < 0.35 ? 1 : 0))], level = Math.min(p.level + 1, ZONES[zone].levels[1] + 1), id = `p${Date.now().toString(36)}${randInt(0, 1e6).toString(36)}`;
-    if (Math.random() < 0.25) p.quests.offers[id] = { bounty: true, level, name: 'Elitejacht', text: pick(BOUNTY_TEXT), goals: [{ type: 'kill', zone, n: 2, label: `Dood elites in ${ZONES[zone].name}` }], reward: { xp: 0.45, gold: 5, essence: 6 + level } };
+export function refreshBounties(p, force = false, land = HOME) {
+  const open = () => offersAt(p, land).filter((id) => !p.quests.active[id]);
+  if (force) for (const id of open()) delete p.quests.offers[id];
+  while (open().length < 3) {
+    const zones = land === HOME ? reached(p).filter((z) => STORY.includes(z) && ZONES[z].levels[0] <= p.level + 1) : LANDS[land].zones, zone = zones[Math.max(0, zones.length - 1 - (Math.random() < 0.35 ? 1 : 0))], level = Math.min(p.level + 1, ZONES[zone].levels[1] + 1), id = `p${Date.now().toString(36)}${randInt(0, 1e6).toString(36)}`;
+    if (Math.random() < 0.25) p.quests.offers[id] = { bounty: true, land, level, name: 'Elitejacht', text: pick(BOUNTY_TEXT), goals: [{ type: 'kill', zone, n: 2, label: `Dood elites in ${ZONES[zone].name}` }], reward: { xp: 0.45, gold: 5, essence: 6 + level } };
     else {
       const kind = pick(Object.keys(ZONES[zone].mobs)), n = randInt(6, 10);
       if (Object.values(p.quests.offers).some((o) => o.goals[0].mobs?.[0] === kind)) continue;
-      p.quests.offers[id] = { bounty: true, level, name: `${pick(TITLES)}: ${MOBS[kind].name}`, text: pick(BOUNTY_TEXT), goals: [{ type: 'kill', mobs: [kind], n, label: `Dood: ${MOBS[kind].name}` }], reward: { xp: 0.35, gold: 3.5, essence: Math.random() < 0.5 ? 3 + Math.round(level / 2) : 0, ...(Math.random() < 0.25 ? { item: { rarity: 'ongewoon' } } : {}) } };
+      p.quests.offers[id] = { bounty: true, land, level, name: `${pick(TITLES)}: ${MOBS[kind].name}`, text: pick(BOUNTY_TEXT), goals: [{ type: 'kill', mobs: [kind], n, label: `Dood: ${MOBS[kind].name}` }], reward: { xp: 0.35, gold: 3.5, essence: Math.random() < 0.5 ? 3 + Math.round(level / 2) : 0, ...(Math.random() < 0.25 ? { item: { rarity: 'ongewoon' } } : {}) } };
     }
   }
 }

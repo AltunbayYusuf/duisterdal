@@ -14,19 +14,20 @@ import { copyDue, loadOptions, saveOptions, saveSlot } from './core/save.js';
 import { Hud } from './ui/hud.js';
 import { Panels } from './ui/panels.js';
 import { Title } from './ui/title.js';
-import { buildMap } from './ui/map.js';
+import { mapOf } from './ui/map.js';
+import { WORLD } from './data/zones.js';
 import { explore } from './game/fog.js';
 import { clamp, lerp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
 const options = loadOptions();
-let stage, world, map, game, hud, panels, view, input, audio, slot = 0;
+let stage, world, game, hud, panels, view, input, audio, slot = 0;
 
 // ---------- Bewaren ----------
 const save = () => {
   if (!game) return;
   const { me, p, dungeon } = game;
-  p.at = dungeon || me.dead || game.trans ? null : { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, z: Math.round(me.z * 10) / 10, yaw: me.yaw };
+  p.at = dungeon || me.dead || game.trans ? null : { land: game.world.land.id, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, z: Math.round(me.z * 10) / 10, yaw: me.yaw };
   saveSlot(slot, p);
 };
 
@@ -35,7 +36,7 @@ const save = () => {
 const STEPS = ['laag', 'middel', 'hoog'];
 let speed = { sum: 0, n: 0, skip: 40 };
 const quality = () => (options.quality === 'auto' ? options.auto || 'hoog' : options.quality);
-function applyQuality() { stage.setQuality(query.get('q') || quality(), world); speed = { sum: 0, n: 0, skip: 40 }; }
+function applyQuality() { stage.setQuality(query.get('q') || quality(), world, game?.isle); speed = { sum: 0, n: 0, skip: 40 }; }
 function measure(ms) {
   if (options.quality !== 'auto' || query.has('q') || document.hidden) return;
   if (speed.skip-- > 0 || ms > 250) return; // opstarten en haperingen tellen niet mee
@@ -108,8 +109,8 @@ function drawTitle(dt) {
 
 function sounds(dt, paused) {
   const { me, zone, dungeon } = game, fight = game.mobs.some((m) => m.awake && !m.dead && Math.hypot(m.x - me.x, m.z - me.z) < 24);
-  const sea = clamp((Math.hypot(me.x, me.z) - 270) / 60, 0, 1);
-  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'].indexOf(zone) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, fly: me.glide ? clamp((me.gs - 3) / 16, 0.1, 1) : me.plunge ? 1 : 0, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : game.indoors ? 'hout' : world.terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
+  const { terrain, land } = game.world, sea = clamp((Math.hypot(me.x, me.z) - land.shore + 66) / 60, 0, 1);
+  audio.update(paused ? 0 : dt, { song: game.boss ? 'baas' : dungeon ? 'kerker' : game.safe ? 'dorp' : zone, key: game.boss || dungeon ? (WORLD.indexOf(zone) % 7) - 3 : 0, zone, dungeon, night: game.night, weather: game.weather?.kind, sea, fly: me.glide ? clamp((me.gs - 3) / 16, 0.1, 1) : me.plunge ? 1 : 0, tension: fight ? 1 : 0, floor: dungeon ? 'steen' : game.indoors ? 'hout' : terrain.onRoad(me.x, me.z) ? 'steen' : undefined });
 }
 
 let last = 0;
@@ -162,10 +163,10 @@ function start(n, player) {
   // Het spel praat met het scherm via dit doorgeefluik.
   const ui = new Proxy({}, { get: (_, k) => (k === 'open' ? (name, data) => panels.open(name, data) : k === 'changed' ? () => { panels?.refresh(); save(); } : (...a) => { hud?.[k](...a); }) });
   game = new Game({ stage, player, ui, audio, world, look: (yaw, pitch) => { input.yaw = yaw; input.pitch = pitch; } });
-  if (player.at && Math.hypot(player.at.x, player.at.z) < 350) game.put(player.at.x, player.at.z, player.at.yaw, player.at.y);
-  hud = new Hud(game, { map, options });
+  game.resume(player.at);
+  hud = new Hud(game, { options });
   panels = new Panels(game, {
-    map, options,
+    options,
     opened: () => { input.clear(); input.unlock(); audio.play('open'); },
     closed: () => { audio.play('close'); input.clear(); input.lock(); },
     save,
@@ -182,10 +183,9 @@ function start(n, player) {
     },
   });
   view = new View(stage);
-  world.focus(game.me.x, game.me.z);
-  world.work(500);
+  game.load(500);
   game.snap = true;
-  explore(player, game.me.x, game.me.z);
+  explore(player, game.me.x, game.me.z, game.world.land);
   speed = { sum: 0, n: 0, skip: 90 };
   if (player.fresh3) panels.open('nieuw'); else input.lock(); // eerst de nieuwe regels, en dan pas de muis vast
   setTimeout(() => { if (!input.locked && !panels.name) hud.msg('Draaien: beweeg de muis naar de zijkant, of gebruik de pijltjes.', '#ffe08a'); }, 1400);
@@ -193,7 +193,7 @@ function start(n, player) {
     hud.banner('Duisterdal', 'Praat met burgemeester Alva, bij het grote huis recht voor je', '#ffe08a');
     game.tip('start', 'Loop met ZQSD, spring met spatie en duik weg met Shift. Slaan doe je met de linkermuisknop. Met E praat je met mensen.');
   } else hud.banner(`Welkom terug, ${player.name}`, player.points + player.skillPoints ? 'Je hebt nog punten te verdelen. Druk op K.' : '', '#ffe08a');
-  setInterval(() => { if (game) { if (!game.dungeon) explore(game.p, game.me.x, game.me.z); } }, 700);
+  setInterval(() => { if (game) { if (!game.dungeon && !game.trans) explore(game.p, game.me.x, game.me.z, game.world.land); } }, 700);
   setInterval(save, 10000);
   save();
   navigator.storage?.persist?.().catch(() => {}); // vraagt de browser om dit spel niet zelf op te ruimen
@@ -207,9 +207,9 @@ function boot() {
   audio = new Sound(options);
   stage = new Stage($('game'));
   world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
-  stage.addWater(world.terrain);
+  stage.useSea(world);
   world.buildFar();
-  map = buildMap(world.terrain);
+  mapOf(world);
   const resize = () => { stage.resize(innerWidth, innerHeight); hud?.resize(); if (panels?.name === 'kaart') panels.render(); };
   stage.w = innerWidth; stage.h = innerHeight;
   applyQuality();

@@ -13,6 +13,7 @@ import { afflict, hurtMob, hurtPlayer } from './combat.js';
 import { swing } from './mobs.js';
 import { aim } from './player.js';
 import { trickHit } from './ways.js';
+import { find } from '../isles/fights.js';
 
 const REST = 8; // na een gelukte list duurt het even voor de volgende kan
 const ROPE = '#c8a868', IRON = '#3a3e48', H = 9.5;
@@ -157,8 +158,9 @@ const TRICKS = {
     },
     ready: (k, i) => i === k.sun && !k.ray,
     use(k, g, q) {
-      const to = aim(g, 40, 0.5), a = angleTo(q, to), mid = angleTo(q, { x: k.cx, z: k.cz });
-      if (dist(q, to) < 2 || Math.abs(angleDiff(a, mid)) > 1.45) { g.sound('nope'); return g.popup('Kijk naar Nefkar, en raak dan de spiegel aan', '#ffe95a'); }
+      // Kijk je naar hem, dan draait de spiegel altijd mee, ook als hij er vlak naast staat
+      const { me, boss: m } = g, him = m && Math.abs(angleDiff(angleTo(me, m), me.yaw + Math.PI)) < Math.atan2(m.r + 0.3, dist(me, m)), to = him ? m : aim(g, 40, 0.5), a = angleTo(q, to), mid = angleTo(q, { x: k.cx, z: k.cz });
+      if (!him && (dist(q, to) < 2 || Math.abs(angleDiff(a, mid)) > 1.45)) { g.sound('nope'); return g.popup('Kijk naar Nefkar, en raak dan de spiegel aan', '#ffe95a'); }
       q.want = a - k.yaw;
       k.ray = { q, a, t: 0 };
       g.sound('span', q);
@@ -337,7 +339,7 @@ const TRICKS = {
 export class TrickRoom extends RoomKit {
   constructor(D, room, kind, away) {
     super(D, room, away);
-    Object.assign(this, { kind, own: TRICKS[kind], list: [], spots: [], rest: 0, wait: 6 });
+    Object.assign(this, { kind, own: TRICKS[kind] || find('TRICKS', kind), list: [], spots: [], rest: 0, wait: 6 });
     this.own.build(this);
     this.bakeFixed();
   }

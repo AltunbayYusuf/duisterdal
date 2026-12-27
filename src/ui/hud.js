@@ -18,9 +18,16 @@ import { medalOf, MEDALS, title } from '../game/glide.js';
 import { goalLabel, goalState, isReady, npcMark, questDef, questGoal, tracked } from '../game/quests.js';
 import { itemIcon, skillIcon, skillColor, spoilIcon, thingIcon } from '../gfx/icons.js';
 import { MiniMap, drawCompass, label } from './map.js';
-import { TAU, clamp, escapeHtml, fmt } from '../core/util.js';
+import { drawSea, shipIcon, spotOf } from './sea.js';
+import { LANDS } from '../world/layout.js';
+import { TAU, clamp, escapeHtml, fmt, pick } from '../core/util.js';
 
 const $ = (id) => document.getElementById(id);
+/** Wat Mare onderweg zegt. */
+const SEA_TALK = [
+  'Mare: "Dat lek is maar klein. Blijf er gewoon op staan."', 'Mare: "Zie je die wolk? Daar gaan we dwars doorheen."', 'Mare: "Een meeuw! Dat betekent land. Of een boze meeuw."',
+  'Mare: "Niet over de rand hangen. De vissen lachen je uit."', 'Mare: "We zijn verdwaald. Grapje. Denk ik."', 'Mare: "Als ik spring, spring jij ook."',
+];
 /** Schrijft alleen naar het scherm als er echt iets veranderd is. */
 function put(el, k, v) {
   const c = (el._ ||= {});
@@ -58,10 +65,10 @@ function bubble(x, text, px, py, size, W) {
 }
 
 export class Hud {
-  constructor(g, { map, options }) {
+  constructor(g, { options }) {
     this.g = g;
     this.o = options;
-    this.mini = new MiniMap(document.querySelector('#mini canvas'), map);
+    this.mini = new MiniMap(document.querySelector('#mini canvas'));
     this.canvas = $('overlay');
     this.x = this.canvas.getContext('2d');
     this.v = new THREE.Vector3();
@@ -162,6 +169,20 @@ export class Hud {
     el.hidden = false;
   }
   alive() { $('dead').hidden = true; }
+  /** De overtocht: de zeekaart over het hele scherm, met het scheepje dat erover vaart. */
+  sail(from, to, time) {
+    const el = $('sail'), w = Math.min(innerWidth * 0.8, (innerHeight - 190) * 1.36, 1000), k = Math.min(devicePixelRatio || 1, 2), [a, b] = spotOf(from), [c, d] = spotOf(to), h = w / 1.36;
+    el.innerHTML = `<div><canvas></canvas><i></i></div><b>${LANDS[to].name}</b><span>${pick(SEA_TALK)}</span>`;
+    const map = el.querySelector('canvas'), ship = el.querySelector('i');
+    drawSea(map, this.g, w * k, { moving: true, to });
+    map.style.width = `${w}px`;
+    ship.append(shipIcon());
+    ship.style.cssText = `--x0:${a * w}px;--y0:${b * h}px;--x1:${c * w}px;--y1:${d * h}px;--t:${time}s;--f:${c < a ? -1 : 1}`;
+    el.hidden = false;
+    el.classList.remove('out');
+    clearTimeout(this.sailT);
+    this.sailT = setTimeout(() => { el.classList.add('out'); this.sailT = setTimeout(() => { el.hidden = true; }, 600); }, time * 1000 + 250);
+  }
 
   // ---------- Elk beeldje ----------
   frame(dt, camera, paused) {
@@ -173,10 +194,10 @@ export class Hud {
     this.ghost = Math.max(me.hp / d.maxHp, this.ghost - dt * 0.45);
     put($('hp'), '--v', (me.hp / d.maxHp).toFixed(3));
     put($('hp'), '--g', this.ghost.toFixed(3));
-    put($('hp').querySelector('span'), 'text', `${Math.ceil(Math.max(0, me.hp))} / ${d.maxHp}`);
+    put($('hp').querySelector('span'), 'text', `${fmt(Math.ceil(Math.max(0, me.hp)))} / ${fmt(d.maxHp)}`);
     put($('hp'), 'class', `bar${me.hp < d.maxHp * 0.3 ? ' low' : ''}`);
     put($('mana'), '--v', (me.mana / d.maxMana).toFixed(3));
-    put($('mana').querySelector('span'), 'text', `${Math.floor(me.mana)} / ${d.maxMana}`);
+    put($('mana').querySelector('span'), 'text', `${fmt(Math.floor(me.mana))} / ${fmt(d.maxMana)}`);
     const need = R.xpNeeded(p.level), top = p.level >= R.MAX_LEVEL;
     put($('xp'), '--v', (top ? 1 : p.xp / need).toFixed(4));
     put($('xp').querySelector('span'), 'text', top ? 'Hoogste level' : `${fmt(p.xp)} / ${fmt(need)} XP`);

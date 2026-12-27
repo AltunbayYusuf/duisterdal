@@ -4,14 +4,14 @@ import { RIDDLES, nextRiddle } from './riddles.js';
 import { checkReady, onEvent } from './quests.js';
 import { hurtPlayer } from './combat.js';
 import { PAGES } from '../data/pages.js';
-import { STORY } from '../data/zones.js';
+import { STORY, WORLD } from '../data/zones.js';
 import { clamp, dist, rand } from '../core/util.js';
 
 /** Wat er in een kerker verstopt zit: altijd een raadsel en een geheime kamer, in de Afgrond maar af en toe. */
 export function hidden(p, zone, { abyss = 0, hard = 0 } = {}, rng = Math.random) {
-  const rank = clamp(abyss ? Math.floor(abyss / 4) : STORY.indexOf(zone) + hard, 0, 6), luck = rng();
+  const rank = clamp(abyss ? Math.floor(abyss / 4) : WORLD.indexOf(zone) + hard, 0, 6), luck = rng();
   if (abyss) return { rank, riddle: luck < 0.35 ? nextRiddle(p, rng) : null, secrets: luck > 0.6 ? 1 : 0 };
-  return { rank, riddle: nextRiddle(p, rng), secrets: 1, page: !p.pages.includes(zone) };
+  return { rank, riddle: nextRiddle(p, rng), secrets: 1, page: STORY.includes(zone) && !p.pages.includes(zone) };
 }
 
 const learn = (g, k) => g.gainXp(Math.round(R.xpWorth(Math.max(1, Math.min(g.p.level, g.area.level))) * k));

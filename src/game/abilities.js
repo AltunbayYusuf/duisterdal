@@ -9,6 +9,7 @@ import { summonWolf } from './allies.js';
 import { around, target, spot, shotAt, smoke, stepBehind } from './aimed.js';
 import { FORMS } from './forms.js';
 import { ARM_DO, busy } from './arms.js';
+import { powers } from '../isles/fights.js';
 
 // Elke functie krijgt (g, schade, rang) en geeft false als er niets te doen valt.
 const DO = {
@@ -92,6 +93,7 @@ export function useSkill(g, i) {
   me.mana -= out?.mana ?? s.mana;
   g.cds[i] = g.cdMax[i] = (out?.cd ?? s.cd) * d.cdMult;
   if (d.powers.has('hourglass') && Math.random() < 0.15) { g.cds[i] = 0.3; g.popup('De zandloper draait om!', '#ffd27a'); }
+  powers(g, 'cast', i, out?.mana ?? s.mana);
   if (!arm) me.cast = 0.4;
   if (s.id !== 'rook') me.hidden = 0;
   if (s.form) g.tally('forms');

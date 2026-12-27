@@ -2,6 +2,7 @@
 import { ZONES } from '../data/zones.js';
 import { blend, shade } from '../gfx/build.js';
 import { rand } from '../core/util.js';
+import { ISLES, looks } from '../isles/index.js';
 
 // [helder tot, mist vanaf, bewolking, grondmist, in de lucht]
 const PLACE = {
@@ -12,18 +13,20 @@ const PLACE = {
   sneeuw: [40, 260, 0.45, 0.1, { sneeuw: 1 }],
   vulkaan: [24, 190, 0.6, 0.25, { as: 1 }],
   schaduw: [18, 140, 0.55, 0.5, { schaduw: 1 }],
+  ...looks('place'),
 };
-const CLOUD = { vulkaan: '#6a4a46', schaduw: '#5a4a86', moeras: '#b8c0a0', bos: '#c8d8d0' };
+const CLOUD = { vulkaan: '#6a4a46', schaduw: '#5a4a86', moeras: '#b8c0a0', bos: '#c8d8d0', ...looks('cloud') };
 
 /** Weer per gebied: kans dat het omslaat en wat er dan komt. */
 const WEATHER = {
   weide: { regen: 0.22, onweer: 0.06 }, bos: { regen: 0.28, onweer: 0.08 }, moeras: { regen: 0.38, onweer: 0.12 },
   woestijn: { zandstorm: 0.25 }, sneeuw: { sneeuwstorm: 0.32 }, vulkaan: { asregen: 0.3 }, schaduw: { onweer: 0.25 },
+  ...looks('weather'),
 };
 export const WEATHER_NAME = { regen: 'Het begint te regenen', onweer: 'Er komt onweer aan', zandstorm: 'Een zandstorm steekt op', sneeuwstorm: 'Een sneeuwstorm steekt op', asregen: 'Het regent as' };
 
 /** Hoeveel licht er vanzelf is in een kerker; donkere muren hebben meer nodig. */
-const INDOOR = { cave: 1.7, nest: 2.9, temple: 1.8, tomb: 1.4, ice: 1.05, fire: 2.7, shadow: 2.8 };
+const INDOOR = { cave: 1.7, nest: 2.9, temple: 1.8, tomb: 1.4, ice: 1.05, fire: 2.7, shadow: 2.8, ...Object.fromEntries(ISLES.map((i) => [i.zone.dungeon.theme, i.look.indoor])) };
 
 /** Laat het weer af en toe veranderen. */
 export function updateWeather(g, dt) {
@@ -33,6 +36,7 @@ export function updateWeather(g, dt) {
   if (w.left <= 0 || (w.kind !== 'helder' && !(w.kind in WEATHER[g.zone]))) {
     const was = w.kind;
     let r = Math.random();
+    if (g.p.vuren.includes(g.zone)) r *= 2.2; // het grote vuur houdt de storm op afstand
     w.kind = 'helder';
     if (was === 'helder') for (const [k, p] of Object.entries(WEATHER[g.zone])) if ((r -= p) < 0) { w.kind = k; break; }
     w.left = w.kind === 'helder' ? rand(120, 260) : rand(60, 130);

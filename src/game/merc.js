@@ -7,6 +7,7 @@ import { makeModel } from '../gfx/models.js';
 import { dispose } from '../gfx/build.js';
 import { flash } from '../gfx/material.js';
 import { TS } from '../world/dungeon.js';
+import { HOME } from '../isles/index.js';
 import { angleDiff, angleTo, clamp, dist, pick, rand } from '../core/util.js';
 import { addBond, addDays, giftFor, hirePrice, isOpen, known, mercStats, roomFor } from './hire.js';
 import { afflict, hurtMob } from './combat.js';
@@ -31,15 +32,15 @@ export function mercModel(p, id) {
 // ---------- Aan het vuur ----------
 /** Wie met je meeloopt of nog niet gekomen is, zit niet bij het vuur. */
 export function seatMercs(g) {
-  const { p, world } = g;
-  for (const n of g.npcs) {
+  const { p, main } = g;
+  for (const n of g.people[HOME]) {
     if (!MERCS[n.id]) continue;
     const away = !isOpen(p, n.id) || p.hire?.id === n.id, worn = outfit(p, n.id);
-    if (n.worn !== worn) { n.worn = worn; dress(g.world.group, n, mercModel(p, n.id)); }
+    if (n.worn !== worn) { n.worn = worn; dress(main.group, n, mercModel(p, n.id)); }
     if (n.away === away) continue;
     n.away = away;
     n.rig.group.visible = !away;
-    if (away) world.space.remove(n.solid); else world.space.add(n.solid);
+    if (away) main.space.remove(n.solid); else main.space.add(n.solid);
   }
 }
 function dress(parent, n, model) {

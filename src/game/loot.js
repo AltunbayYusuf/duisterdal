@@ -10,7 +10,7 @@ import { solid } from '../gfx/material.js';
 import { T } from '../gfx/textures.js';
 import { spoilParts } from '../gfx/spoils.js';
 import { DROPS, SPOILS, TREASURES, TROPHY, spoilValue } from '../data/spoils.js';
-import { STORY, ZONES } from '../data/zones.js';
+import { WORLD, ZONES } from '../data/zones.js';
 import { pick, rand, randInt, weighted } from '../core/util.js';
 
 const COIN = [[0.22, 0.22, 0.05, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.5 }], [0.1, 0.12, 0.07, 0, 0, 0, '#ffe98a', T.METAL, { glow: 0.5 }]];
@@ -84,7 +84,7 @@ const tier = (own) => ZONES[SPOILS[own[0]].zone].levels;
 export function spoilsOf(kind, level) {
   const own = DROPS[kind];
   if (!own || level >= tier(own)[0] - 2) return own;
-  return DROPS[pick(Object.keys(ZONES[STORY.filter((z) => ZONES[z].levels[0] <= Math.max(1, level)).at(-1)].mobs))];
+  return DROPS[pick(Object.keys(ZONES[WORLD.filter((z) => ZONES[z].levels[0] <= Math.max(1, level)).at(-1)].mobs))];
 }
 /** Buit van het beest zelf: meestal een gewoon stuk, soms een zeldzaam, en van reuzen en bazen een trofee. */
 function dropSpoils(g, m, at, luck) {
@@ -136,7 +136,7 @@ export function dropLoot(g, m) {
 /** Inhoud van een schatkist. rich = hoeveel keer zoveel waard als een gewone. */
 export function chestLoot(g, c) {
   const { p, d } = g, k = c.big ? 2 : c.rich || 1, hard = c.dungeon ? g.hard : 0, H = HARD[hard], ctx = { cls: p.cls, luck: dungeonLuck(g, c.dungeon ? c.zone : null, hard) + (c.rich ? 25 : 0), zone: c.zone, boss: c.big, hard }, lvl = R.lootLevel(p, c.level + (H.ilvl || 0)), y = c.y + 0.9;
-  const n = c.big && !(g.abyss % 5) ? 2 : c.big || c.rich || Math.random() < 0.65 ? 1 : 0; // in de Afgrond ligt de volle schat alleen bij een eindbaas
+  const n = c.big && !(g.abyss % 5) ? 2 : c.big || c.rich || d.powers.has('m_neus') || Math.random() < 0.65 ? 1 : 0; // in de Afgrond ligt de volle schat alleen bij een eindbaas
   for (let i = 0; i < n; i++) g.after(i * 0.16, () => drop(g, c.x, y, c.z, { type: 'item', item: R.lootItem(c.big ? bossTable(hard, i) : c.rich ? 'elite' : 'chest', lvl, ctx) }));
   const gold = Math.round((14 + lvl * 7) * (c.big ? 3 : k) * (1 + d.gold / 100));
   for (let i = 0; i < 6; i++) g.after(i * 0.07, () => g.gold(c.x, y, c.z, Math.ceil(gold / 6)));

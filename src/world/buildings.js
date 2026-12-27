@@ -3,6 +3,7 @@ import { T } from '../gfx/textures.js';
 import { shade, blend } from '../gfx/build.js';
 import { crystals } from './props.js';
 import { mulberry, rand, pick } from '../core/util.js';
+import { ISLES, all, looks } from '../isles/index.js';
 
 const { sin, cos, PI, abs, max } = Math;
 
@@ -184,8 +185,8 @@ export const HOUSES = {
 };
 
 // ---------- Kampen en bezienswaardigheden ----------
-export const STONE = { weide: ['#a8a49c', T.BRICK], bos: ['#8f9a80', T.MOSSY], moeras: ['#7f8a68', T.MOSSY], woestijn: ['#d8b070', T.SANDSTONE], sneeuw: ['#b0c4d4', T.BRICK], vulkaan: ['#6a5450', T.BRICK], schaduw: ['#6a5a88', T.BRICK] };
-const CLOTHS = { weide: '#8a6a3a', bos: '#5a6a3a', moeras: '#5a6a4a', woestijn: '#c9883a', sneeuw: '#6a8ab0', vulkaan: '#8a2a1c', schaduw: '#5a2f8a' };
+export const STONE = { weide: ['#a8a49c', T.BRICK], bos: ['#8f9a80', T.MOSSY], moeras: ['#7f8a68', T.MOSSY], woestijn: ['#d8b070', T.SANDSTONE], sneeuw: ['#b0c4d4', T.BRICK], vulkaan: ['#6a5450', T.BRICK], schaduw: ['#6a5a88', T.BRICK], ...looks('stone') };
+const CLOTHS = { weide: '#8a6a3a', bos: '#5a6a3a', moeras: '#5a6a4a', woestijn: '#c9883a', sneeuw: '#6a8ab0', vulkaan: '#8a2a1c', schaduw: '#5a2f8a', ...looks('cloth') };
 
 function tent(s, x, z, c, q = 0, k = 1) {
   const n = 6;
@@ -309,6 +310,7 @@ export const SITES = {
     s.moving.push({ kind: 'beam', x: 0, y: 17.2, z: 0 });
     return s.light(0, 17, 0, '#ffe9a0', 40, 26).chest(2.8, 4).put('ton', -3.4, 3.4).put('krat', -4, 1);
   },
+  ...all('sites'),
 };
 function cluster(s, c, glow) {
   for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28, k = rand(1.4, 2.6, s.rng), x = sin(a) * 5.4, z = cos(a) * 5.4; s.all(crystals(s.rng, c, glow, k, 4).map((p) => { p[3] += x; p[5] += z; return p; })); s.parts.push([1.1 * k, 1.4 * k, 1.1 * k, x, 0.5 * k, z, c, T.CRYSTAL, { glow: glow * 0.7, r: [0, a, 0], c: 1 }]); }
@@ -366,6 +368,7 @@ export const ENTRANCES = {
     s.moving.push({ kind: 'seals', x: 0, y: 5.2, z: -0.2 });
     return frame(s, '#2a2044', T.BRICK).light(-3, 3, 2.4, '#c56bff', 24, 14).light(3, 3, 2.4, '#c56bff', 24, 14).put('kristal', -5, 3).put('kristal', 5, 3);
   },
+  ...Object.fromEntries(ISLES.map((i) => [i.zone.dungeon.theme, (s) => i.gate(s, frame)])),
 };
 function frame(s, c, t) {
   return s.box(0.7, 3.6, 0.9, -1.6, 1.8, 0, c, t).box(0.7, 3.6, 0.9, 1.6, 1.8, 0, c, t).box(4.2, 0.7, 1, 0, 3.8, 0, shade(c, 1.12), t, { c: 0 }).box(3.4, 0.16, 2.6, 0, 0.04, 0.6, '#8a8680', T.TILE, { c: 0 });

@@ -1,7 +1,7 @@
 // Het startscherm: drie bewaarplekken, een naam en een class kiezen.
 import { CLASSES } from '../data/classes.js';
 import { WEAPONS } from '../data/items.js';
-import { OUTPOSTS } from '../data/zones.js';
+import { OUTPOSTS, WORLD } from '../data/zones.js';
 import { newPlayer, respec } from '../game/rules.js';
 import { SLOTS_N, copyAge, deleteSlot, loadSlot, readCopy, saveCopy, saveSlot } from '../core/save.js';
 import { heroModel } from '../gfx/gear.js';
@@ -36,11 +36,11 @@ export class Title {
   }
 
   slots() {
-    return `<p>Zeven gebieden, zeven eindbazen en een put zonder bodem.</p><div class="slots">${this.saves.map((p, i) => {
+    return `<p>Eén eiland, een zee vol onbekend land, en een put zonder bodem.</p><div class="slots">${this.saves.map((p, i) => {
       const n = i + 1;
       if (!p) return `<div class="save empty"><b>Plek ${n}</b><span>${this.bad === n ? 'Dit bestand is geen kopie van Duisterdal' : 'Nog leeg'}</span>${button('Nieuw avontuur', 'nieuw', n, { cls: 'gold' })}${button('Reservekopie laden', 'laad', n, { cls: 'plain' })}</div>`;
       const c = CLASSES[p.cls];
-      return `<div class="save"><canvas data-hero="${n}" width="150" height="190"></canvas><b>${esc(p.name)}</b><span>Level ${p.level}${p.needsClass ? ', kies nog een class' : ` ${c.name.toLowerCase()}`}</span><small>${p.needsClass ? 'Je spel uit de vorige versie' : `${p.home === 'dorp' ? 'Duisterdal' : OUTPOSTS[p.home]?.name || 'Duisterdal'}, ${p.bosses.length}/7 eindbazen, ${played(p.time)}`}</small><small class="copy">${p.needsClass ? '' : p.copied ? `Reservekopie ${copyAge(p)}` : 'Nog geen reservekopie'}</small>${button('Verder spelen', 'verder', n, { cls: 'gold' })}<div class="pair">${p.needsClass ? '' : button('Kopie bewaren', 'kopie', n, { cls: 'plain' })}${button(this.sure === n ? 'Zeker? Dit kan niet terug' : 'Wissen', 'wis', n, { cls: this.sure === n ? 'bad' : 'plain' })}</div></div>`;
+      return `<div class="save"><canvas data-hero="${n}" width="150" height="190"></canvas><b>${esc(p.name)}</b><span>Level ${p.level}${p.needsClass ? ', kies nog een class' : ` ${c.name.toLowerCase()}`}</span><small>${p.needsClass ? 'Je spel uit de vorige versie' : `${p.home === 'dorp' ? 'Duisterdal' : OUTPOSTS[p.home]?.name || 'Duisterdal'}, ${p.bosses.length}/${WORLD.length} eindbazen, ${played(p.time)}`}</small><small class="copy">${p.needsClass ? '' : p.copied ? `Reservekopie ${copyAge(p)}` : 'Nog geen reservekopie'}</small>${button('Verder spelen', 'verder', n, { cls: 'gold' })}<div class="pair">${p.needsClass ? '' : button('Kopie bewaren', 'kopie', n, { cls: 'plain' })}${button(this.sure === n ? 'Zeker? Dit kan niet terug' : 'Wissen', 'wis', n, { cls: this.sure === n ? 'bad' : 'plain' })}</div></div>`;
     }).join('')}</div><input id="copy" type="file" accept=".json,application/json" hidden>`;
   }
 

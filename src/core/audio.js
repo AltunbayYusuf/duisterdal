@@ -1,6 +1,7 @@
 // Al het geluid wordt ter plekke gemaakt met WebAudio: geen bestanden, wel klappen en gebrul.
 import { Music } from './music.js';
 import { clamp, pick, rand } from './util.js';
+import { looks } from '../isles/index.js';
 
 const seq = (s, notes, step, dur, o) => notes.forEach((f, i) => s.tone(f, f, dur, { ...o, at: (o?.at || 0) + i * step }));
 const SHARP = { type: 'highpass' };
@@ -103,7 +104,12 @@ const SOUNDS = {
   open: (s) => { s.noise(0.1, { type: 'bandpass', f: 900, to: 1800, v: 0.2 }); s.tone(392, 523, 0.08, { type: 'triangle', v: 0.09 }); },
   close: (s) => { s.noise(0.09, { type: 'bandpass', f: 1600, to: 800, v: 0.18 }); s.tone(440, 330, 0.07, { type: 'triangle', v: 0.08 }); },
   dig: (s) => { for (const at of [0, 0.14, 0.27]) s.noise(0.16, { f: 480, to: 140, v: 0.65, at }); },
-  // Geheimen in de kerkers
+  // Op zee
+  bel: (s) => { for (const at of [0, 0.42]) { for (const [f, v] of [[1175, 0.2], [2350, 0.1], [3160, 0.06]]) s.tone(f, f * 0.998, 1.4, { type: 'triangle', v, at }); s.noise(0.03, { ...SHARP, f: 3600, v: 0.2, at }); } s.noise(3.2, { type: 'bandpass', f: 320, to: 620, q: 0.7, v: 0.5, a: 1.1, at: 0.3 }); s.noise(0.7, { type: 'bandpass', f: 240, to: 400, q: 14, v: 0.7, a: 0.2, at: 1.2 }); },
+  meeuwen: (s) => { for (const [at, f] of [[0, 1500], [0.3, 1420], [0.62, 1560], [1.3, 1240], [1.55, 1190]]) s.tone(f, f * 0.7, 0.24, { type: 'triangle', v: 0.09, at, vib: 12 }); s.noise(1.6, { type: 'bandpass', f: 500, to: 260, q: 0.7, v: 0.4, a: 0.5 }); },
+  kanon: (s) => { s.noise(0.08, { f: 5200, to: 1200, v: 0.8 }); s.noise(1.2, { f: 1000, to: 45, v: 0.95, at: 0.02 }); s.tone(96, 24, 0.8, { type: 'sine', v: 0.8 }); s.noise(1.6, { f: 300, to: 60, v: 0.35, at: 0.35, a: 0.2 }); },
+  zang: (s) => { for (const [f, at, d] of [[587, 0, 0.9], [698, 0.55, 0.9], [880, 1.1, 1.3], [784, 1.8, 0.9]]) { s.tone(f * 0.94, f, d, { type: 'sine', v: 0.15, vib: 6, a: 0.2, at }); s.tone(f * 1.49, f * 1.5, d, { type: 'sine', v: 0.06, vib: 5, a: 0.3, at: at + 0.05 }); } },
+  golf: (s) => { s.noise(4.4, { f: 380, to: 1100, v: 0.8, a: 1.6 }); s.noise(3.4, { type: 'bandpass', f: 1400, to: 3000, q: 0.6, v: 0.35, a: 1.4, at: 0.9 }); s.tone(55, 41, 3.6, { type: 'sine', v: 0.4, a: 1 }); },
   // Het dorp
   klok: (s) => { for (const [f, v] of [[262, 0.3], [524, 0.16], [629, 0.12], [786, 0.08], [1048, 0.05]]) s.tone(f, f * 0.997, 2.6, { type: 'sine', v }); s.noise(0.04, { ...SHARP, f: 2200, v: 0.12 }); },
   vuurpijl: (s) => { s.noise(0.5, { type: 'bandpass', f: 900, to: 2600, q: 3, v: 0.16, a: 0.2 }); s.noise(0.5, { f: 900, to: 90, v: 0.5, at: 0.5 }); s.tone(90, 34, 0.35, { type: 'sine', v: 0.4, at: 0.5 }); for (let i = 0; i < 9; i++) s.noise(0.03, { ...SHARP, f: rand(3000, 6000), v: 0.14, at: 0.62 + i * rand(0.04, 0.08) }); },
@@ -154,10 +160,11 @@ const BOOST = {
 const AMBIENT = {
   weide: [['bird', 'bird', 'bird', 'gull'], ['cricket', 'cricket', 'owl']], bos: [['bird', 'bird', 'creak'], ['owl', 'cricket', 'howl']], moeras: [['frog', 'blub', 'frog'], ['frog', 'ghost', 'cricket']],
   woestijn: [['gull'], ['cricket', 'howl']], sneeuw: [['howl'], ['howl', 'owl']], vulkaan: [['rumble', 'sizzle'], ['rumble']], schaduw: [['whisper', 'ghost'], ['whisper', 'ghost', 'howl']], kerker: [['drip', 'drip', 'drip', 'whisper'], ['drip', 'drip', 'drip', 'whisper']],
+  ...looks('ambient'),
 };
-const WIND = { weide: 0.06, bos: 0.1, moeras: 0.07, woestijn: 0.16, sneeuw: 0.26, vulkaan: 0.14, schaduw: 0.2 };
+const WIND = { weide: 0.06, bos: 0.1, moeras: 0.07, woestijn: 0.16, sneeuw: 0.26, vulkaan: 0.14, schaduw: 0.2, ...looks('wind') };
 /** Klank van je voetstappen. */
-const FLOOR = { weide: [620, 0.17], bos: [520, 0.19], moeras: [380, 0.24], woestijn: [900, 0.13], sneeuw: [2400, 0.12], vulkaan: [1300, 0.17], schaduw: [760, 0.16], steen: [1700, 0.16], hout: [420, 0.32] };
+const FLOOR = { weide: [620, 0.17], bos: [520, 0.19], moeras: [380, 0.24], woestijn: [900, 0.13], sneeuw: [2400, 0.12], vulkaan: [1300, 0.17], schaduw: [760, 0.16], steen: [1700, 0.16], hout: [420, 0.32], ...looks('floor') };
 
 export class Sound {
   constructor({ volume = 0.7, music = 0.45 } = {}) {

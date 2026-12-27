@@ -1,7 +1,6 @@
 // Vult de open wereld: losse groepjes vijanden, kampen met bewakers, reuzen en dieren.
 import { ZONES } from '../data/zones.js';
 import { CRITTERS, GIANTS, MOBS } from '../data/mobs.js';
-import { GIANT_SPOTS } from '../world/layout.js';
 import { makeModel } from '../gfx/models.js';
 import { dispose } from '../gfx/build.js';
 import { angleDiff, angleTo, clamp, dist, pick, rand, randInt, weighted } from '../core/util.js';
@@ -14,7 +13,7 @@ const NEAR = 30, FAR = 60, GONE = 92, CAMP_WAIT = 420, GIANT_WAIT = 600;
 /** Goede plek om iets neer te zetten? */
 function spot(g, x, z, r = 0.6, water = 0.3) {
   const w = g.world, y = w.floor(x, z);
-  return Math.hypot(x, z) < 344 && !w.safe(x, z) && w.water(x, z) <= water && !w.hot(x, z, y) && w.space.free(x, z, r, w.terrain.height(x, z)) ? y : null;
+  return Math.hypot(x, z) < w.terrain.edge - 8 && !w.safe(x, z) && w.water(x, z) <= water && !w.hot(x, z, y) && w.space.free(x, z, r, w.terrain.height(x, z)) ? y : null;
 }
 
 /** Vijanden die je voor een opdracht zoekt, kom je vaker tegen. Zo is jagen nooit wachten. */
@@ -34,7 +33,7 @@ function group(g) {
   const { me, world } = g;
   for (let i = 0; i < 8; i++) {
     const a = rand(0, 6.28), r = rand(NEAR, FAR), x = me.x + Math.sin(a) * r, z = me.z + Math.cos(a) * r;
-    if (Math.hypot(x, z) < 50 || spot(g, x, z) === null) continue;
+    if ((world.main && Math.hypot(x, z) < 50) || spot(g, x, z) === null) continue;
     // Niet midden in beeld laten verschijnen
     if (r < 44 && Math.abs(angleDiff(a, me.yaw + Math.PI)) < 0.75 && world.space.sees(me.x, me.y + 2, me.z, x, world.floor(x, z) + 1.5, z)) continue;
     const zone = world.zoneAt(x, z), def = ZONES[zone], [table, elites] = wanted(g, zone, g.night > 0.5 ? { ...def.mobs, ...def.night } : def.mobs), level = world.levelAt(x, z);
@@ -51,7 +50,7 @@ function group(g) {
 
 function critter(g) {
   const { me, world } = g, a = rand(0, 6.28), r = rand(24, 52), x = me.x + Math.sin(a) * r, z = me.z + Math.cos(a) * r, list = ZONES[world.zoneAt(x, z)].animals;
-  if (!list.length || Math.hypot(x, z) < 12 || world.water(x, z) > 0.2 || !world.space.free(x, z, 0.5, world.terrain.height(x, z)) || (world.safe(x, z) && Math.hypot(x, z) < 38)) return;
+  if (!list.length || (world.main && Math.hypot(x, z) < 12) || world.water(x, z) > 0.2 || !world.space.free(x, z, 0.5, world.terrain.height(x, z)) || (world.main && world.safe(x, z) && Math.hypot(x, z) < 38)) return;
   const kind = pick(list), def = CRITTERS[kind];
   for (let i = 0, n = pick([1, 1, 2, 3]); i < n; i++) {
     const rig = makeModel(def.model), c = { kind, def, rig, x: x + rand(-2, 2) * (i ? 1 : 0), z: z + rand(-2, 2) * (i ? 1 : 0), r: rig.radius, h: rig.height, yaw: rand(0, 6.28), walk: 0, move: 0, t: rand(0, 9), wait: rand(0, 4), goal: null };
@@ -111,7 +110,7 @@ export function updateSpawns(g, dt) {
   for (const m of [...g.mobs]) if (dist(m, me) > GONE && !m.dead) { if (m.camp) m.camp.on = false; removeMob(g, m); }
   if (me.dead) return;
 
-  const wild = Math.hypot(me.x, me.z), loose = g.mobs.filter((m) => !m.camp && !m.boss).length, want = wild < 62 ? 7 : g.night > 0.5 ? 17 : 13;
+  const calm = world.main ? Math.hypot(me.x, me.z) < 62 : world.safe(me.x, me.z), loose = g.mobs.filter((m) => !m.camp && !m.boss).length, want = calm ? 7 : g.night > 0.5 ? 17 : 13;
   if (loose < want) group(g);
   if (g.critters.length < 7) critter(g);
 
@@ -127,7 +126,7 @@ export function updateSpawns(g, dt) {
       break;
     }
   }
-  for (const [id, s] of Object.entries(GIANT_SPOTS)) {
+  for (const [id, s] of Object.entries(world.land.giants)) {
     if (g.t < (g.giantWait[id] || 0) || dist(s, me) > 80 || g.mobs.some((m) => m.giant === id)) continue;
     for (let k = 0; k < 40; k++) {
       const q = Math.sqrt(k) * 2.4, a = k * 2.4, x = s.x + Math.sin(a) * q, z = s.z + Math.cos(a) * q;

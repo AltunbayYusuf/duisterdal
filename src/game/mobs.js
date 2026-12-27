@@ -179,6 +179,22 @@ function special(g, m, dt, D) {
     if (k >= 1) { m.act = null; m.dive = 0; m.cd.alt = rand(2.4, 4); }
     return true;
   }
+  if (a.kind === 'zing') { // haar lied trekt je naar haar toe; raak je haar hard, dan stopt ze
+    turn(m, angleTo(m, me), dt * 6);
+    m.move = 0;
+    if (a.t < a.time) {
+      if (m.hp < a.hp) { m.act = null; m.cd.alt = rand(6, 9); g.float(m, 'Stil!', '#8fe8ff', 0.9); return true; }
+      if (a.t > 0.35 && D > 2.6 && D < 19 && me === g.hero && !me.dead && me.inv < g.t) { const b = angleTo(me, m); g.area.space.move(me, Math.sin(b) * 3.7 * dt, Math.cos(b) * 3.7 * dt, 0.7); }
+      if (Math.random() < dt * 26) { const k = Math.random(); g.particles.burst(m.x + (me.x - m.x) * k, m.y + 1.4 + Math.sin(g.t * 5 + k * 9) * 0.3, m.z + (me.z - m.z) * k, { n: 1, color: ['#8fe8ff', '#ff8ab0', '#ffe95a'], speed: 0.4, up: 0.3, size: 0.13, life: 0.7, gravity: 0, glow: 2.4, spread: 0.2 }); }
+      return true;
+    }
+    if (!a.end) {
+      a.end = true;
+      if (D < 5) { danger(g, { shape: 'circle', x: m.x, z: m.z, y: m.base, r: 3.6, time: 0.7, dmg: m.dmg * 1.5, level: m.level, hit: 'slow', color: '#8fe8ff', from: m, cancel: () => m.dead }); g.sound('screech', m); swing(m, 1, () => {}, 'shot'); }
+    }
+    if (a.t > a.time + 0.8) { m.act = null; m.cd.alt = rand(6, 9); }
+    return true;
+  }
   if (a.kind === 'side') { walkStraight(g, m, a.ang, 11 * dt); if (a.t > 0.24) m.act = null; return true; }
   m.act = null;
   return false;
@@ -213,6 +229,7 @@ function trySpecial(g, m, D) {
   if (ai.burrow && cd.alt <= 0 && D > 3.5 && D < 22) { m.act = { kind: 'burrow', t: 0, time: 3.4 }; g.sound('dig', m); return true; }
   if (ai.swoop && cd.alt <= 0 && D > 3 && D < 12) { m.act = { kind: 'swoop', t: 0, time: 1, ang }; g.sound(m.def.sound, m); return true; }
   if (ai.blink && cd.alt <= 0 && (ai.behind ? D > 2.5 && D < 14 : D < 5)) { cd.alt = rand(4.5, 7); if (blinkTo(g, m, ai.behind ? me.yaw : rand(0, 6.28), ai.behind ? 1.7 : 10)) { cd.atk = 0.35; return true; } }
+  if (ai.lure && cd.alt <= 0 && D > 4 && D < 16 && me === g.hero && seesMe(g, m)) { m.act = { kind: 'zing', t: 0, time: 2.6, hp: m.hp - m.maxHp * 0.1 }; g.sound('zang', m); g.tip('sirene', 'Een sirene zingt en trekt je naar zich toe. Loop weg van het lied, of raak haar hard, dan stopt ze.'); return true; }
   if (ai.dodge && me.atk && me.atk.k < 0.35 && D < 4 && cd.alt <= 0) { cd.alt = rand(1.6, 3); m.act = { kind: 'side', t: 0, ang: ang + (Math.random() < 0.5 ? 1.9 : -1.9) }; return true; }
   if (ai.pool && cd.alt <= 0 && D < 13) {
     cd.alt = rand(6, 9);

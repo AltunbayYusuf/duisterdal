@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/game/rules.js';
-import { ZONES, STORY } from '../src/data/zones.js';
+import { ZONES, WORLD } from '../src/data/zones.js';
+import { find } from '../src/isles/fights.js';
 import { GIANTS } from '../src/data/mobs.js';
 import { ROOMS } from '../src/game/bossroom.js';
 import { hurtMob } from '../src/game/combat.js';
@@ -12,6 +13,7 @@ import { Stage } from '../src/gfx/stage.js';
 import { Overworld } from '../src/world/overworld.js';
 
 const stage = new Stage(), world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
+const roomOf = (kind) => ROOMS[kind] || find('ROOMS', kind);
 const heard = [], ui = new Proxy({}, { get: (_, k) => (...a) => { if (k === 'msg') heard.push(a[0]); if (k === 'dead') heard.push(`dood door ${a[0]}`); } });
 const play = (g, seconds, input = () => ({}), after = () => {}) => { for (let t = 0; t < seconds; t += 1 / 30) { g.update(1 / 30, { mx: 0, mz: 0, yaw: g.me.yaw, pitch: 0, skill: -1, ...input(t) }); if (after(t)) return true; } };
 /** Een held tegenover de baas van dit gebied, met de deur open en zonder de rest van de kerker. */
@@ -37,9 +39,9 @@ function meet(zone, level = ZONES[zone].dungeon.bossLevel, tough = true) {
 const hit = (g, b, to) => { b.immune = 0; hurtMob(g, b, b.hp - b.maxHp * to, { kind: 'dot', type: 'phys' }); };
 
 test('elke eindbaas heeft drie fases met wachters, en geen klap slaat er een over', () => {
-  for (const zone of STORY) {
+  for (const zone of WORLD) {
     const { g, b, safe } = meet(zone), guards = () => g.mobs.filter((m) => m.owner === b && !m.dead).length;
-    assert.ok(ROOMS[b.kind], zone);
+    assert.ok(roomOf(b.kind), zone);
     assert.equal(b.phase, 1);
     safe();
     b.act = null; b.cd.special = 99;
@@ -61,7 +63,7 @@ test('elke eindbaas heeft drie fases met wachters, en geen klap slaat er een ove
 });
 
 test('de kamer vecht mee vanaf fase 2, en waarschuwt altijd eerst', () => {
-  for (const zone of STORY) {
+  for (const zone of WORLD) {
     const { g, b, safe } = meet(zone), D = g.dungeon;
     b.cd.special = b.cd.atk = b.cd.shot = 1e9; // alleen de kamer
     b.speed = 0;
@@ -84,13 +86,13 @@ test('de kamer vecht mee vanaf fase 2, en waarschuwt altijd eerst', () => {
       assert.ok(e.name && e.dmg > 0 && e.dmg < b.dmg * 1.2, `${zone}: ${e.name} ${e.dmg}`);
       if (e.shape === 'circle') assert.ok(D.open(e.x, e.z), `${zone}: een vlek in de muur`);
     }
-    assert.equal(heard.filter((x) => x === ROOMS[b.kind].say).length, 1, `${zone}: de waarschuwing komt één keer`);
+    assert.equal(heard.filter((x) => x === roomOf(b.kind).say).length, 1, `${zone}: de waarschuwing komt één keer`);
     g.closeDungeon();
   }
 });
 
 test('sterf je, dan begint de baas opnieuw en weet je waaraan het lag', () => {
-  for (const zone of STORY) {
+  for (const zone of WORLD) {
     const { g, b, p } = meet(zone, 1, false);
     p.level = 1; // zonder gear en ver onder zijn level
     g.changed?.();

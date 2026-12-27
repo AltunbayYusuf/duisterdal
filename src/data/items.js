@@ -1,4 +1,5 @@
 // Alles over uitrusting: zeldzaamheid, wapens, bonussen, unieke voorwerpen en sets.
+import { all as isles } from '../isles/index.js';
 
 /** Het level van een stuk bepaalt hoe sterk het is. Zeldzaamheid maakt het een beetje beter (mult) en geeft bonussen (affixes). */
 export const RARITIES = {
@@ -66,13 +67,18 @@ export const STATS = {
   def: { name: 'Verdediging', info: '+4% pantser' },
 };
 /** Mijlpalen: zoveel eigen punten in één eigenschap geeft een vaste extra. */
-export const MILES = [10, 25, 45, 70];
+export const MILES = [10, 25, 45, 70, 100, 150, 200];
 export const MILESTONES = {
-  str: [{ bonus: { dmgPct: 5 }, text: '+5% schade' }, { bonus: { critdmg: 20 }, text: '+20% kritieke schade' }, { bonus: { elite: 12 }, text: '+12% schade tegen elites en bazen' }, { bonus: { dmgPct: 15 }, text: '+15% schade' }],
-  agi: [{ bonus: { crit: 3 }, text: '+3% kritieke kans' }, { bonus: { haste: 7 }, text: '+7% aanvalssnelheid' }, { bonus: { dodge: 7 }, text: '+7% kans om te ontwijken' }, { bonus: { crit: 7, critdmg: 15 }, text: '+7% kritieke kans en +15% kritieke schade' }],
-  int: [{ bonus: { spell: 7 }, text: '+7% schade van vaardigheden' }, { bonus: { manaPct: 30 }, text: '+30% manaherstel' }, { bonus: { cdr: 8 }, text: '8% kortere afkoeltijd' }, { bonus: { dmgPct: 8, spell: 14 }, text: '+8% schade en +14% schade van vaardigheden' }],
-  vit: [{ bonus: { hpPct: 5 }, text: '+5% leven' }, { bonus: { takenPct: 4 }, text: '4% minder schade krijgen' }, { bonus: { hpPct: 10 }, text: '+10% leven' }, { bonus: { hpPct: 10, takenPct: 6 }, text: '+10% leven en 6% minder schade krijgen' }],
-  def: [{ bonus: { armorPct: 8 }, text: '+8% pantser' }, { bonus: { takenPct: 4 }, text: '4% minder schade krijgen' }, { bonus: { armorPct: 12 }, text: '+12% pantser' }, { bonus: { takenPct: 8 }, text: '8% minder schade krijgen' }],
+  str: [{ bonus: { dmgPct: 5 }, text: '+5% schade' }, { bonus: { critdmg: 20 }, text: '+20% kritieke schade' }, { bonus: { elite: 12 }, text: '+12% schade tegen elites en bazen' }, { bonus: { dmgPct: 15 }, text: '+15% schade' },
+    { bonus: { critdmg: 30 }, text: '+30% kritieke schade' }, { bonus: { dmgPct: 12, elite: 10 }, text: '+12% schade, en 10% extra tegen elites en bazen' }, { bonus: { dmgPct: 25 }, text: '+25% schade' }],
+  agi: [{ bonus: { crit: 3 }, text: '+3% kritieke kans' }, { bonus: { haste: 7 }, text: '+7% aanvalssnelheid' }, { bonus: { dodge: 7 }, text: '+7% kans om te ontwijken' }, { bonus: { crit: 7, critdmg: 15 }, text: '+7% kritieke kans en +15% kritieke schade' },
+    { bonus: { haste: 6 }, text: '+6% aanvalssnelheid' }, { bonus: { crit: 4, critdmg: 15 }, text: '+4% kritieke kans en +15% kritieke schade' }, { bonus: { dodge: 10, haste: 6 }, text: '+10% kans om te ontwijken en +6% aanvalssnelheid' }],
+  int: [{ bonus: { spell: 7 }, text: '+7% schade van vaardigheden' }, { bonus: { manaPct: 30 }, text: '+30% manaherstel' }, { bonus: { cdr: 8 }, text: '8% kortere afkoeltijd' }, { bonus: { dmgPct: 8, spell: 14 }, text: '+8% schade en +14% schade van vaardigheden' },
+    { bonus: { spell: 20 }, text: '+20% schade van vaardigheden' }, { bonus: { cdr: 8, manaPct: 30 }, text: '8% kortere afkoeltijd en +30% manaherstel' }, { bonus: { dmgPct: 12, spell: 30 }, text: '+12% schade en +30% schade van vaardigheden' }],
+  vit: [{ bonus: { hpPct: 5 }, text: '+5% leven' }, { bonus: { takenPct: 4 }, text: '4% minder schade krijgen' }, { bonus: { hpPct: 10 }, text: '+10% leven' }, { bonus: { hpPct: 10, takenPct: 6 }, text: '+10% leven en 6% minder schade krijgen' },
+    { bonus: { hpPct: 12 }, text: '+12% leven' }, { bonus: { takenPct: 6 }, text: '6% minder schade krijgen' }, { bonus: { hpPct: 25 }, text: '+25% leven' }],
+  def: [{ bonus: { armorPct: 8 }, text: '+8% pantser' }, { bonus: { takenPct: 4 }, text: '4% minder schade krijgen' }, { bonus: { armorPct: 12 }, text: '+12% pantser' }, { bonus: { takenPct: 8 }, text: '8% minder schade krijgen' },
+    { bonus: { armorPct: 15 }, text: '+15% pantser' }, { bonus: { takenPct: 6 }, text: '6% minder schade krijgen' }, { bonus: { armorPct: 20, takenPct: 6 }, text: '+20% pantser en 6% minder schade krijgen' }],
 };
 
 const all = ITEM_TYPES;
@@ -124,6 +130,14 @@ export const TIERS = [
   { min: 24, name: 'Obsidiaan', color: '#4b3f78', trim: '#b78bff' },
   { min: 28, name: 'Draken', color: '#d8432e', trim: '#ffcf5a' },
   { min: 32, name: 'Hemelse', color: '#f4f0ff', trim: '#ffd23e' },
+  // Over zee
+  { min: 36, name: 'Stormstalen', color: '#4f7f9a', trim: '#8ff0ff' },
+  { min: 44, name: 'Barnstenen', color: '#d88a2a', trim: '#6a3a1a' },
+  { min: 52, name: 'Platina', color: '#d8dce8', trim: '#c86a3a' },
+  { min: 62, name: 'Kristallen', color: '#9ad8ff', trim: '#ff9ae0' },
+  { min: 71, name: 'Runen', color: '#4a5a8a', trim: '#7affe8' },
+  { min: 81, name: 'Zielen', color: '#3a5a52', trim: '#9affc0' },
+  { min: 91, name: 'Sterren', color: '#2a2450', trim: '#fff0a0' },
 ];
 
 /**
@@ -164,6 +178,7 @@ export const UNIQUES = {
   vorstkroon: { name: 'Vorstkroon van Sylva', type: 'helm', min: 22, power: 'shatter', color: '#bfeaff', affixes: { spell: 1.4, hpPct: 1.4 }, from: 'sneeuw', hard: true, text: 'Bevroren vijanden die sterven, spatten uiteen in ijs en bevriezen wie ernaast staat.' },
   drakenschubben: { name: 'Schubben van Ignarok', type: 'armor', min: 26, power: 'ember', color: '#ff6a2e', affixes: { hpPct: 1.6, thorns: 1.6 }, from: 'vulkaan', hard: true, text: 'Wie jou van dichtbij slaat, vat vlam. Per brandende vijand in de buurt doe je 8% meer schade.' },
   schimmenmantel: { name: 'Schimmenmantel van Morvath', type: 'cape', min: 31, power: 'wraith', color: '#a06aff', affixes: { cdr: 1.4, crit: 1.4 }, from: 'schaduw', hard: true, text: 'Elke 12 seconden vecht een schim 6 seconden met je mee.' },
+  ...isles('uniques'),
 };
 
 /** Sets: helm, harnas, handschoenen, broek en laarzen. De bonus groeit met 2, 3 en 5 delen. */
@@ -175,4 +190,5 @@ export const SETS = {
   vorst: { name: 'Vorstwacht', of: 'van de Vorstwacht', zone: 'sneeuw', color: '#a8d8f0', trim: '#ffffff', bonus: { 2: { hpPct: 12 }, 3: { armorPct: 20 }, 5: { power: 'nova' } }, text: { 2: '+12% leven', 3: '+20% pantser', 5: 'Als je geraakt wordt, bevriest een ijsgolf iedereen (elke 12 seconden)' } },
   vuur: { name: 'Vuurheer', of: 'van de Vuurheer', zone: 'vulkaan', color: '#c23a1e', trim: '#ffb02e', bonus: { 2: { dmgPct: 10 }, 3: { critdmg: 35 }, 5: { power: 'aura' } }, text: { 2: '+10% schade', 3: '+35% kritieke schade', 5: 'Een vuurkring verbrandt vijanden dicht bij je' } },
   nacht: { name: 'Nachtkoning', of: 'van de Nachtkoning', zone: 'schaduw', color: '#3a2a5e', trim: '#c56bff', bonus: { 2: { cdr: 12 }, 3: { dmgPct: 15 }, 5: { power: 'night' } }, text: { 2: '12% kortere afkoeltijd', 3: '+15% schade', 5: 'Na wegduiken doet je volgende klap dubbele schade' } },
+  ...isles('sets'),
 };

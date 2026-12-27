@@ -8,7 +8,7 @@ import { Dungeon } from '../src/world/dungeon.js';
 import { Game } from '../src/game/game.js';
 import { RIDDLES, makeRiddle, nextRiddle } from '../src/game/riddles.js';
 import { hidden } from '../src/game/secrets.js';
-import { ZONES, STORY } from '../src/data/zones.js';
+import { ZONES, STORY, WORLD } from '../src/data/zones.js';
 import { PAGES } from '../src/data/pages.js';
 import { QUESTS } from '../src/data/quests.js';
 import { mulberry } from '../src/core/util.js';
@@ -59,8 +59,8 @@ test('fouten in een raadsel zetten je terug, maar maken het nooit onmogelijk', (
 
 test('geheime kamers zijn dicht tot je de muur breekt, en alles in de raadselkamers is bereikbaar', () => {
   const q = 0.5;
-  for (const [n, zone] of STORY.entries()) for (let seed = 1; seed <= 5; seed++) {
-    const D = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def: ZONES[zone].dungeon, seed: seed * 7919 + n, zone, riddle: KINDS[(n + seed) % 5], rank: n, secrets: 1, page: true }), W = D.map.w * 6 + 40, x0 = D.X(0) - 5, z0 = D.Z(0) - 5, id = (x, z) => Math.round((z - z0) / q) * W + Math.round((x - x0) / q);
+  for (const [n, zone] of WORLD.entries()) for (let seed = 1; seed <= 5; seed++) {
+    const D = new Dungeon({ scene: stage.scene, lights: stage.lights, particles: stage.particles, def: ZONES[zone].dungeon, seed: seed * 7919 + n, zone, riddle: KINDS[(n + seed) % 5], rank: Math.min(6, n), secrets: 1, page: true }), W = D.map.w * 6 + 40, x0 = D.X(0) - 5, z0 = D.Z(0) - 5, id = (x, z) => Math.round((z - z0) / q) * W + Math.round((x - x0) / q);
     D.setGate(true);
     const flood = () => { const queue = [id(D.start.x, D.start.z)], seen = new Map([[queue[0], true]]); for (const a of queue) for (const d of [1, -1, W, -W]) { const k = a + d; if (seen.has(k)) continue; const x = (k % W) * q + x0, z = Math.floor(k / W) * q + z0, ok = D.open(x, z) && D.space.free(x, z, 0.36, 0); seen.set(k, ok); if (ok) queue.push(k); } return (o, r) => { for (let a = -r; a <= r; a += q) for (let b = -r; b <= r; b += q) if (Math.hypot(a, b) <= r && seen.get(id(o.x + a, o.z + b))) return true; return false; }; };
     const wall = D.breakables.find((b) => b.type === 'muur'), secret = [D.interact.find((o) => o.hidden), D.interact.find((o) => o.kind === 'blad')], at = `${zone} ${seed} ${D.riddle.kind}`;

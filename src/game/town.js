@@ -155,7 +155,7 @@ export function buyHouse(g) {
   const { p } = g;
   if (p.house || !pay(g, HOME_PRICE)) return false;
   p.house = { items: {} };
-  g.world.home.set(p);
+  g.main.home.set(p);
   g.sound('victory');
   g.ui.banner('Welkom thuis!', 'De deur is open. Aan de tafel kun je je huis inrichten.', '#ffcf8a');
   checkReady(g);
@@ -166,7 +166,7 @@ export function buyRoom(g, id) {
   const { p } = g;
   if (!p.house || p.house.items[id] || !pay(g, ROOMS[id].price)) return;
   p.house.items[id] = 1;
-  g.world.home.set(p);
+  g.main.home.set(p);
   g.sound('crate');
   g.after(0.25, () => g.sound('buy'));
   g.ui.msg(`${ROOMS[id].name} staat er!`, '#ffcf8a');

@@ -12,9 +12,10 @@ import { RiddleRoom } from './riddleroom.js';
 import { makeRiddle } from '../game/riddles.js';
 import { TrickRoom } from '../game/tricks.js';
 import { hash, mulberry, pick, rand, randInt } from '../core/util.js';
+import { all } from '../isles/index.js';
 
 export const TS = 1.5; // meter per tegel
-const THEMES = {
+export const THEMES = {
   cave: { wall: T.STONE, floor: T.DIRT, ceil: T.STONE, trim: '#5a4028', trimT: T.BARK, torch: '#ffa040', props: ['krat', 'ton', 'botten', 'mossteen', 'paddo', 'pot'], hazard: null, air: { stof: 1 } },
   nest: { wall: T.BARK, floor: T.MUD, ceil: T.BARK, trim: '#2f2838', trimT: T.BARK, torch: '#b98aff', props: ['gloeipaddo', 'botten', 'pot', 'gloeipaddo', 'stronk'], webs: true, hazard: 'gif', air: { spoor: 1 } },
   temple: { wall: T.MOSSY, floor: T.TILE, ceil: T.MOSSY, trim: '#7f8a68', trimT: T.MOSSY, torch: '#9be88a', props: ['pot', 'pot', 'gloeipaddo', 'mossteen', 'ton'], vines: true, hazard: 'gif', air: { spoor: 1 } },
@@ -22,6 +23,7 @@ const THEMES = {
   ice: { wall: T.BRICK, floor: T.ICE, ceil: T.BRICK, trim: '#c8ecff', trimT: T.ICE, torch: '#8fe0ff', props: ['ijskristal', 'ijsblok', 'pot', 'ijskristal', 'krat'], hazard: null, air: { sneeuw: 0.35 } },
   fire: { wall: T.BRICK, floor: T.TILE, ceil: T.BRICK, trim: '#3a2a28', trimT: T.STONE, torch: '#ff8a3e', props: ['gloedkristal', 'botten', 'ton', 'lavasteen', 'krat'], hazard: 'lava', air: { as: 1 } },
   shadow: { wall: T.BRICK, floor: T.TILE, ceil: T.BRICK, trim: '#5a4a8a', trimT: T.BRICK, torch: '#c56bff', props: ['kristal', 'pot', 'botten', 'kristal', 'krat'], carpet: true, hazard: 'leegte', air: { schaduw: 1 } },
+  ...all('theme'),
 };
 const BREAK = new Set(['krat', 'ton', 'pot']);
 

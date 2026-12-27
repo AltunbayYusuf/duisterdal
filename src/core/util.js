@@ -68,4 +68,11 @@ export function fbm(x, y, seed = 1, layers = 3) {
 }
 
 export const fmt = (n) => Math.round(n).toLocaleString('nl-BE');
+/** Grote getallen kort, voor in het gevecht: 9.500, 12,3k, 137k, 1,24M. */
+export function short(n) {
+  n = Math.round(n);
+  if (Math.abs(n) < 10000) return fmt(n);
+  const [v, unit] = Math.abs(n) < 999500 ? [n / 1e3, 'k'] : [n / 1e6, 'M'], digits = Math.abs(v) >= 99.95 ? 0 : unit === 'M' && Math.abs(v) < 9.995 ? 2 : 1;
+  return v.toFixed(digits).replace(/\.?0+$/, (z) => (digits ? '' : z)).replace('.', ',') + unit;
+}
 export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/game/rules.js';
 import { MOBS, BOSSES, GIANTS, CRITTERS } from '../src/data/mobs.js';
-import { ZONES, STORY } from '../src/data/zones.js';
+import { ZONES, WORLD } from '../src/data/zones.js';
+import { LANDS } from '../src/world/layout.js';
 import { CLASSES } from '../src/data/classes.js';
 import { QUESTS, NPCS, ACHIEVEMENTS } from '../src/data/quests.js';
 import { UNIQUES, SETS, SET_TYPES, WEAPONS, AFFIXES, SUFFIX, RARITIES } from '../src/data/items.js';
@@ -148,7 +149,7 @@ test('talenten: rangen, opnieuw verdelen en van class wisselen', () => {
 });
 
 test('alle inhoud verwijst naar dingen die bestaan', () => {
-  assert.deepEqual([...STORY].sort(), Object.keys(ZONES).sort());
+  assert.deepEqual([...WORLD].sort(), Object.keys(ZONES).sort());
   for (const [id, z] of Object.entries(ZONES)) {
     for (const m of [...Object.keys(z.mobs), ...Object.keys(z.night), ...Object.keys(z.dungeon.mobs)]) assert.ok(MOBS[m], `${id}: ${m}`);
     for (const a of z.animals) assert.ok(CRITTERS[a], a);
@@ -164,6 +165,8 @@ test('alle inhoud verwijst naar dingen die bestaan', () => {
       if (g.mobs) for (const m of g.mobs) assert.ok(MOBS[m], `${id} ${m}`);
       if (g.zone) assert.ok(ZONES[g.zone], id);
       if (g.type === 'giant') assert.ok(GIANTS[g.id], id);
+      if (g.land) assert.ok(LANDS[g.land], id);
+      if (g.poi) assert.ok(LANDS[g.land].pois.some((o) => o.name === g.poi), `${id}: ${g.poi}`);
     }
     assert.ok(R.questReward(q).xp > 0);
   }

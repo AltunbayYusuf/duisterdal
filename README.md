@@ -1,6 +1,6 @@
 # Duisterdal
 
-Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland met zeven gebieden, zeven kerkers met eindbazen, vier classes, buit in zes zeldzaamheden en een put zonder bodem.
+Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland met zeven gebieden, een schip dat je naar nieuwe eilanden over zee brengt, acht kerkers met eindbazen, vier classes, buit in zes zeldzaamheden en een put zonder bodem.
 
 **Spelen:** https://altunbayyusuf.github.io/duisterdal/
 
@@ -8,20 +8,21 @@ Een first-person 3D action-RPG in pixelstijl voor de browser. Een open eiland me
 
 - **Vier classes**: krijger, jager, magiër en schurk. Elk met vier vaardigheden, twee varianten per vaardigheid, passieve talenten en eigen wapens.
 - **Elk soort wapen kan iets eigens**: een extra vaardigheid op toets C, van een bijl die terugkomt en een harpoen aan een ketting tot een ballista die vanzelf schiet.
-- **Zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
-- **45 soorten vijanden**, elites met bijzondere eigenschappen, zeven reuzen en zeven eindbazen met elk hun eigen aanvallen. Een eindbaas vecht in drie fases: hij roept wachters en zijn kamer vecht mee.
-- **Drie manieren om te winnen**: elke eindbaas versla je met kracht, met een list die je in zijn kamer vindt (een rots aan een touw, een zonnestraal, een harpoen), of door hem te sparen als hij om genade smeekt. Elke manier geeft een eigen beloning.
-- **Gear**: acht soorten wapens, 32 unieke voorwerpen, zes sets, smeden en betoveren. Het level van een stuk telt het zwaarst en je hebt dat level nodig om het te dragen. Een gewoon stuk van een hoog level verslaat een legendarisch stuk van een laag level.
-- **Zelf groeien**: kracht, magie en vitaliteit komen alleen van je eigen punten, met een extra bonus bij 10, 25, 45 en 70.
+- **Een eiland met zeven gebieden** van level 1 tot 32, met wegen, kampen, schatkisten, runen, reuzen en 40 bezienswaardigheden. Er is een dag en een nacht, weer en water.
+- **Over zee**: aan de rivier buiten de oostpoort van het dorp ligt het schip van kapitein Mare. De Stormkust (level 32 tot 41) is het eerste eiland waar je heen vaart, met een eigen kamp, een prikbord, scheepswrakken, bliksem die inslaat, een vuurtoren om weer aan te steken en de Verzonken Vloot als kerker. Er komen meer eilanden, tot level 100, het hoogste level.
+- **52 soorten vijanden**, elites met bijzondere eigenschappen, acht reuzen en acht eindbazen met elk hun eigen aanvallen. Een eindbaas vecht in drie fases: hij roept wachters en zijn kamer vecht mee.
+- **Drie manieren om te winnen**: elke eindbaas versla je met kracht, met een list die je in zijn kamer vindt (een rots aan een touw, een zonnestraal, een scheepskanon), of door hem te sparen als hij om genade smeekt. Elke manier geeft een eigen beloning.
+- **Gear**: acht soorten wapens, 36 unieke voorwerpen, zeven sets, smeden en betoveren. Het level van een stuk telt het zwaarst en je hebt dat level nodig om het te dragen. Een gewoon stuk van een hoog level verslaat een legendarisch stuk van een laag level.
+- **Zelf groeien**: kracht, magie en vitaliteit komen alleen van je eigen punten, met een extra bonus bij 10, 25, 45, 70, 100, 150 en 200. Vanaf level 25 is er ook meesterschap: acht richtingen van tien stappen voor je vaardigheidspunten, elk met een bijzondere kracht aan het einde.
 - **Hoe zwaarder de kerker, hoe beter de buit**: een hoger level en meer kans op episch en legendarisch. De poort laat de kansen zien.
 - **Geheimen in de kerkers**: muren met barsten waar een kamer vol goud achter zit, vijf soorten raadsels met een kist achter tralies, en een oud dagboek waarvan in elke kerker één bladzijde ligt.
-- **Handel**: 110 soorten buit van vijanden en uit schatkisten. Verkoop ze in de winkel, hoe zeldzamer hoe meer goud, of laat de smid er gear van maken. Met je goud koop je topstukken, elixers, een grotere tas, feniksveren en schatkaarten.
+- **Handel**: 126 soorten buit van vijanden en uit schatkisten. Verkoop ze in de winkel, hoe zeldzamer hoe meer goud, of laat de smid er gear van maken. Met je goud koop je topstukken, elixers, een grotere tas, feniksveren en schatkaarten.
 - **Huurlingen**: vier vechtersbazen bij het vuur achter de smidse, van een schildvechter tot een goblin die buit zoekt. Voor goud lopen ze een dag met je mee en vechten ze naast je. Je geeft ze gear, leert ze kennen en hoort hun verhaal. Zonder goud gaat er niemand mee.
 - **Zweefvleugels**: spring van een berg of stijg op in warme lucht. Er zijn acht vliegroutes met ringen, elk met brons, zilver en goud.
 - **Vissen en koken**: dertig vissoorten in meren, zee en lava, drie hengels, een visboek en twaalf recepten met vis, vlees en geurkruid.
 - **Een eigen huis** in het dorp waar je echt naar binnen kunt, met negen dingen om erbij te zetten: van een trofeeënkast tot een aquarium met je eigen vissen.
 - **Een dorp dat meegroeit**: betaal negen bouwwerken in vier delen en zie ze omhoog komen, van een tuin en een markt tot een kapel, een uitkijktoren, een stadsmuur en je eigen gouden standbeeld. Er komen twaalf bewoners wonen, elk bouwwerk geeft een vast voordeel en je haalt belasting op.
-- **53 opdrachten**, premies op het prikbord, 63 prestaties, huisdieren en een paard.
+- **64 opdrachten**, premies op het prikbord, 69 prestaties, huisdieren en een paard.
 - **Heldhaftig en Mythisch**: speel elke kerker opnieuw met vijanden van jouw level, wisselende vloeken en buit die je nergens anders vindt.
 - **De Afgrond**: verdieping na verdieping, steeds zwaarder.
 
@@ -58,7 +59,8 @@ Je voortgang wordt in de browser bewaard, op drie plekken. Met een reservekopie 
 - `src/game/`: de spelregels. Gevechten, vijanden, bazen, buit, opdrachten en het dorp. Draait ook zonder beeld.
 - `src/world/`: het landschap, gebouwen, bezienswaardigheden en kerkers.
 - `src/gfx/`: textures, modellen, licht, lucht, water en effecten. Alles wordt door code getekend, er zijn geen plaatjes.
+- `src/isles/`: de eilanden over zee. Elk eiland is één bestand met alle inhoud, één met zijn gebouwen en één met zijn gevechten.
 - `src/ui/`: het startscherm, de HUD en alle vensters.
 - `src/core/`: geluid, muziek, besturing en bewaren.
 
-`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of het level van gear zwaarder telt dan de zeldzaamheid, of elke eindbaas eerst waarschuwt, of je elke list echt kunt uitvoeren, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.
+`npm test` controleert onder meer of elke plek te voet bereikbaar is, of je nergens vast kunt komen te zitten, of elke kerker af te maken is, of elk raadsel op te lossen is, of elke class eerlijk is, of het level van gear zwaarder telt dan de zeldzaamheid, of elke eindbaas eerst waarschuwt, of je elke list echt kunt uitvoeren, of elk wapen na een worp weer in je hand komt, of een huurling je overal kan volgen, of je naar elk eiland kunt varen en alles daar af krijgt, of je nooit in een nieuw gebouw vast komt te zitten en of handelen loont zonder dat je oneindig goud kunt maken.

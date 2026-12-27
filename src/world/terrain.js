@@ -1,10 +1,9 @@
 // Het landschap: hoogte, gebied en ondergrond per blok van 1 × 1 meter. Zonder 3D, dus ook te gebruiken in tests.
 import { ZONES, ZONE_IDS } from '../data/zones.js';
-import { ROADS, RIVER, LAKES, FLAT, VOLCANO, BRIDGE } from './layout.js';
+import { MAINLAND, VOLCANO, BRIDGE } from './layout.js';
 import { T } from '../gfx/textures.js';
 import { clamp, fbm, hash, lerp, noise, smooth } from '../core/util.js';
 
-export const SIZE = 720, HALF = SIZE / 2, SHORE = 336;
 export const WATER = -0.3;
 const Z = Object.fromEntries(ZONE_IDS.map((k, i) => [k, i]));
 const SECTOR = ZONE_IDS.map((k) => (ZONES[k].deg == null ? null : (ZONES[k].deg * Math.PI) / 180));
@@ -53,10 +52,22 @@ const HEIGHT = {
 };
 const HF = ZONE_IDS.map((k) => HEIGHT[k]);
 
+/** Hoe ver een plek van een eiland over zee boven water komt: 1 is gewoon land, 0 is open zee. */
+const coastOf = (land, x, z, r) => smooth(land.shore + 12, land.shore - 16, (land.outline ? land.outline(x, z, r) : r) + (noise(x * 0.03, z * 0.03, 77) - 0.5) * 36);
+/** Ruwe hoogte van een eiland over zee, zonder wegen en vlakke stukken. Genoeg voor een tekening op de zeekaart. */
+export function rough(land, x, z) {
+  const r = Math.hypot(x, z), coast = r > land.shore + 36 ? 0 : coastOf(land, x, z, r);
+  return coast > 0 ? lerp(-6, land.height(x, z, r), coast) : -6;
+}
+
 export class Terrain {
-  constructor(progress) {
-    const n = SIZE * SIZE;
-    this.size = SIZE;
+  /** land = de indeling van een eiland uit layout.js; zonder is het Duisterdal zelf. */
+  constructor(progress, land = MAINLAND) {
+    const n = land.size * land.size;
+    this.land = land;
+    this.size = land.size;
+    this.half = land.size / 2;
+    this.edge = land.shore + 16; // verder kun je niet zwemmen
     this.h = new Float32Array(n);
     this.zone = new Uint8Array(n);
     this.surf = new Uint8Array(n);
@@ -66,29 +77,38 @@ export class Terrain {
   }
 
   idx(x, z) {
-    const i = Math.floor(x + HALF), j = Math.floor(z + HALF);
-    return i < 0 || j < 0 || i >= SIZE || j >= SIZE ? -1 : j * SIZE + i;
+    const { size, half } = this, i = Math.floor(x + half), j = Math.floor(z + half);
+    return i < 0 || j < 0 || i >= size || j >= size ? -1 : j * size + i;
   }
   height(x, z) { const i = this.idx(x, z); return i < 0 ? -6 : this.h[i]; }
   surface(x, z) { const i = this.idx(x, z); return i < 0 ? T.SAND : this.surf[i]; }
-  zoneAt(x, z) { const i = this.idx(x, z); return i < 0 ? 'weide' : ZONE_IDS[this.zone[i]]; }
+  zoneAt(x, z) { const i = this.idx(x, z); return i < 0 ? this.land.zones[0] : ZONE_IDS[this.zone[i]]; }
   onRoad(x, z) { const i = this.idx(x, z); return i >= 0 && this.road[i] > 0.6; }
   depth(x, z) { const h = this.height(x, z); return h < WATER ? WATER - h : 0; }
 
-  /** Level van vijanden op deze plek: verder van het dorp is zwaarder. */
+  /** Level van vijanden op deze plek: verder van het dorp is zwaarder. Over zee telt de afstand van de haven tot de kerker. */
   levelAt(x, z) {
-    const [lo, hi] = ZONES[this.zoneAt(x, z)].levels, r = Math.hypot(x, z);
+    const [lo, hi] = ZONES[this.zoneAt(x, z)].levels, r = Math.hypot(x, z), { height, start, far } = this.land;
+    if (height) return Math.round(lerp(lo, hi, clamp((Math.hypot(x - start[0], z - start[1]) - 34) / (far - 60), 0, 1)));
     return this.zoneAt(x, z) === 'weide' ? Math.round(lerp(lo, hi, clamp((r - 40) / 58, 0, 1))) : Math.round(lerp(lo, hi, clamp((r - 105) / 175, 0, 1)));
   }
 
   build(progress) {
-    const { h, zone, surf, road, waterKind } = this;
+    const { h, zone, surf, road, waterKind, land, size: SIZE, half: HALF } = this, SHORE = land.shore, only = ZONE_IDS.indexOf(land.zones[0]);
     const raw = new Float32Array(SIZE * SIZE), w = new Float32Array(7);
 
     // 1. Gebieden en ruwe hoogte
     for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
       const x = i - HALF + 0.5, z = j - HALF + 0.5, k = j * SIZE + i, r = Math.hypot(x, z);
-      if (r > 372) { raw[k] = -6; zone[k] = this.zoneOf(x, z, r); continue; }
+      if (r > SHORE + 36) { raw[k] = -6; zone[k] = this.zoneOf(x, z, r); continue; }
+      if (land.height) {
+        // Over zee: één gebied, met een eigen vorm
+        const coast = coastOf(land, x, z, r);
+        zone[k] = only;
+        raw[k] = coast > 0 ? lerp(-6, land.height(x, z, r), coast) : -6;
+        if (coast < 0.999 && raw[k] < 2.2) waterKind[k] = 9;
+        continue;
+      }
       const wob = (noise(x * 0.013, z * 0.013, 71) - 0.5) * 100 + (noise(x * 0.034, z * 0.034, 72) - 0.5) * 30;
       const inner = smooth(114, 88, r + wob * 0.24), a = Math.atan2(-z, x) + wob / Math.max(90, r);
       let sum = 0;
@@ -124,13 +144,13 @@ export class Terrain {
         if (d <= R) f(j * SIZE + i, d, i - HALF + 0.5, j - HALF + 0.5);
       }
     };
-    const river = path(RIVER).map(([x, z], i) => [x + Math.sin(i * 0.09) * 5 * smooth(0, 30, Math.abs(z)), z]);
+    const river = !land.river ? [] : path(land.river).map(([x, z], i) => [x + Math.sin(i * 0.09) * 5 * smooth(0, 30, Math.abs(z)), z]);
     for (const [cx, cz] of river) disc(cx, cz, 15, (k, d, x, z) => {
       const half = 4.2 + (noise(x * 0.09, z * 0.09, 81) - 0.5) * 2.4, bed = -1.9 * smooth(half + 1.2, half - 2.6, d) - 0.1;
       const bank = lerp(raw[k], Math.min(raw[k], 0.55), smooth(15, 7, d));
       raw[k] = d < half + 1.2 ? Math.min(bank, bed) : Math.min(raw[k], Math.max(bank, d < 7 ? 0.5 : bank));
     });
-    for (const l of LAKES) {
+    for (const l of land.lakes) {
       const base = l.lava || l.ice ? raw[this.idx(l.x, l.z)] : 0;
       disc(l.x, l.z, l.r + 10, (k, d, x, z) => {
         const q = d + (noise(x * 0.12, z * 0.12, 83) - 0.5) * 5, inside = smooth(l.r + 1, l.r - 5, q);
@@ -141,8 +161,11 @@ export class Terrain {
       });
     }
 
+    // De vaargeul: een schip moet de haven ook weer uit kunnen
+    if (land.fairway) { const [fx, from, to] = land.fairway; for (let fz = from; fz < Math.min(to, HALF - 2); fz += 4) disc(fx + Math.sin(fz * 0.08) * 2, fz, 18, (k, d) => { raw[k] = Math.min(raw[k], lerp(-4.6, 0.9, smooth(9, 18, d))); }); }
+
     // 3. Vlakke stukken voor dorp, kampen en kerkers
-    for (const [x, z, r, b, y] of FLAT) {
+    for (const [x, z, r, b, y] of land.flat) {
       const target = Math.round((y ?? Math.max(0.5, raw[this.idx(x, z)])) * 2) / 2;
       disc(x, z, r + b, (k, d) => {
         const v = smooth(r + b, r, d);
@@ -153,7 +176,7 @@ export class Terrain {
 
     // 4. Wegen: ze volgen het land, maar zonder steile stukken en nooit onder water.
     const roadH = new Float32Array(SIZE * SIZE);
-    for (const def of ROADS) {
+    for (const def of land.roads) {
       const pts = path(def.pts).map(([x, z], i) => [x + Math.sin(i * 0.07) * 1.2 * smooth(40, 60, Math.hypot(x, z)), z + Math.cos(i * 0.06) * 1.2 * smooth(40, 60, Math.hypot(x, z))]);
       let ys = pts.map(([x, z]) => Math.max(0.5, raw[this.idx(x, z)]));
       const k0 = this.idx(...pts[0]), branch = road[k0] > 0.6; // een zijpad begint op de hoogte van de hoofdweg
@@ -163,9 +186,8 @@ export class Terrain {
       if (branch) { down(); ys[0] = roadH[k0]; up(); } else { up(); down(); }
       const half = def.w || 2.1;
       pts.forEach(([x, z], i) => {
-        const nearBridge = Math.abs(x - BRIDGE.x) < BRIDGE.half + 6 && Math.abs(z) < 12;
-        const y = nearBridge ? BRIDGE.y : ys[i];
-        if (Math.abs(x - BRIDGE.x) < BRIDGE.half - 1.5 && Math.abs(z) < 12) return;
+        const by = land.river && Math.abs(z) < 12 ? Math.abs(x - BRIDGE.x) : 99, y = by < BRIDGE.half + 6 ? BRIDGE.y : ys[i];
+        if (by < BRIDGE.half - 1.5) return;
         disc(x, z, 10, (k, d, cx, cz) => {
           const e = half + (noise(cx * 0.35, cz * 0.35, 91) - 0.5) * 1.6, v = d < e ? 1 : smooth(10, e, d) * 0.96;
           if (v > road[k]) { road[k] = v; roadH[k] = y; }
@@ -180,14 +202,22 @@ export class Terrain {
       if (road[k] > 0) { y = lerp(y, roadH[k], road[k]); if (road[k] > 0.5) lava[k] = ice[k] = 0; }
       h[k] = Math.max(-6, Math.round(y * 2) / 2);
     }
-    disc(VOLCANO.x, VOLCANO.z, 12.5, (k) => { h[k] = Math.round(VOLCANO.h * 0.6); });
+    if (!land.height) disc(VOLCANO.x, VOLCANO.z, 12.5, (k) => { h[k] = Math.round(VOLCANO.h * 0.6); });
     for (let t = 0; t < 8 && this.escape(); t++);
     for (let j = 1; j < SIZE - 1; j++) for (let i = 1; i < SIZE - 1; i++) {
       const k = j * SIZE + i, y = h[k], x = i - HALF + 0.5, z = j - HALF + 0.5, r = Math.hypot(x, z);
       const steep = Math.max(Math.abs(y - h[k - 1]), Math.abs(y - h[k + 1]), Math.abs(y - h[k - SIZE]), Math.abs(y - h[k + SIZE]));
       const n = noise(x * 0.11, z * 0.11, 95), f = hash(i, j, 97), beach = waterKind[k] === 9;
-      waterKind[k] = 0;
+      waterKind[k] = land.liquid || 0;
       let s;
+      if (land.height) {
+        s = beach && y < 1.6 && land.beach !== undefined ? land.beach : land.surface({ x, z, y, steep, n, f });
+        if (lava[k]) s = T.LAVA;
+        if (ice[k]) s = T.ICE;
+        if (road[k] >= 1 || (road[k] > 0.93 && f > 0.5)) s = land.path ?? T.DIRT;
+        surf[k] = s;
+        continue;
+      }
       switch (ZONE_IDS[zone[k]]) {
         case 'weide': s = y < 0 ? T.SAND : steep > 1.4 ? T.STONE : n > 0.8 ? T.DIRT : T.GRASS; break;
         case 'bos': s = y < 0 ? T.MUD : steep > 1.4 ? T.STONE : n > 0.62 ? T.DIRT : T.GRASS; break;
@@ -208,11 +238,14 @@ export class Terrain {
       if (r < 9.5 + n * 1.5) s = T.COBBLE;
       surf[k] = s;
     }
+    // 6. Voetpaden: alleen een andere kleur, de grond blijft zoals ze is
+    if (land.harbour.trail) for (const [x, z] of path(land.harbour.trail)) disc(x, z, 1.5, (k, d, cx, cz) => { if (h[k] >= 0 && d < 1.1 + noise(cx, cz, 98) * 0.6 && surf[k] !== T.COBBLE) { surf[k] = T.DIRT; road[k] = 1; } });
     progress?.(1);
   }
 
   /** Gebied puur op richting en afstand; genoeg voor de zee. */
   zoneOf(x, z, r) {
+    if (this.land.height) return ZONE_IDS.indexOf(this.land.zones[0]);
     if (r < 100) return 0;
     const a = Math.atan2(-z, x);
     let best = 1, bd = 9;
@@ -229,7 +262,7 @@ export class Terrain {
    * een schuin pad naar de laagste rand. Geeft terug of er iets te doen was.
    */
   escape() {
-    const { h } = this, n = SIZE * SIZE, D = [1, -1, SIZE, -SIZE], home = this.idx(0, 12);
+    const { h, size: SIZE, land } = this, n = SIZE * SIZE, D = [1, -1, SIZE, -SIZE], home = this.idx(land.start[0], land.start[1] + 3);
     const deep = (k) => h[k] < WATER - 1.1, at = (k) => (deep(k) ? Math.max(h[k], WATER - 1.05) : h[k]);
     const climb = (from, to) => at(to) - at(from) <= (deep(from) ? 2.3 : 1.55); // zwemmend trek je je hoger op dan je springt
     const inside = (k) => k > SIZE && k < n - SIZE;

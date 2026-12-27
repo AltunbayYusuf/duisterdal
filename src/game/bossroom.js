@@ -3,17 +3,18 @@
 import { rand } from '../core/util.js';
 import { danger, fallingRock, pool } from './shots.js';
 import { makeMob } from './mobs.js';
+import { find } from '../isles/fights.js';
 
-const open = (g, x, z) => !g.dungeon || g.dungeon.open(x, z);
+export const open = (g, x, z) => !g.dungeon || g.dungeon.open(x, z);
 /** Een cirkel op de grond: de eerste waar jij naartoe loopt, de rest eromheen. */
-function spots(g, n, far, put) {
+export function spots(g, n, far, put) {
   const { me } = g;
   for (let i = 0; i < n; i++) {
     const x = me.x + (i ? rand(-far, far) : me.vx * 0.45), z = me.z + (i ? rand(-far, far) : me.vz * 0.45);
     if (open(g, x, z)) put(x, z, i);
   }
 }
-const gone = (m) => () => m.dead || !m.awake;
+export const gone = (m) => () => m.dead || !m.awake;
 
 export const ROOMS = {
   goblinkoning: { say: 'De grot beeft. Kijk uit voor vallende rotsen!', go(g, m, k) {
@@ -56,13 +57,13 @@ export function helper(g, m, kind, x, z, o = {}) {
   return c;
 }
 
-/** Bij elke nieuwe fase roept de baas wachters: eerst gewone, in de laatste fase een elite erbij. */
+/** Bij elke nieuwe fase roept de baas wachters: eerst gewone, in de laatste fase een elite erbij. Met `guard` komt er nog een ander soort mee. */
 export function callGuards(g, m) {
-  const n = 2, strong = m.phase > 2 && m.level > 8;
+  const { guard, minion } = m.def, strong = m.phase > 2 && m.level > 8, n = guard && strong ? 3 : 2;
   for (let i = 0, t = 0; i < n && t < 30; t++) {
     const a = rand(0, 6.28), r = rand(4, 7), x = m.x + Math.sin(a) * r, z = m.z + Math.cos(a) * r;
     if (!g.area.space.free(x, z, 0.7, m.base) || !open(g, x, z)) continue;
-    helper(g, m, m.def.minion, x, z, { elite: strong && !i, k: strong && !i ? 0.6 : 0.8 });
+    helper(g, m, i && guard ? guard : minion, x, z, { elite: strong && !i, k: strong && !i ? 0.6 : 0.8 });
     i++;
   }
   g.sound('summon', m);
@@ -70,10 +71,10 @@ export function callGuards(g, m) {
 
 /** Loopt elke tel mee in het denken van een eindbaas. */
 export function roomTick(g, m, dt) {
-  const room = ROOMS[m.kind];
+  const room = ROOMS[m.kind] || find('ROOMS', m.kind);
   if (!room || m.phase < 2 || g.me.dead) return;
   m.cd.room = (m.cd.room ?? 2.5) - dt;
-  if (m.cd.room > 0 || m.beams || m.last === 'zon' && m.act) return;
+  if (m.cd.room > 0 || m.beams || (['zon', 'golf'].includes(m.last) && m.act)) return;
   if (!m.told) { m.told = true; g.ui.msg(room.say, '#ff9a6a'); }
   room.go(g, m, m.phase - 1);
   m.cd.room = m.phase > 2 ? rand(4, 5.4) : rand(6, 7.8);

@@ -1,5 +1,6 @@
 // De indeling van het eiland: wegen, dorp, kampen en bezienswaardigheden. Alleen plekken, geen 3D.
 import { ZONES, OUTPOSTS, STORY } from '../data/zones.js';
+import { HOME, ISLES } from '../isles/index.js';
 import { polar } from '../core/util.js';
 
 const P = (o) => [o.x, o.z];
@@ -36,7 +37,7 @@ export const VOLCANO = { ...polar(76, 292), r: 62, h: 46 };
  * Bezienswaardigheden. r = vlak gemaakte straal. chest/rune = staat er een kist of runensteen,
  * mobs = bewakers uit het gebied.
  */
-const poi = (type, deg, r, o = {}) => ({ type, ...polar(deg, r), r: 6, ...o });
+export const poi = (type, deg, r, o = {}) => ({ type, ...polar(deg, r), r: 6, ...o });
 export const POIS = [
   // Groene Weide
   poi('farm', 232, 62, { r: 13, name: 'De Gouden Akker' }), poi('windmill', 220, 78, { r: 6, name: 'Molen van Bas' }),
@@ -91,13 +92,36 @@ export const SPOTS = [
 ];
 export const DOORS = [[-8, 23.2], [26.2, -4.6], [-24.2, 2], [-21, 19.2], [-13.7, 13], [0, -14.8], [3.6, 31], [-29.5, -5.8]];
 export const ABYSS = { x: 27, z: -52 };
+/** De steiger van kapitein Mare, aan de brede rivier buiten de oostpoort. q = kwartslag, trail = het pad ernaartoe. */
+const HARBOUR = { x: 47, z: 38, q: 1, trail: [[43, 1], [40, 12], [40.5, 26], [43, 34], [46, 38]] };
 /** Reuzen zwerven rond deze plekken. */
 export const GIANT_SPOTS = { knor: polar(330, 70), barg: polar(197, 208), krokomuil: polar(276, 212), sarluk: polar(334, 214), yetikoning: polar(22, 226), magmareus: polar(98, 238), alziend: polar(156, 232) };
 
 /** Alles wat vlak gemaakt wordt: [x, z, straal, overgang]. */
-export const FLAT = [
+const FLAT = [
   [0, 0, 41, 14, 0], [ABYSS.x, ABYSS.z, 9, 8],
   ...STORY.map((z) => [ZONES[z].dungeon.x, ZONES[z].dungeon.z, 9, 12]),
-  ...Object.values(OUTPOSTS).map((o) => [o.x, o.z, 14, 12]),
+  ...STORY.filter((z) => OUTPOSTS[z]).map((z) => [OUTPOSTS[z].x, OUTPOSTS[z].z, 14, 12]),
   ...POIS.filter((p) => p.flat !== false).map((p) => [p.x, p.z, p.r, 9]),
 ];
+
+/** Het eiland waar alles begint, in één pakketje voor terrain.js en overworld.js. */
+export const MAINLAND = {
+  id: HOME, name: 'Duisterdal', size: 720, shore: 336, start: VILLAGE.spawn, town: 43, zones: STORY,
+  roads: ROADS, river: RIVER, lakes: LAKES, flat: FLAT, pois: POIS, winds: WINDS, giants: GIANT_SPOTS, chests: 14, harbour: HARBOUR,
+};
+
+/** Maakt van de tekening van een eiland over zee net zo'n pakketje. Afstanden zijn in meters vanaf het midden. */
+function overseas(isle) {
+  const { land, zone, id } = isle, d = zone.dungeon, o = OUTPOSTS[id], [hx, hz] = land.harbour, far = Math.hypot(d.x - land.start[0], d.z - land.start[1]);
+  const pois = land.pois.map(([type, x, z, more]) => ({ type, x, z, r: 6, ...more }));
+  return {
+    town: 0, chests: 8, river: null, path: undefined, ...land, id, name: isle.name, zones: [id], far, pois, giants: Object.fromEntries(Object.entries(land.giants).map(([k, [x, z]]) => [k, { x, z }])),
+    harbour: { x: hx, z: hz, q: 0 },
+    lakes: [{ x: hx, z: hz + 24, r: 19, d: 3 }, ...(land.lakes || [])],
+    fairway: [hx, hz + 22, hz + 80], // van de haven naar open zee
+    flat: [[hx, hz, 11, 9, 1], [o.x, o.z, 14, 12], [d.x, d.z, 9, 12], ...(land.flat || []), ...pois.filter((p) => p.flat !== false).map((p) => [p.x, p.z, p.r, 9])],
+  };
+}
+/** Alle eilanden, op naam. */
+export const LANDS = { [HOME]: MAINLAND, ...Object.fromEntries(ISLES.map((i) => [i.id, overseas(i)])) };

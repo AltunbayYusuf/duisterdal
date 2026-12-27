@@ -1,8 +1,9 @@
 // Pure spelregels, zonder 3D of scherm. Hierop draaien de tests.
 import { RARITIES, RARITY_ORDER, WEAPONS, OFFHANDS, TIERS, STATS, SLOTS, ITEM_TYPES, TYPE_NAMES, LOOT, AFFIXES, SIZE, SUFFIX, UNIQUES, SETS, SET_TYPES, MILES, MILESTONES } from '../data/items.js';
 import { CLASSES, MAX_RANK, FORM_RANKS } from '../data/classes.js';
+import { MASTERY, MASTER_AT, MASTER_MAX } from '../data/mastery.js';
 import { BAG_STEP, CRAFTS, ELIXIR_POINTS } from '../data/spoils.js';
-import { STORY, ZONES } from '../data/zones.js';
+import { FIRE, STORY, WORLD, ZONES } from '../data/zones.js';
 import { WAYS } from '../data/ways.js';
 import { bonus as townBonus, bountyFactor, sellFactor, smithFactor } from './village.js';
 import { pick, weighted, clamp } from '../core/util.js';
@@ -14,7 +15,10 @@ export const bagFull = (p) => p.bag.length >= bagSize(p);
 export const STASH_SIZE = 60;
 export const MAX_PLUS = 10;
 export const POINTS_PER_LEVEL = 3;
-export const MAX_LEVEL = 40;
+export const MAX_LEVEL = 100;
+/** Tot dit level speelt het verhaal van Duisterdal. De eilanden over zee gaan verder, en daar groeit alles in een rustiger tempo. */
+export const FIRST_LAND = 40;
+const beyond = (level) => Math.max(0, level - FIRST_LAND);
 /** Wat één punt doet, als deel erbij: schade voor de eigenschap van je wapen, leven en pantser. */
 export const POINT = { main: 0.04, vit: 0.03, def: 0.04 };
 
@@ -24,13 +28,13 @@ export const xpWorth = (level) => 42 * level ** 1.62;
 export const xpNeeded = (level) => Math.round(xpWorth(level) * (1 + 1.9 * (1 - Math.exp((1 - level) / 3.5))));
 
 // ---------- Vijanden ----------
-/** Vanaf level 10 worden vijanden per level sneller sterker, net als jouw gear en je eigenschappen. */
-const late = (level) => Math.exp(0.045 * Math.max(0, level - 10));
+/** Vanaf level 10 worden vijanden per level sneller sterker, net als jouw gear en je eigenschappen. Na level 40 vlakt dat af. */
+const late = (level, slow) => Math.exp(0.045 * Math.max(0, Math.min(FIRST_LAND, level) - 10) + slow * beyond(level));
 export function mobStats(def, level, { elite = false } = {}) {
   const e = elite ? 1 : 0;
   return {
-    maxHp: Math.round((22 + 6 * level + 6.2 * level * level) * late(level) * def.hp * (1 + e * 1.6)),
-    dmg: (5.5 + 3 * level + 0.47 * level * level) * late(level) * def.dmg * (1 + e * 0.3),
+    maxHp: Math.round((22 + 6 * level + 6.2 * level * level) * late(level, 0.032) * def.hp * (1 + e * 1.6)),
+    dmg: (5.5 + 3 * level + 0.47 * level * level) * late(level, 0.0235) * def.dmg * (1 + e * 0.3),
     xp: Math.round((8 + 4 * level + 0.11 * level * level) * (0.6 + 0.4 * def.hp) * (1 + e * 2)),
     gold: Math.round(0.75 * (3 + 1.5 * level) * (0.6 + 0.4 * def.hp) * (1 + e * 3)), // de rest van de opbrengst zit in de buit
   };
@@ -46,7 +50,9 @@ export const xpFactor = (mobLevel, level) => Math.max(0.1, 1 - 0.12 * Math.max(0
 // ---------- Voorwerpen ----------
 export const tierOf = (ilvl) => TIERS.filter((t) => t.min <= ilvl).pop();
 /** Hoe sterk gear van een level is. Elk level maakt 6 tot 13% verschil, en daarmee telt het level zwaarder dan de zeldzaamheid. */
-export const gearPower = (ilvl) => 21.6 * (Math.exp(0.05 * ilvl) - 1);
+export const gearPower = (ilvl) => 21.6 * (Math.exp(0.05 * Math.min(FIRST_LAND, ilvl)) - 1) * Math.exp(0.04 * beyond(ilvl));
+/** Hetzelfde voor wat gear in procenten geeft. Dat groeit na level 40 veel trager, anders tellen de procenten alles bij elkaar op. */
+const percentPower = (ilvl) => gearPower(Math.min(FIRST_LAND, ilvl)) + beyond(ilvl);
 /** De waarde van een bonus op een stuk gear. `slot` bepaalt hoe groot die is: op een wapen telt hij drie keer zo zwaar. */
 export const affixValue = (key, ilvl, roll = 1, slot = '') => {
   const A = AFFIXES[key], v = (A.a + A.b * (A.grow ? gearPower(ilvl) : ilvl)) * (SIZE[slot] || 1) * roll;
@@ -111,8 +117,8 @@ export const LOOT_AHEAD = 4;
 export const lootLevel = (p, level) => clamp(Math.round(level), 1, Math.min(MAX_LEVEL, p.level + LOOT_AHEAD));
 /** Een winkel verkoopt gear van jouw level. In het kamp van een zwaarder gebied ligt al iets voor later. */
 export const shopLevel = (p, zone) => Math.max(p.level, zone ? lootLevel(p, ZONES[zone].levels[0]) : 1);
-/** Hoe zwaarder de kerker, hoe meer kans op goede buit: de laatste kerker geeft ruim twee keer zo vaak episch als de eerste. */
-export const tierLuck = (zone) => 30 * Math.max(0, STORY.indexOf(zone));
+/** Hoe zwaarder de kerker, hoe meer kans op goede buit: Morvaths kerker geeft ruim twee keer zo vaak episch als de eerste. Over zee komt er per eiland nog een beetje bij. */
+export function tierLuck(zone) { const i = Math.max(0, WORLD.indexOf(zone)), last = STORY.length - 1; return 30 * Math.min(i, last) + 10 * Math.max(0, i - last); }
 /** Geluk helpt het beste spul het meest. */
 const LUCK = { zeldzaam: 0.5, episch: 1, legendarisch: 1.4, mythisch: 1.6 };
 /** De kansen van een tabel in procenten, met alles meegerekend. */
@@ -173,21 +179,21 @@ export const craftPrice = (id, p) => Math.round(((4 + 2.6 * craftLevel(id)) * RA
 
 /** De basiswaarden van een voorwerp: het level bepaalt ze, met een beetje zeldzaamheid en de verbeteringen van de smid. */
 export function itemStats(item) {
-  const m = RARITIES[item.rarity].mult * (1 + 0.04 * item.plus), L = item.ilvl, G = gearPower(L);
+  const m = RARITIES[item.rarity].mult * (1 + 0.04 * item.plus), L = item.ilvl, G = gearPower(L), P = percentPower(L);
   switch (item.slot) {
     case 'weapon': return { dmg: (6 + 3 * G) * WEAPONS[item.kind].dmg * m };
     case 'offhand':
-      if (item.kind === 'boek') return { spell: (4 + 0.5 * G) * m, mana: (10 + 1.6 * L) * m, hp: (4 + 1.5 * G) * m };
-      if (item.kind === 'koker') return { haste: (3 + 0.22 * G) * m, critdmg: (5 + 0.4 * G) * m, hp: (4 + 1.5 * G) * m };
+      if (item.kind === 'boek') return { spell: (4 + 0.5 * P) * m, mana: (10 + 1.6 * L) * m, hp: (4 + 1.5 * G) * m };
+      if (item.kind === 'koker') return { haste: (3 + 0.22 * P) * m, critdmg: (5 + 0.4 * P) * m, hp: (4 + 1.5 * G) * m };
       return { armor: (5 + 2.4 * G) * m, hp: (4 + 1.5 * G) * m };
     case 'helm': return { armor: (3 + 1.5 * G) * m, hp: (3 + 0.9 * G) * m };
     case 'armor': return { armor: (5 + 2.2 * G) * m, hp: (6 + 2.2 * G) * m };
-    case 'gloves': return { armor: (2 + 1 * G) * m, dmgPct: (1 + 0.1 * G) * m };
+    case 'gloves': return { armor: (2 + 1 * G) * m, dmgPct: (1 + 0.1 * P) * m };
     case 'pants': return { armor: (3 + 1.6 * G) * m, hp: (3 + 1.2 * G) * m };
     case 'boots': return { armor: (2 + 1.2 * G) * m, hp: (3 + 1.1 * G) * m };
     case 'cape': return { armor: (1 + 0.8 * G) * m, hp: (4 + 1.5 * G) * m };
-    case 'amulet': return { hp: (5 + 1.6 * G) * m, mana: (6 + 0.8 * L) * m, spell: (1 + 0.12 * G) * m };
-    default: return { hp: (5 + 1.4 * G) * m, dmgPct: (1 + 0.08 * G) * m };
+    case 'amulet': return { hp: (5 + 1.6 * G) * m, mana: (6 + 0.8 * L) * m, spell: (1 + 0.12 * P) * m };
+    default: return { hp: (5 + 1.4 * G) * m, dmgPct: (1 + 0.08 * P) * m };
   }
 }
 
@@ -225,8 +231,8 @@ export function itemPower(item, cls) {
   const who = CLASSES[cls] ? cls : Object.keys(CLASSES).find((c) => CLASSES[c].affinity.includes(item.kind) || CLASSES[c].offhand === item.kind) || 'krijger';
   const p = mannequin(who, clamp(item.ilvl, 1, MAX_LEVEL)), kind = item.slot === 'weapon' && !CLASSES[who].affinity.includes(item.kind) ? CLASSES[who].weapon : item.kind;
   const goal = dressed(p, item.slot, item), at = (ilvl) => dressed(p, item.slot, { slot: item.slot, kind, ilvl, rarity: 'gewoon', affixes: {}, plus: 0 });
-  let lo = 0, hi = 90;
-  for (let i = 0; i < 11; i++) { const mid = (lo + hi) / 2; if (at(mid) < goal) lo = mid; else hi = mid; }
+  let lo = 0, hi = 160;
+  for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (at(mid) < goal) lo = mid; else hi = mid; }
   const v = Math.max(1, Math.round(lo * 10) / 10);
   RATED.set(item, { key, v });
   return v;
@@ -272,10 +278,10 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
   }
   return {
     v: 2, name, cls, level: 1, xp: 0, points: 0, skillPoints: 0, gold: 0, essence: 0,
-    stats: { str: 0, agi: 0, int: 0, vit: 0, def: 0 }, ranks: {}, forms: {},
+    stats: { str: 0, agi: 0, int: 0, vit: 0, def: 0 }, ranks: {}, forms: {}, master: {},
     gear: { weapon, offhand, helm: null, armor: null, gloves: null, pants: null, boots: null, cape: null, amulet: null, ring: null, ring2: null },
     bag: [], stash: [], potions: { hp: 3, mana: 2 }, food: null,
-    bosses: [], ways: {}, giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {},
+    bosses: [], ways: {}, giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {}, vuren: [], fogs: {},
     rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
     copied: null, spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null, riddles: {}, pages: [], mercs: {}, hire: null,
     village: { paid: {}, tax: 0, quiz: 0, asked: 0 }, bless: null, sys: SYSTEM,
@@ -338,9 +344,11 @@ export function migrate(s) {
 }
 
 export const skillRank = (p, id) => p.ranks[id] || 0;
+export const masterRank = (p, id) => p.master?.[id] || 0;
 /** Een vaardigheid is bruikbaar vanaf haar level; rang 1 krijg je gratis. */
 export const activeRank = (p, skill) => (p.level >= skill.at ? Math.max(1, skillRank(p, skill.id)) : 0);
 export const canRank = (p, id) => {
+  if (MASTERY[id]) return p.skillPoints > 0 && p.level >= MASTER_AT && masterRank(p, id) < MASTER_MAX;
   const c = CLASSES[p.cls];
   const skill = c.skills.find((s) => s.id === id);
   const rank = skill ? activeRank(p, skill) : skillRank(p, id);
@@ -359,6 +367,7 @@ export function setForm(p, id, form) {
 }
 export function rankSkill(p, id) {
   if (!canRank(p, id)) return false;
+  if (MASTERY[id]) { p.master[id] = masterRank(p, id) + 1; p.skillPoints--; return true; }
   const skill = CLASSES[p.cls].skills.find((s) => s.id === id);
   p.ranks[id] = (skill ? activeRank(p, skill) : skillRank(p, id)) + 1;
   p.skillPoints--;
@@ -370,6 +379,7 @@ export function respec(p, cls = p.cls) {
   p.stats = { str: 0, agi: 0, int: 0, vit: 0, def: 0 };
   p.points = (p.level - 1) * POINTS_PER_LEVEL;
   p.ranks = {};
+  p.master = {};
   p.skillPoints = p.level - 1 + bonus;
 }
 
@@ -413,6 +423,10 @@ export function derive(p) {
     if (r) for (const [k, v] of Object.entries(passive.per)) add(k, v * r);
   }
   for (const k of Object.keys(STATS)) MILES.forEach((need, i) => { if (ownStat(p, k) >= need) for (const [b, v] of Object.entries(MILESTONES[k][i].bonus)) add(b, v); });
+  for (const [id, n] of Object.entries(p.master || {})) {
+    for (const [k, v] of Object.entries(MASTERY[id].per)) add(k, v * n);
+    if (n >= MASTER_MAX) powers.add(`m_${id}`);
+  }
   if (p.food) for (const [k, v] of Object.entries(p.food.bonus)) add(k, v);
   if (p.rest) add('xp', p.rest.xp);
   if (p.bless) for (const [k, v] of Object.entries(p.bless.bonus)) add(k, v);
@@ -422,6 +436,8 @@ export function derive(p) {
   if (home.standbeeld) add('gold', 10);
   if (home.mand) add('pet', 20);
   if (home.trofeeen) add('elite', p.bosses.length + p.giants.length);
+  // Elk groot vuur dat over zee weer brandt
+  for (const [k, v] of Object.entries(FIRE)) add(k, v * (p.vuren?.length || 0));
   // Wat een gespaarde eindbaas je geeft
   for (const [z, w] of Object.entries(p.ways || {})) if (w.genade) for (const [k, v] of Object.entries(WAYS[ZONES[z].dungeon.boss].gift.bonus)) add(k, v);
 
@@ -440,7 +456,7 @@ export function derive(p) {
     // Vaardigheden rekenen met je hoofdeigenschap en los van de snelheid van het wapen.
     power: (weaponDmg / weapon.dmg) * mainFactor(c.main) * more * (1 + t.spell / 100),
     armor: Math.round(armor),
-    crit: clamp(0.05 + total.agi * 0.002 + t.crit / 100 + (weapon.crit || 0), 0, 0.75),
+    crit: clamp(0.05 + Math.min(80, total.agi) * 0.002 + Math.max(0, total.agi - 80) * 0.0008 + t.crit / 100 + (weapon.crit || 0), 0, 0.75),
     critMult: 1.8 + t.critdmg / 100,
     hasteMult: 1 + Math.min(1, t.haste / 100),
     cdMult: 1 - Math.min(0.5, t.cdr / 100),
@@ -452,7 +468,8 @@ export function derive(p) {
   };
 }
 
-export const armorReduction = (armor, mobLevel) => armor / (armor + 70 + 16 * mobLevel);
+/** Hoe hoger het level van de vijand, hoe meer pantser je nodig hebt voor dezelfde bescherming. */
+export const armorReduction = (armor, mobLevel) => armor / (armor + (70 + 16 * Math.min(FIRST_LAND, mobLevel)) * Math.exp(0.05 * beyond(mobLevel)));
 export const incomingDamage = (raw, mobLevel, p, d) =>
   Math.max(1, Math.round(raw * damageTakenFactor(mobLevel, p.level) * (1 - armorReduction(d.armor, mobLevel)) * d.takenMult));
 

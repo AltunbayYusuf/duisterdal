@@ -1,5 +1,6 @@
 // Muziek die zichzelf schrijft: per gebied een toonsoort, tempo en instrumenten. Wordt het spannend, dan vallen de trommels in.
 import { mulberry } from './util.js';
+import { looks } from '../isles/index.js';
 
 const SCALES = {
   majeur: [0, 2, 4, 5, 7, 9, 11], lydisch: [0, 2, 4, 6, 7, 9, 11], dorisch: [0, 2, 3, 5, 7, 9, 10], mineur: [0, 2, 3, 5, 7, 8, 10], harmonisch: [0, 2, 3, 5, 7, 8, 11], hijaz: [0, 1, 4, 5, 7, 8, 10], frygisch: [0, 1, 3, 5, 7, 8, 10],
@@ -17,6 +18,7 @@ const SONGS = {
   schaduw: { bpm: 58, root: 47, scale: 'harmonisch', chords: [0, 5, 0, 6, 3, 0, 5, 4], pad: 0.85, arp: 'bel', arpV: 0.45, lead: 'hoorn', leadV: 0.5, bass: 0.6 },
   kerker: { bpm: 64, root: 45, scale: 'mineur', chords: [0, 0, 5, 0, 3, 0, 1, 4], pad: 0.8, arp: 'harp', arpV: 0.28, lead: 'bel', leadV: 0.35, bass: 0.7 },
   baas: { bpm: 138, root: 45, scale: 'harmonisch', chords: [0, 0, 5, 6, 0, 0, 3, 4], pad: 0.55, arp: 'jacht', arpV: 0.7, lead: 'hoorn', leadV: 0.9, bass: 1, beat: 'strijd' },
+  ...looks('song'),
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 

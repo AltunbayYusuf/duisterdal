@@ -4,6 +4,7 @@
 //   hit = effect bij een klap, split = splitst bij de dood, explode = blaast zichzelf op,
 //   heal = geneest vrienden, summon = roept hulp, blink = teleporteert, burrow = graaft zich in,
 //   shield = schild vooraan, dodge = springt opzij, pack = valt in groep aan.
+import { all } from '../isles/index.js';
 
 const H = (o) => ({ kind: 'humanoid', ...o });
 
@@ -61,6 +62,7 @@ export const MOBS = {
   schim: { name: 'Schim', hp: 0.8, dmg: 1.2, speed: 4.4, range: 2, sound: 'ghost', model: { kind: 'wisp', look: 'shade', skin: '#6a4aa8' }, ai: { fly: 0.7, leech: true } },
   // Overal
   schatgoblin: { name: 'Schatgoblin', hp: 2.6, dmg: 0.5, speed: 6.6, range: 1.8, sound: 'gob', model: H({ skin: '#d8b83e', cloth: '#8a2f6a', scale: 0.85, ears: true, sack: true, glow: '#ffcf3e' }), ai: { flee: true } },
+  ...all('mobs'),
 };
 
 /** Vreedzame dieren. Ze lopen rond, vluchten en laten vlees achter dat geneest. */
@@ -73,6 +75,7 @@ export const CRITTERS = {
   krab: { name: 'Krab', speed: 2.8, model: { kind: 'spider', look: 'crab', skin: '#d8502e', cloth: '#f08a5a', scale: 0.45 } },
   kameel: { name: 'Kameel', speed: 3, model: { kind: 'beast', look: 'camel', skin: '#c9a06a', cloth: '#9a7040', scale: 1.3 } },
   pinguin: { name: 'Pinguïn', speed: 2.2, model: { kind: 'bird', look: 'penguin', skin: '#22283a', cloth: '#f4f4f0', scale: 0.95 } },
+  ...all('critters'),
 };
 
 /**
@@ -87,6 +90,7 @@ export const BOSSES = {
   ijskoningin: { name: 'IJskoningin Sylva', hp: 25, dmg: 1.35, speed: 3.6, range: 3.4, minion: 'ijswolf', shot: '#8fe8ff', sound: 'screech', hit: 'slow', specials: ['spikes', 'ring', 'blink'], phase2: ['spiral', 'summon', 'nova'], line: 'Jouw hart is nog warm. Dat verhelp ik.', model: H({ skin: '#d8ecf8', cloth: '#5fa8d8', scale: 1.7, robe: true, iceCrown: true, hair: '#f4fbff', weapon: 'staf', cape: '#a8d8f0', eyes: '#4fd0ff' }) },
   vuurdraak: { name: 'Vuurdraak Ignarok', hp: 23, dmg: 1.05, speed: 4, range: 5, minion: 'duivel', shot: '#ff6a1f', sound: 'roar', hit: 'burn', specials: ['breath', 'slam', 'charge'], phase2: ['meteors', 'ring'], line: 'ROOOAAAR! Nog een hapje dat zichzelf een held noemt.', model: { kind: 'dragon', skin: '#a3281c', cloth: '#ffb02e', scale: 1.7 } },
   schaduwkoning: { name: 'Koning Morvath', hp: 32, dmg: 1.35, speed: 4.2, range: 3.8, minion: 'ridder', shot: '#d65cff', sound: 'metal', specials: ['slam', 'spiral', 'blink', 'shock'], phase2: ['beams', 'meteors', 'summon', 'charge'], line: 'Duisterdal is van mij. Dat was het altijd al.', model: H({ skin: '#1c1826', cloth: '#2a1a40', plate: '#5a2f8a', helm: '#3a2560', crown: true, weapon: 'zwaard', cape: '#8a1f5a', eyes: '#ff4a6a', scale: 2.1, bulky: true, spikes: true }) },
+  ...all('bosses'),
 };
 
 /** Zeldzame reuzen in de open wereld: één per gebied. */
@@ -98,6 +102,7 @@ export const GIANTS = {
   yetikoning: { name: 'Yetikoning Hrungar', zone: 'sneeuw', level: 22, base: 'yeti', hp: 12, scale: 1.8, specials: ['leap', 'spikes'] },
   magmareus: { name: 'Magmareus Tharn', zone: 'vulkaan', level: 26, base: 'golem', hp: 13, scale: 1.9, specials: ['slam', 'meteors'] },
   alziend: { name: 'Het Alziend Oog', zone: 'schaduw', level: 30, base: 'oog', hp: 20, scale: 2.4, specials: ['spiral', 'beams'] },
+  ...all('giants'),
 };
 
 /** Bijzondere eigenschappen van elites. */

@@ -55,10 +55,22 @@ export class Rig {
 
 const HUMAN_EYE = '#2a1c14';
 
+/** Hoofddeksels. s = de maat van het hoofd. */
+const HATS = {
+  bandana: (s, c = '#a83a2e') => [[s + 0.05, 0.15, s + 0.05, 0, s * 0.88, 0, c, T.CLOTH], [s + 0.03, 0.07, s + 0.03, 0, s + 0.02, 0, c, T.CLOTH], [0.13, 0.11, 0.1, 0.05, s * 0.84, -s / 2 - 0.06, shade(c, 0.8), T.CLOTH], [0.08, 0.26, 0.05, 0.1, s * 0.6, -s / 2 - 0.07, c, T.CLOTH, { r: [0.15, 0, 0.3] }], [0.08, 0.2, 0.05, -0.02, s * 0.62, -s / 2 - 0.07, shade(c, 0.9), T.CLOTH, { r: [0.15, 0, -0.2] }]],
+  tricorn: (s, c = '#2c2632') => [
+    [s + 0.3, 0.05, s + 0.3, 0, s + 0.01, 0, c, T.CLOTH], [s + 0.02, 0.24, s + 0.02, 0, s + 0.13, -0.01, shade(c, 1.15), T.CLOTH],
+    ...[-1, 1].flatMap((k) => [[0.05, 0.2, s + 0.46, k * (s / 2 + 0.06), s + 0.12, 0.07, c, T.CLOTH, { r: [0, k * -0.34, k * -0.16] }], [0.06, 0.05, s + 0.46, k * (s / 2 + 0.075), s + 0.22, 0.07, '#e8bd4a', T.METAL, { r: [0, k * -0.34, k * -0.16] }]]),
+    [s + 0.32, 0.2, 0.05, 0, s + 0.12, -s / 2 - 0.13, c, T.CLOTH, { r: [-0.16, 0, 0] }], [s + 0.32, 0.05, 0.06, 0, s + 0.22, -s / 2 - 0.145, '#e8bd4a', T.METAL, { r: [-0.16, 0, 0] }],
+  ],
+  zuidwester: (s, c = '#e8b02e') => [[s + 0.08, 0.22, s + 0.08, 0, s + 0.06, 0, c, T.CLOTH], [s - 0.08, 0.1, s - 0.08, 0, s + 0.2, 0, c, T.CLOTH], [s + 0.22, 0.05, 0.2, 0, s - 0.02, s / 2 + 0.1, shade(c, 0.9), T.CLOTH, { r: [0.25, 0, 0] }], [s + 0.3, 0.05, 0.42, 0, s - 0.1, -s / 2 - 0.17, shade(c, 0.9), T.CLOTH, { r: [-0.5, 0, 0] }], ...[-1, 1].map((k) => [0.2, 0.05, s + 0.16, k * (s / 2 + 0.1), s - 0.05, -0.02, shade(c, 0.9), T.CLOTH, { r: [0, 0, k * -0.4] }])],
+};
+
 function face(m, parts, s, z) {
   const glow = m.eyes ? 1.6 : 0, c = m.eyes || (m.bones ? '#1a1210' : HUMAN_EYE), y = s * 0.56, ex = s * 0.22;
   if (!m.eyes && !m.bones) for (const k of [-1, 1]) parts.push([0.1, 0.08, 0.02, k * (ex + 0.015), y, z, '#f4f0e8']);
   for (const k of [-1, 1]) parts.push([m.bones && !m.eyes ? 0.11 : 0.065, m.bones && !m.eyes ? 0.11 : 0.08, 0.03, k * ex, y, z + 0.004, c, T.PLAIN, { glow }]);
+  if (m.patch) parts.push([0.15, 0.14, 0.05, -ex, y, z + 0.012, '#14100e', T.CLOTH], [s + 0.04, 0.05, s + 0.04, 0, y + 0.09, 0, '#14100e', T.CLOTH, { r: [0, 0, -0.14] }]);
   if (m.bones) parts.push([0.05, 0.07, 0.03, 0, s * 0.36, z, '#1a1210'], [0.24, 0.025, 0.03, 0, s * 0.2, z, '#3a2f26']);
   else if (!m.mask && !m.beard) parts.push([0.14, 0.03, 0.02, 0, s * 0.22, z, shade(m.skin, 0.6)]);
 }
@@ -101,6 +113,7 @@ function humanoid(r, m) {
   if (m.hood) head.push([s + 0.1, 0.1, s + 0.1, 0, s + 0.02, -0.02, m.cloth, T.CLOTH], [s + 0.1, s, 0.1, 0, s / 2, -s / 2 - 0.03, m.cloth, T.CLOTH], [0.08, s, s + 0.06, -s / 2 - 0.02, s / 2, -0.02, m.cloth, T.CLOTH], [0.08, s, s + 0.06, s / 2 + 0.02, s / 2, -0.02, m.cloth, T.CLOTH], [0.2, 0.16, 0.2, 0, s + 0.08, -0.18, shade(m.cloth, 0.9), T.CLOTH]);
   if (m.helm) head.push([s + 0.09, s * 0.5, s + 0.09, 0, s * 0.86, 0, m.helm, T.METAL], [0.08, s * 0.5, 0.05, 0, s * 0.5, s / 2 + 0.05, m.helm, T.METAL], [0.08, 0.14, s + 0.12, 0, s * 1.16, 0, shade(m.helm, 1.25), T.METAL], [0.07, s * 0.5, s * 0.7, -s / 2 - 0.02, s * 0.4, -0.06, m.helm, T.METAL], [0.07, s * 0.5, s * 0.7, s / 2 + 0.02, s * 0.4, -0.06, m.helm, T.METAL]);
   if (m.hat === 'straw') head.push([0.86, 0.05, 0.86, 0, s, 0, '#e0c060', T.THATCH], [0.42, 0.18, 0.42, 0, s + 0.1, 0, '#d8b450', T.THATCH], [0.44, 0.06, 0.44, 0, s + 0.05, 0, '#a83a2a', T.CLOTH]);
+  else if (HATS[m.hat]) head.push(...HATS[m.hat](s, m.hatColor));
   else if (m.hat) head.push([0.82, 0.05, 0.82, 0, s, 0, '#2a1c38', T.CLOTH], [0.42, 0.2, 0.42, 0, s + 0.12, 0, '#2a1c38', T.CLOTH], [0.28, 0.2, 0.28, 0.03, s + 0.3, -0.03, '#2a1c38', T.CLOTH], [0.15, 0.2, 0.15, 0.1, s + 0.47, -0.08, '#2a1c38', T.CLOTH], [0.44, 0.06, 0.44, 0, s + 0.06, 0, '#9be05a', T.CLOTH]);
   if (m.ears) for (const k of [-1, 1]) head.push([0.28, 0.13, 0.06, k * (s / 2 + 0.12), s * 0.56, 0, m.skin, T.SKIN, { r: [0, k * 0.4, k * 0.3] }]);
   if (m.horns) for (const k of [-1, 1]) head.push([0.1, 0.2, 0.1, k * (s / 2 - 0.02), s + 0.06, 0.04, '#e8dcc0', T.BONE, { r: [0, 0, k * -0.5] }], [0.07, 0.18, 0.07, k * (s / 2 + 0.06), s + 0.2, 0.04, '#cbbd9a', T.BONE, { r: [0, 0, k * 0.1] }]);
@@ -142,6 +155,10 @@ function humanoid(r, m) {
     const g = r.joint('shield', -0.1, -0.36, 0.16, offhandParts('schild', { color: m.shield, trim: shade(m.shield, 1.4), glow: 0, fancy: 1 }), r.j.armL);
     g.rotation.y = -0.25;
   }
+  if (m.claw) r.joint('claw', -0.02, -al + 0.14, 0.02, [
+    [0.4, 0.3, 0.42, 0, 0.02, 0, shade(m.claw, 0.8), T.SCALE], [0.54, 0.46, 0.34, 0, -0.32, 0.02, m.claw, T.SCALE], [0.62, 0.1, 0.4, 0, -0.14, 0.02, '#e8a06a', T.SCALE],
+    [0.24, 0.62, 0.28, -0.17, -0.8, 0.02, m.claw, T.SCALE, { r: [0, 0, 0.12] }], [0.15, 0.46, 0.2, 0.2, -0.72, 0.02, shade(m.claw, 0.9), T.SCALE, { r: [0, 0, -0.22] }], ...[-0.62, -0.78, -0.94].map((y) => [0.09, 0.07, 0.16, -0.05, y, 0.02, '#f4e8d0', T.BONE]),
+  ], r.j.armL);
   if (m.bomb) r.joint('bomb', 0, 0.42, 0.42, [[0.42, 0.42, 0.42, 0, 0, 0, '#2a2a32', T.METAL], [0.12, 0.1, 0.12, 0, 0.25, 0, '#6a6a72', T.METAL], [0.05, 0.16, 0.05, 0, 0.36, 0, '#d8b878', T.CLOTH], [0.09, 0.09, 0.09, 0, 0.46, 0, '#ffb02e', T.PLAIN, { glow: 2.5 }]], r.j.torso);
 
   r.height = (hip + th + s + (m.helm || m.crown ? 0.15 : 0)) * r.scale;

@@ -1,6 +1,7 @@
 // De gebieden van het eiland, van makkelijk naar levensgevaarlijk.
 // deg = richting vanaf het dorp (0 = oost, 90 = noord). mobs = { soort: gewicht }.
 import { polar } from '../core/util.js';
+import { HOME, ISLES, landOf } from '../isles/index.js';
 
 export const ZONES = {
   weide: {
@@ -46,8 +47,9 @@ export const ZONES = {
     dungeon: { name: 'Troon van het Duister', levels: [29, 30], boss: 'schaduwkoning', bossLevel: 32, ...polar(150, 268), theme: 'shadow', wall: '#4a3a68', floor: '#2e2444', light: '#c56bff', needs: 6, mobs: { ridder: 4, sluiper: 2, necromant: 1.2, oog: 1.5, schim: 1.5 } },
   },
 };
+for (const i of ISLES) ZONES[i.id] = i.zone;
 export const ZONE_IDS = Object.keys(ZONES);
-/** De volgorde van het verhaal. */
+/** De volgorde van het verhaal in Duisterdal zelf. */
 export const STORY = ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'vulkaan', 'schaduw'];
 
 /** Kampen met een reissteen, een handelaar en iemand met opdrachten. */
@@ -58,3 +60,14 @@ OUTPOSTS.woestijn.name = 'Karavaankamp';
 OUTPOSTS.sneeuw.name = 'Berghut';
 OUTPOSTS.vulkaan.name = 'Askamp';
 OUTPOSTS.schaduw.name = 'Laatste Wacht';
+/** Alle gebieden, van licht naar zwaar: eerst thuis, dan de eilanden over zee. */
+export const WORLD = [...STORY, ...ISLES.map((i) => i.id)];
+for (const i of ISLES) OUTPOSTS[i.id] = { zone: i.id, ...i.camp };
+/** Wat elk groot vuur dat over zee weer brandt je voor altijd geeft, in procenten. */
+export const FIRE = { hpPct: 2, dmgPct: 2 };
+/** De gebieden waar je nu heen kunt: heel Duisterdal, en elk eiland waar je al voet aan wal zette. */
+export const reached = (p) => WORLD.filter((z) => landOf(z) !== z || p.visited.includes(z));
+/** Hoeveel er in een lijst van gebieden bij Duisterdal zelf horen. */
+export const atHome = (list) => list.filter((z) => STORY.includes(z)).length;
+/** De runenstenen die je op één eiland vond. Thuis hebben ze een nummer, over zee staat de naam van het eiland ervoor. */
+export const runesOf = (p, land = HOME) => p.runes.filter((r) => (land === HOME ? typeof r === 'number' : String(r).startsWith(land)));

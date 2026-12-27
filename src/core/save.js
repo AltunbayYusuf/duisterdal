@@ -1,5 +1,5 @@
 // Bewaren in de browser: drie plekken voor een spel, plus je instellingen.
-import { derive, itemStats, migrate } from '../game/rules.js';
+import { MAX_LEVEL, derive, itemStats, migrate } from '../game/rules.js';
 import { CLASSES } from '../data/classes.js';
 
 export const SLOTS_N = 3;
@@ -26,7 +26,7 @@ export const copyName = (p) => `duisterdal-${p.name.toLowerCase().normalize('NFD
 /** Leest een kopie terug; null als het geen heel spel van Duisterdal is. Opmaak uit een vreemd bestand gaat eruit. */
 export function readCopy(text) {
   const o = parse(String(text).replace(/[<>]/g, '')), s = o?.soort === KIND ? o.spel : o;
-  if (s?.v !== 2 || !(s.level >= 1 && s.level <= 40) || !CLASSES[s.cls] || !Array.isArray(s.bag)) return null;
+  if (s?.v !== 2 || !(s.level >= 1 && s.level <= MAX_LEVEL) || !CLASSES[s.cls] || !Array.isArray(s.bag)) return null;
   try {
     const p = migrate(s);
     derive(p);

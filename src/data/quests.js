@@ -1,10 +1,14 @@
 // Personages, opdrachten en prestaties.
 // Doelen: kill (mobs, n), boss (zone), visit (kamp), chest (n), giant (id), rune (n), level (n),
-// upgrade (n), sell (n), craft (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n). Beloning: xp en goud schalen met het level van de opdracht.
+// upgrade (n), sell (n), craft (n), abyss (verdieping), fish (n), species (n soorten), oldfish (n), cook (n), house, rooms (n),
+// find (ga kijken bij poi op land), vuur (steek het vuur van dit eiland aan). Met `land` tellen kisten en runen alleen op dat eiland. Beloning: xp en goud schalen met het level van de opdracht.
 
 import { MERCS } from './mercs.js';
 import { count as built } from '../game/village.js';
-import { allStars, stars } from './ways.js';
+import { stars } from './ways.js';
+import { GIANTS } from './mobs.js';
+import { ISLES, all } from '../isles/index.js';
+import { STORY, atHome, runesOf } from './zones.js';
 
 export const NPCS = {
   alva: { name: 'Burgemeester Alva', role: 'Burgemeester', does: 'town', lines: ['Duisterdal rekent op jou.', 'Ik heb tekeningen liggen van wat dit dorp kan worden. Nu nog het goud.', 'Vroeger was het hier zo rustig...', 'De zegels van de bazen openen de weg naar Koning Morvath.'], look: { skin: '#e8b98f', cloth: '#7a2f4a', hair: '#d8d2c8', robe: true, cape: '#5a1f38', chain: true } },
@@ -22,12 +26,15 @@ export const NPCS = {
   ingrid: { name: 'Berggids Ingrid', role: 'Berghut', does: 'shop', zone: 'sneeuw', lines: ['Koud? Dit is zomer.', "Yeti's ruiken je van een kilometer ver."], look: { skin: '#f0d0b8', cloth: '#6b4a34', hair: '#f0d070', cape: '#e8e4dc', fur: true } },
   ferro: { name: 'Alchemist Ferro', role: 'Askamp', does: 'shop', zone: 'vulkaan', lines: ['Mijn wenkbrauwen? Die groeien wel terug.', 'Adem niet te diep in. Of beter: helemaal niet.'], look: { skin: '#b8825a', cloth: '#7a3a1c', hair: '#1a1a1a', goggles: true } },
   elara: { name: 'Paladijn Elara', role: 'Laatste Wacht', does: 'shop', zone: 'schaduw', lines: ['Wij zijn de laatste wacht. Achter ons is niemand meer.', 'Het licht houdt stand zolang wij dat doen.'], look: { skin: '#c98f64', cloth: '#e8e4dc', plate: '#e8bd4a', hair: '#f4e8c0', cape: '#f4f0e6', weapon: 'zwaard', shield: '#e8bd4a' } },
+  // Mare staat bij elk schip: in Duisterdal en op elk eiland over zee
+  mare: { name: 'Kapitein Mare', role: 'De Natte Meeuw', does: 'sail', harbour: true, lines: ['Een schip zinkt nooit. Het gaat alleen soms even kijken wat er onder zit.', 'Links heet hier bakboord. Rechts heet hier: het andere links.', 'Ik heb twee keer schipbreuk geleden. Vandaag is het nog rustig.', 'Zwemmen kan ik niet. Dat houdt me scherp.'], look: { skin: '#b87a52', cloth: '#2f5a86', legs: '#2a2e3a', hair: '#2a1a12', hat: 'tricorn', hatColor: '#23405f', cape: '#8a2a2e', chain: true } },
   // Wie er komt wonen als het dorp groeit; project is het bouwwerk waar ze bij horen
   nel: { name: 'Koopvrouw Nel', role: 'Markt', does: 'shop', project: 'markt', lines: ['Vers van de kar! Vraag niet van welke kar.', 'Mira en ik zijn geen vijanden. We zijn concurrenten. Dat is erger.', 'Kijken mag. Kopen moet.'], look: { skin: '#f0c8a0', cloth: '#c23a5a', hair: '#e8a03a', robe: true, chain: true } },
   anselm: { name: 'Broeder Anselm', role: 'Kapel', does: 'bless', project: 'kapel', lines: ['Wees welkom, en veeg je voeten.', 'Het licht vraagt niets. Een kaars kopen mag natuurlijk wel.', 'Ik luid de klok zelf. Soms te vroeg. Sorry daarvoor.'], look: { skin: '#e8b98f', cloth: '#8a5a34', beard: '#c8c0b0', robe: true, hood: true, chain: true } },
   roza: { name: 'Juf Roza', role: 'Bibliotheek', does: 'quiz', project: 'school', lines: ['Sst. Er wordt hier gelezen. Door mij.', 'Een boek terugbrengen kost niets. Een boek opeten wel.', 'Wie veel weet, wordt minder vaak opgegeten.'], look: { skin: '#a8734a', cloth: '#5a3a8a', hair: '#2a1a14', robe: true, goggles: true } },
   // De huurlingen bij het vuur achter de smidse
   ...Object.fromEntries(Object.entries(MERCS).map(([id, m]) => [id, { name: m.name, role: `Huurling, ${m.role.toLowerCase()}`, does: 'hire', lines: m.lines.idle, look: m.look }])),
+  ...Object.assign({}, ...ISLES.map((i) => Object.fromEntries(Object.entries(i.npcs).map(([id, n]) => [id, { ...n, land: i.id }])))),
 };
 
 const GOBLINS = ['goblin', 'goblinschutter', 'bomgoblin', 'schatgoblin'];
@@ -98,6 +105,9 @@ export const QUESTS = {
   a2: { giver: 'ferro', after: 'a1', level: 25, name: 'Reuzen van lava', text: 'Een golem heeft een hart van magma. Ik wil er zes. Voor de wetenschap.', done: 'Nog warm! Heerlijk.', goals: [{ type: 'kill', mobs: ['golem'], n: 6, label: 'Dood lavagolems' }, { type: 'giant', id: 'magmareus' }], reward: { xp: 0.7, gold: 8, item: { type: 'armor', rarity: 'zeldzaam' } } },
   e1: { giver: 'elara', level: 27, name: 'Laat de doden rusten', text: 'De bezweerders wekken onze eigen gevallenen. Stop hen, zodat mijn broeders kunnen slapen.', done: 'Hun zielen zijn vrij. Dank je.', goals: [{ type: 'kill', mobs: ['necromant'], n: 5, label: 'Dood dodenbezweerders' }], reward: { xp: 0.5, gold: 5, item: { type: 'offhand', rarity: 'zeldzaam' } } },
   e2: { giver: 'elara', after: 'e1', level: 29, name: 'Wie waakt over ons', text: 'Iets ziet alles wat wij doen. Een oog, zo groot als een huis. Maak het blind.', done: 'Voor het eerst in jaren voel ik me niet bekeken.', goals: [{ type: 'kill', mobs: ['ridder'], n: 8, label: 'Dood schaduwridders' }, { type: 'giant', id: 'alziend' }], reward: { xp: 0.8, gold: 10, item: { type: 'ring', rarity: 'episch' } } },
+
+  // Over zee
+  ...all('quests'),
 };
 
 /** Prestaties: `stat` telt mee in p.tally, `check` kijkt naar de speler zelf. */
@@ -106,21 +116,27 @@ export const ACHIEVEMENTS = {
   honderd: { name: 'Honderd man sterk', text: 'Dood 100 vijanden', stat: 'kills', n: 100 },
   duizend: { name: 'Legende', text: 'Dood 1000 vijanden', stat: 'kills', n: 1000 },
   elite: { name: 'Elitejager', text: 'Dood 25 elites', stat: 'elites', n: 25 },
-  reus: { name: 'Reuzendoder', text: 'Versla alle zeven reuzen', stat: 'giants', n: 7 },
+  reus: { name: 'Reuzendoder', text: 'Versla alle zeven reuzen van Duisterdal', check: (p) => p.giants.filter((g) => STORY.includes(GIANTS[g].zone)).length, n: 7 },
   l10: { name: 'Gevorderd', text: 'Bereik level 10', check: (p) => p.level, n: 10 },
   l20: { name: 'Veteraan', text: 'Bereik level 20', check: (p) => p.level, n: 20 },
   l30: { name: 'Meester', text: 'Bereik level 30', check: (p) => p.level, n: 30 },
+  l40: { name: 'Voorbij de horizon', text: 'Bereik level 40', check: (p) => p.level, n: 40 },
+  l50: { name: 'Halverwege', text: 'Bereik level 50', check: (p) => p.level, n: 50 },
+  l75: { name: 'Haast niemand', text: 'Bereik level 75', check: (p) => p.level, n: 75 },
+  l100: { name: 'Honderd', text: 'Bereik level 100, het hoogste dat er is', check: (p) => p.level, n: 100 },
+  zee: { name: 'Zeebenen', text: 'Vaar met kapitein Mare naar een eiland over zee', stat: 'sailed', n: 1 },
+  vuur1: { name: 'Het eerste licht', text: 'Steek een van de zeven vuren weer aan', check: (p) => p.vuren.length, n: 1 },
   baas: { name: 'Baas boven baas', text: 'Versla je eerste eindbaas', check: (p) => p.bosses.length, n: 1 },
-  bazen: { name: 'Redder van Duisterdal', text: 'Versla alle zeven eindbazen', check: (p) => p.bosses.length, n: 7 },
+  bazen: { name: 'Redder van Duisterdal', text: 'Versla alle zeven eindbazen van Duisterdal', check: (p) => atHome(p.bosses), n: 7 },
   list: { name: 'Slim gewonnen', text: 'Versla een eindbaas met een list', check: (p) => Object.values(p.ways).filter((w) => w.list).length, n: 1 },
   genade: { name: 'Een groot hart', text: 'Spaar een eindbaas', check: (p) => Object.values(p.ways).filter((w) => w.genade).length, n: 1 },
-  genade7: { name: 'Vrede in het dal', text: 'Spaar alle zeven eindbazen een keer', check: (p) => Object.values(p.ways).filter((w) => w.genade).length, n: 7 },
+  genade7: { name: 'Vrede in het dal', text: 'Spaar alle zeven eindbazen van Duisterdal een keer', check: (p) => atHome(Object.keys(p.ways).filter((z) => p.ways[z].genade)), n: 7 },
   ster3: { name: 'Van alle kanten', text: 'Versla een eindbaas op alle drie de manieren', check: (p) => Math.max(0, ...Object.keys(p.ways).map((z) => stars(p, z))), n: 3 },
-  ster21: { name: 'Meester van de zeven', text: 'Versla alle zeven eindbazen op alle drie de manieren', check: allStars, n: 21 },
+  ster21: { name: 'Meester van de zeven', text: 'Versla alle zeven eindbazen van Duisterdal op alle drie de manieren', check: (p) => STORY.reduce((n, z) => n + stars(p, z), 0), n: 21 },
   perfect: { name: 'Onaantastbaar', text: 'Versla een eindbaas zonder geraakt te worden', stat: 'perfect', n: 1 },
   kist: { name: 'Schatzoeker', text: 'Open 40 schatkisten', stat: 'chests', n: 40 },
-  runen: { name: 'Steenfluisteraar', text: 'Vind alle runenstenen', check: (p) => p.runes.length, n: 12 },
-  reiziger: { name: 'Wereldreiziger', text: 'Bezoek alle kampen', check: (p) => p.visited.length, n: 6 },
+  runen: { name: 'Steenfluisteraar', text: 'Vind alle runenstenen van Duisterdal', check: (p) => runesOf(p).length, n: 12 },
+  reiziger: { name: 'Wereldreiziger', text: 'Bezoek alle kampen van Duisterdal', check: (p) => atHome(p.visited), n: 6 },
   goud: { name: 'Rijk', text: 'Verzamel in totaal 25.000 goud', stat: 'gold', n: 25000 },
   legende: { name: 'Glimmend', text: 'Vind een legendarisch voorwerp', stat: 'legendary', n: 1 },
   legendes: { name: 'Verzamelaar', text: 'Vind 10 legendarische voorwerpen', stat: 'legendary', n: 10 },
@@ -131,9 +147,9 @@ export const ACHIEVEMENTS = {
   dief: { name: 'Houd de dief', text: 'Vang 3 schatgoblins', stat: 'thieves', n: 3 },
   diep10: { name: 'Diep gevallen', text: 'Bereik verdieping 10 in de Afgrond', check: (p) => p.abyss, n: 10 },
   diep25: { name: 'Bodemloos', text: 'Bereik verdieping 25 in de Afgrond', check: (p) => p.abyss, n: 25 },
-  held7: { name: 'Zevenvoudig held', text: 'Speel alle zeven kerkers uit op Heldhaftig', check: (p) => Object.values(p.hard).filter((r) => r.best >= 1).length, n: 7 },
+  held7: { name: 'Zevenvoudig held', text: 'Speel alle zeven kerkers van Duisterdal uit op Heldhaftig', check: (p) => atHome(Object.keys(p.hard).filter((z) => p.hard[z].best >= 1)), n: 7 },
   mythe: { name: 'Er was eens', text: 'Speel een kerker uit op Mythisch', check: (p) => Object.values(p.hard).filter((r) => r.best >= 2).length, n: 1 },
-  mythe7: { name: 'Een levende mythe', text: 'Speel alle zeven kerkers uit op Mythisch', check: (p) => Object.values(p.hard).filter((r) => r.best >= 2).length, n: 7 },
+  mythe7: { name: 'Een levende mythe', text: 'Speel alle zeven kerkers van Duisterdal uit op Mythisch', check: (p) => atHome(Object.keys(p.hard).filter((z) => p.hard[z].best >= 2)), n: 7 },
   vormen: { name: 'Eigen stijl', text: 'Gebruik 200 keer een variant van een vaardigheid', stat: 'forms', n: 200 },
   vogel: { name: 'Vogelvrij', text: 'Zweef in totaal 3 kilometer', stat: 'glide', n: 3000 },
   piloot: { name: 'Luchtacrobaat', text: 'Haal goud op drie vliegroutes', stat: 'goldFlights', n: 3 },
@@ -176,4 +192,5 @@ export const PETS = {
   ijspinguin: { name: 'Meneer Pinguïn', from: 'sneeuw', model: { kind: 'bird', look: 'penguin', skin: '#22283a', cloth: '#f4f4f0', scale: 0.6 } },
   draakje: { name: 'Baby-Ignarok', from: 'vulkaan', model: { kind: 'dragon', skin: '#c23a1e', cloth: '#ffcf5a', scale: 0.22 } },
   schaduwkat: { name: 'Schaduwkat', from: 'schaduw', model: { kind: 'beast', look: 'cat', skin: '#241c33', cloth: '#c56bff', eyes: '#ffe14a', scale: 0.55 } },
+  ...all('pets'),
 };

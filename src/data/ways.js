@@ -1,5 +1,6 @@
 // Drie manieren om een eindbaas te verslaan: met kracht, met een list of met genade.
 // `trick` is het soort list, dat staat in game/tricks.js. `gift` krijg je voor altijd als je hem spaart.
+import { all } from '../isles/index.js';
 
 export const KINDS = {
   kracht: { name: 'Met kracht', text: 'Vecht door tot de laatste klap.', prize: 'extra essentie' },
@@ -42,4 +43,5 @@ export const WAYS = {
     trick: 'zon', hint: 'Morvath gooit een zwarte zon naar je toe. Sla hem precies op tijd terug.', hit: 'De zwarte zon slaat in op zijn eigen meester!',
     mercy: 'Maak het af. Of... zou er nog iets van mij over zijn?', spared: 'Morvath legt zijn kroon neer. Voor het eerst in jaren is hij gewoon een mens.', gift: { name: 'Het laatste licht', text: '3% minder schade krijgen', bonus: { takenPct: 3 } },
   },
+  ...all('ways'),
 };

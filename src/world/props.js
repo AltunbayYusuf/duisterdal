@@ -2,6 +2,7 @@
 import { T } from '../gfx/textures.js';
 import { bake, shade, blend } from '../gfx/build.js';
 import { mulberry, rand, pick } from '../core/util.js';
+import { looks } from '../isles/index.js';
 
 const leaf = (w, h, d, x, y, z, c, sway = 0.5) => [w, h, d, x, y, z, c, T.LEAVES, { leaf: true, sway, flat: h < 0.8 }];
 /** Bladerkroon: een dichte kern met luchtige bladeren eromheen. */
@@ -29,6 +30,15 @@ const B = {
   wilg: (r) => {
     const h = rand(3, 4, r), c = pick(['#6f8a3a', '#7d9440', '#627d38'], r), p = [[0.62, h, 0.62, 0, h / 2, 0, '#5a4a35', T.BARK], [1.1, 0.4, 1.1, 0, 0.2, 0, '#4a3c2a', T.BARK], ...crown(4, 1.4, 4, 0, h + 0.4, 0, c)];
     for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.28, l = rand(1.3, 2.7, r); p.push(leaf(0.34, l, 0.34, Math.cos(a) * 1.9, h - l / 2 + 0.2, Math.sin(a) * 1.9, blend(c, '#a8b858', r() * 0.4), 2)); }
+    return p;
+  },
+  /** Een den die zijn leven lang in de wind stond: alles wijst dezelfde kant op. */
+  waaiden: (r) => {
+    const h = rand(3.2, 4.8, r), c = pick(['#4d7348', '#446a46', '#587a4c'], r), t = '#6e5e4e', p = [[0.8, 0.3, 0.7, 0, 0.12, 0, shade(t, 0.8), T.BARK]], at = [];
+    let x = 0;
+    for (let i = 0; i < 6; i++) { const w = 0.46 - i * 0.045, lean = 0.06 + i * 0.05; x += lean * (h / 6) * 1.8; p.push([w, h / 6 + 0.2, w, x, (i + 0.5) * (h / 6), 0, t, T.BARK, { r: [0, 0, -lean * 1.6] }]); at.push(x); }
+    for (const [i, w, up, d] of [[3, 1.9, 0.1, 1.5], [4, 2.7, 0.35, 2], [5, 2.5, 0.75, 1.7], [5, 1.5, 1.3, 1.1]]) p.push(...crown(w, 0.62, d, at[i] + w * 0.34, (i + 0.8) * (h / 6) + up, rand(-0.25, 0.25, r), i === 4 ? c : blend(c, '#8a9a5a', 0.2)));
+    p.push([0.9, 0.14, 0.14, at[3] + 0.5, h * 0.62, 0.1, t, T.BARK, { r: [0, 0.3, 0.2] }], leaf(1, 0.5, 0.8, at[3] + 1.1, h * 0.68, 0.25, shade(c, 0.92)));
     return p;
   },
   dood: (r) => bare(r, '#6a5c4c', null),
@@ -104,7 +114,7 @@ export function crystals(r, c, glow, size = 1, n = 5) {
 
 // Botsstraal en hoogte van losse spullen. Soorten die hier niet staan, kun je doorlopen.
 export const SOLID = {
-  eik: [0.42, 5], berk: [0.32, 5], den: [0.36, 6], sneeuwden: [0.36, 6], donkereik: [0.62, 7], wilg: [0.5, 5], dood: [0.4, 4], verkoold: [0.4, 4], duister: [0.4, 4], palm: [0.34, 5], cactus: [0.42, 2.6],
+  eik: [0.42, 5], berk: [0.32, 5], den: [0.36, 6], sneeuwden: [0.36, 6], donkereik: [0.62, 7], wilg: [0.5, 5], waaiden: [0.36, 4], dood: [0.4, 4], verkoold: [0.4, 4], duister: [0.4, 4], palm: [0.34, 5], cactus: [0.42, 2.6],
   steen: [0.8, 0.95], mossteen: [0.8, 0.95], zandsteen: [0.8, 0.95], ijsblok: [0.8, 0.95], lavasteen: [0.8, 0.95], duistersteen: [0.8, 0.95], boomstam: [0.6, 0.6], stronk: [0.45, 0.5], paddo: [0.32, 2], gloeipaddo: [0.32, 2],
   kristal: [0.55, 1.8], ijskristal: [0.55, 1.8], gloedkristal: [0.55, 1.8], ton: [0.38, 0.86], krat: [0.5, 0.86], hooibaal: [0.68, 0.9], paal: [0.52, 3.2], lantaarn: [0.2, 2.3], fakkel: [0.14, 2], wegwijzer: [0.14, 2],
 };
@@ -127,4 +137,5 @@ export const FLORA = {
   sneeuw: { trees: { sneeuwden: 6, dood: 0.6 }, density: 0.12, small: { ijsblok: 1.4, steen: 1, ijskristal: 0.7 }, smallDensity: 0.05 },
   vulkaan: { trees: { verkoold: 5 }, density: 0.06, small: { lavasteen: 3, gloedkristal: 0.9, botten: 0.6 }, smallDensity: 0.08 },
   schaduw: { trees: { duister: 5, gloeipaddo: 1 }, density: 0.1, small: { duistersteen: 2, kristal: 2, gloeipaddo: 1.4, botten: 0.6 }, smallDensity: 0.09 },
+  ...looks('flora'),
 };

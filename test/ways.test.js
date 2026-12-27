@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../src/game/rules.js';
-import { ZONES, STORY } from '../src/data/zones.js';
+import { ZONES, WORLD } from '../src/data/zones.js';
 import { BOSSES } from '../src/data/mobs.js';
 import { TRICKS_NEEDED, WAYS, WAY_IDS, allStars, stars } from '../src/data/ways.js';
 import { hurtMob, hurtPlayer } from '../src/game/combat.js';
@@ -91,10 +91,20 @@ const PLAY = {
     const s = k.orb;
     return s ? { yaw: angleTo(g.me, s) + Math.PI, attack: !s.back && dist(g.me, s) < 3.9 + 1.2 } : { yaw: angleTo(g.me, b) + Math.PI };
   },
+  kanon(g, b, k) {
+    // Achter een kanon gaan staan: dan komt hij vanzelf voor de loop. Duurt dat te lang, dan lok je hem naar het kanon dat het verst van hem af staat
+    const lit = k.list.some((q) => q.lit !== null), p = (k.plan ??= { t: 9 });
+    p.t += DT;
+    if (!lit && (p.t > 8 || !k.ready(p))) Object.assign(p, { t: 0, i: [0, 1, 2].filter((i) => k.ready({ i })).sort((x, y) => dist(b, k.spots[y]) - dist(b, k.spots[x]))[0] });
+    const q = k.list[p.i];
+    if (!q) { p.t = 9; return {}; }
+    if (!lit && k.list[g.target?.i]?.bright.visible) press(g);
+    return go(g, { x: q.x - Math.sin(q.a) * 1.7, z: q.z - Math.cos(q.a) * 1.7 }, q, 0.8)[0];
+  },
 };
 
 test('elke eindbaas heeft een list die je echt kunt uitvoeren, in elke fase', () => {
-  for (const zone of STORY) for (const cls of zone === 'weide' ? ['krijger', 'magier'] : ['krijger']) {
+  for (const zone of WORLD) for (const cls of zone === 'weide' ? ['krijger', 'magier'] : ['krijger']) {
     const { g, b, p, k } = meet(zone, { cls }), at = `${zone} (${cls})`, kind = WAYS[b.kind].trick;
     assert.equal(k.kind, kind);
     for (let n = 1; n <= TRICKS_NEEDED; n++) {
@@ -220,7 +230,7 @@ test('een baas smeekt om genade, en jij kiest', () => {
 });
 
 test('wie een baas spaart, wint ook, en krijgt voor altijd een gunst', () => {
-  for (const zone of STORY) {
+  for (const zone of WORLD) {
     const { g, b, p } = meet(zone), was = R.derive(p), [key, v] = Object.entries(WAYS[b.kind].gift.bonus)[0], { me } = g;
     beg(g, b);
     // Ernaartoe lopen en op E drukken
@@ -272,7 +282,7 @@ test('een oud spel houdt zijn gewonnen kerkers', () => {
   assert.deepEqual(p.ways, { weide: { kracht: 1 } });
   assert.deepEqual(R.migrate(structuredClone({ ...p, ways: { weide: { genade: 1 } } })).ways, { weide: { genade: 1 } });
   assert.ok(R.derive({ ...p, ways: undefined }).maxHp > 0, 'ook een voorbeeldheld zonder kerkers rekent goed');
-  for (const z of STORY) { const w = WAYS[ZONES[z].dungeon.boss]; assert.ok(w && w.hint && w.mercy && w.spared && Object.keys(w.gift.bonus).length === 1, z); }
+  for (const z of WORLD) { const w = WAYS[ZONES[z].dungeon.boss]; assert.ok(w && w.hint && w.mercy && w.spared && Object.keys(w.gift.bonus).length === 1, z); }
   assert.equal(Object.keys(WAYS).length, Object.keys(BOSSES).length);
 });
 
@@ -310,7 +320,7 @@ test('doodgaan of weggaan ruimt een list netjes op', () => {
 });
 
 test('de spullen voor een list staan niet in de weg', () => {
-  for (const zone of STORY) for (let i = 0; i < 3; i++) {
+  for (const zone of WORLD) for (let i = 0; i < 3; i++) {
     const { g, k, D } = meet(zone), { space } = D;
     // Van de deur naar elke plek lopen, om pilaren heen, zonder vast te lopen
     for (const o of k.spots) {

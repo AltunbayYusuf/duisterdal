@@ -50,7 +50,7 @@ test('voor gear heb je het level nodig, en buit ligt nooit ver boven je', () => 
   assert.ok(p.bag.includes(later));
   p.level = 11;
   assert.ok(R.isUpgrade(p, later) && R.equip(p, later.id) && p.gear.weapon === later);
-  assert.equal(R.needLevel(R.makeItem(44, 'mythisch', { type: 'ring' })), R.MAX_LEVEL, 'op het hoogste level mag je alles dragen');
+  assert.equal(R.needLevel(R.makeItem(R.MAX_LEVEL + 4, 'mythisch', { type: 'ring' })), R.MAX_LEVEL, 'op het hoogste level mag je alles dragen');
 
   const g = start('jager', 6);
   g.put(0, 74, 0);
