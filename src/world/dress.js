@@ -10,6 +10,7 @@ import { T } from '../gfx/textures.js';
 import { gear } from '../gfx/gears.js';
 import { hash, rand, randInt, shuffle } from '../core/util.js';
 import * as isles from '../isles/rooms.js';
+import { puff } from '../gfx/skykit.js';
 
 /** Naar welke kant een stuk gedraaid wordt als het tegen muur 0 tot 3 staat. */
 const QUARTER = [0, 2, 1, 3], { abs, hypot } = Math;
@@ -216,7 +217,7 @@ function runner({ D, c, theme }, p, q, long, wide) {
 }
 
 /** Wat er in een afgrond gebeurt: vallend water of lava, rotsen, ijsschotsen en drijvend hout. */
-const FALLS = { water: ['#8fe8e4', T.FALL, '#4fe0d0', 0.12], gif: ['#a8e85a', T.FALL, '#8fe84a', 0.2], lava: ['#ffffff', T.LAVA, '#ff6a1f', 0], zee: ['#7ae0d8', T.FALL, '#5fffe0', 0.14], leegte: ['#9a5cf0', T.FALL, '#a85aff', 0.5], mist: ['#a8dcf8', T.ICE, '#8fd8ff', 0.1], raderen: ['#fff0dc', T.FALL, '#ffc88a', 0.3], spiegels: ['#e4dcff', T.FALL, '#d0c8ff', 0.4], stekels: ['#e0b070', T.SAND, '#ffb45a', 0] };
+const FALLS = { water: ['#8fe8e4', T.FALL, '#4fe0d0', 0.12], gif: ['#a8e85a', T.FALL, '#8fe84a', 0.2], lava: ['#ffffff', T.LAVA, '#ff6a1f', 0], zee: ['#7ae0d8', T.FALL, '#5fffe0', 0.14], leegte: ['#9a5cf0', T.FALL, '#a85aff', 0.5], mist: ['#a8dcf8', T.ICE, '#8fd8ff', 0.1], raderen: ['#fff0dc', T.FALL, '#ffc88a', 0.3], spiegels: ['#e4dcff', T.FALL, '#d0c8ff', 0.4], stekels: ['#e0b070', T.SAND, '#ffb45a', 0], wolken: ['#ffffff', T.CLOTH, '#cfe0ff', 0.4] };
 const COGS = ['#a8784a', '#8a6248', '#6f8a78'].map((c, i) => gear(1, 0.24, c, { axis: 'y', n: 12 + i * 4 }));
 function depths(d, r) {
   const { D, c } = d, m = D.map, kind = D.theme.deep || 'water', [color, tex, light, glow] = FALLS[kind], spots = [], floor = [];
@@ -246,6 +247,7 @@ function depths(d, r) {
     else if (kind === 'mist') D.deco.box([s * 1.3, 0.3, s, x, y + 0.1, z, '#c8ecff', T.ICE, { r: [0.08, a, 0.06] }]);
     else if (kind === 'raderen') { if (s > 0.9) d.spin({ parts: COGS[Math.floor(a)], s: s * 1.7, axis: 'y', speed: a - 1.5 }, x, z, y + 0.5 + s, 0); }
     else if (kind === 'spiegels') D.deco.box([s * 0.7, s * 2, 0.1, x, y + s * 0.7, z, a > 1.5 ? '#dce8fa' : '#f4d4e8', a > 1.5 ? T.MIRROR : T.FACET, { r: [0.3, a, 0.4], glow: 0.3 }]);
+    else if (kind === 'wolken') D.deco.parts(puff(x, y + 0.35 * s, z, s * 0.8, a > 1.5 ? '#ffffff' : '#e2ecfb').map((q) => [...q.slice(0, 8), { glow: 0.12 }]));
     else if (kind === 'stekels') D.deco.add(new Builder().parts(PIECES.schedels(c).parts), x, y, z, Math.floor(a), 0.8);
   }
 }

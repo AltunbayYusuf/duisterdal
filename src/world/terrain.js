@@ -5,6 +5,8 @@ import { T } from '../gfx/textures.js';
 import { clamp, fbm, hash, lerp, noise, smooth } from '../core/util.js';
 
 export const WATER = -0.3;
+/** Zo diep is het overal waar een zwevend eiland (`land.float`) ophoudt: daar is alleen lucht. */
+export const VOID = -6;
 const Z = Object.fromEntries(ZONE_IDS.map((k, i) => [k, i]));
 const SECTOR = ZONE_IDS.map((k) => (ZONES[k].deg == null ? null : (ZONES[k].deg * Math.PI) / 180));
 
@@ -56,6 +58,7 @@ const HF = ZONE_IDS.map((k) => HEIGHT[k]);
 const coastOf = (land, x, z, r) => smooth(land.shore + 12, land.shore - 16, (land.outline ? land.outline(x, z, r) : r) + (noise(x * 0.03, z * 0.03, 77) - 0.5) * (land.fray ?? 36));
 /** Ruwe hoogte van een eiland over zee, zonder wegen en vlakke stukken. Genoeg voor een tekening op de zeekaart. */
 export function rough(land, x, z) {
+  if (land.float) return land.height(x, z);
   const r = Math.hypot(x, z), coast = r > land.shore + 36 ? 0 : coastOf(land, x, z, r);
   return coast > 0 ? lerp(-6, land.height(x, z, r), coast) : -6;
 }
@@ -73,6 +76,7 @@ export class Terrain {
     this.surf = new Uint8Array(n);
     this.road = new Float32Array(n);
     this.waterKind = new Uint8Array(n);
+    this.low = land.float ? new Float32Array(n).fill(VOID) : null; // de onderkant van een zwevend eiland
     this.build(progress);
   }
 
@@ -81,6 +85,8 @@ export class Terrain {
     return i < 0 || j < 0 || i >= size || j >= size ? -1 : j * size + i;
   }
   height(x, z) { const i = this.idx(x, z); return i < 0 ? -6 : this.h[i]; }
+  /** Hoogte van de onderkant; alleen bij zwevende eilanden. */
+  lowAt(x, z) { const i = this.idx(x, z); return i < 0 ? VOID : this.low[i]; }
   surface(x, z) { const i = this.idx(x, z); return i < 0 ? T.SAND : this.surf[i]; }
   zoneAt(x, z) { const i = this.idx(x, z); return i < 0 ? this.land.zones[0] : ZONE_IDS[this.zone[i]]; }
   onRoad(x, z) { const i = this.idx(x, z); return i >= 0 && this.road[i] > 0.6; }
@@ -103,6 +109,7 @@ export class Terrain {
       if (r > SHORE + 36) { raw[k] = -6; zone[k] = this.zoneOf(x, z, r); continue; }
       if (land.height) {
         // Over zee: één gebied, met een eigen vorm
+        if (land.float) { zone[k] = only; raw[k] = land.height(x, z, r); continue; }
         const coast = coastOf(land, x, z, r);
         zone[k] = only;
         raw[k] = coast > 0 ? lerp(-6, land.height(x, z, r), coast) : -6;
@@ -169,6 +176,7 @@ export class Terrain {
       const target = Math.round((y ?? Math.max(0.5, raw[this.idx(x, z)])) * 2) / 2;
       disc(x, z, r + b, (k, d) => {
         const v = smooth(r + b, r, d);
+        if (land.float && raw[k] <= VOID) return; // naast het eiland blijft het leeg
         raw[k] = lerp(raw[k], target, v);
         if (d < r + 2) { lava[k] = 0; ice[k] = 0; }
       });
@@ -177,7 +185,8 @@ export class Terrain {
     // 4. Wegen: ze volgen het land, maar zonder steile stukken en nooit onder water.
     const roadH = new Float32Array(SIZE * SIZE);
     for (const def of land.roads) {
-      const pts = path(def.pts).map(([x, z], i) => [x + Math.sin(i * 0.07) * 1.2 * smooth(40, 60, Math.hypot(x, z)), z + Math.cos(i * 0.06) * 1.2 * smooth(40, 60, Math.hypot(x, z))]);
+      const sway = land.float ? 0 : 1.2, pts = path(def.pts).map(([x, z], i) => [x + Math.sin(i * 0.07) * sway * smooth(40, 60, Math.hypot(x, z)), z + Math.cos(i * 0.06) * sway * smooth(40, 60, Math.hypot(x, z))]).filter(([x, z]) => !land.float || raw[this.idx(x, z)] > VOID);
+      if (!pts.length) continue;
       let ys = pts.map(([x, z]) => Math.max(0.5, raw[this.idx(x, z)]));
       const k0 = this.idx(...pts[0]), branch = road[k0] > 0.6; // een zijpad begint op de hoogte van de hoofdweg
       if (branch) ys[0] = roadH[k0];
@@ -199,14 +208,16 @@ export class Terrain {
     // 5. Afronden op halve blokken en de ondergrond kiezen
     for (let k = 0; k < raw.length; k++) {
       let y = raw[k];
+      if (land.float && y <= VOID) { h[k] = VOID; road[k] = 0; continue; }
       if (road[k] > 0) { y = lerp(y, roadH[k], road[k]); if (road[k] > 0.5) lava[k] = ice[k] = 0; }
       h[k] = Math.max(-6, Math.round(y * 2) / 2);
     }
     if (!land.height) disc(VOLCANO.x, VOLCANO.z, 12.5, (k) => { h[k] = Math.round(VOLCANO.h * 0.6); });
-    for (let t = 0; t < 8 && this.escape(); t++);
+    if (!land.float) for (let t = 0; t < 8 && this.escape(); t++); // wie van een zwevend eiland valt, komt vanzelf weer boven
+    if (land.float) for (let j = 0, k = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++, k++) if (h[k] > VOID) this.low[k] = Math.round(Math.min(h[k] - 1, land.under(i - HALF + 0.5, j - HALF + 0.5, h[k])) * 2) / 2;
     for (let j = 1; j < SIZE - 1; j++) for (let i = 1; i < SIZE - 1; i++) {
       const k = j * SIZE + i, y = h[k], x = i - HALF + 0.5, z = j - HALF + 0.5, r = Math.hypot(x, z);
-      const steep = Math.max(Math.abs(y - h[k - 1]), Math.abs(y - h[k + 1]), Math.abs(y - h[k - SIZE]), Math.abs(y - h[k + SIZE]));
+      const drop = land.float ? (o) => (o > VOID ? Math.abs(y - o) : 0) : (o) => Math.abs(y - o), steep = Math.max(drop(h[k - 1]), drop(h[k + 1]), drop(h[k - SIZE]), drop(h[k + SIZE]));
       const n = noise(x * 0.11, z * 0.11, 95), f = hash(i, j, 97), beach = waterKind[k] === 9;
       waterKind[k] = land.mirror && !beach && y > -1 ? 3 : land.liquid || 0; // op de zoutvlakte is ondiep water een spiegel
       let s;

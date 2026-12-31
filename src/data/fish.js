@@ -37,6 +37,11 @@ export const FISH = {
   tonijn: { name: 'Blauwe tonijn', in: ['zee'], w: 11, rare: 1, cm: [90, 260], price: 90, pull: 0.74, look: { l: 1.4, h: 0.54, body: '#2a4a8a', fin: '#ffcf3e', belly: '#d8e4f0' } },
   zwaardvis: { name: 'Zwaardvis', in: ['zee'], w: 5, rare: 2, cm: [150, 380], price: 250, pull: 0.86, look: { l: 1.6, h: 0.42, body: '#5a6ab0', fin: '#3a4a8a', belly: '#e0e8f8', sword: true } },
   lantaarnvis: { name: 'Lantaarnvis', in: ['zee'], w: 6, rare: 2, night: true, cm: [30, 90], price: 230, pull: 0.66, look: { l: 0.85, h: 0.6, body: '#2a2f4a', fin: '#4a5a8a', belly: '#6a7ab0', eye: '#ffe95a', lamp: true, glow: 0.15 } },
+  // Boven het Wolkenrijk gooi je je lijn over de rand
+  pluisvis: { name: 'Pluisvis', in: ['wolken'], w: 40, rare: 0, cm: [15, 45], price: 60, pull: 0.36, look: { l: 0.7, h: 0.5, body: '#f4f8ff', fin: '#b8d0f0', belly: '#ffffff' } },
+  regenboogforel: { name: 'Echte regenboogforel', in: ['wolken'], w: 24, rare: 1, cm: [30, 80], price: 130, pull: 0.58, look: { l: 1, h: 0.32, body: '#6ab8ff', fin: '#ff6a8a', belly: '#ffe95a', stripe: '#7ae08a', glow: 0.25 } },
+  donderpaling: { name: 'Donderpaling', in: ['wolken'], w: 14, rare: 1, cm: [70, 210], price: 160, pull: 0.72, look: { l: 1.6, h: 0.16, body: '#4a4f7a', fin: '#ffe24a', belly: '#c8ccf0', eel: true, glow: 0.35 } },
+  zeppelinvis: { name: 'Zeppelinvis', in: ['wolken'], w: 5, rare: 2, cm: [180, 420], price: 390, pull: 0.86, look: { l: 1.5, h: 0.62, body: '#e8584a', fin: '#fff2dc', belly: '#f4e0b8', stripe: '#fff2dc' } },
   // De drie waar de verhalen over gaan
   oudesnoek: { name: 'Oude Koning Snoek', in: ['weide'], w: 0.6, rare: 3, cm: [160, 210], price: 1050, pull: 0.92, look: { l: 1.7, h: 0.4, body: '#3f5a2a', fin: '#ffcf3e', belly: '#e8e0a0', stripe: '#ffe08a', horn: true, glow: 0.3 } },
   maanvis: { name: 'Maanvis', in: ['zee'], w: 1.6, rare: 3, night: true, cm: [120, 300], price: 1540, pull: 0.94, look: { l: 1.1, h: 1.05, body: '#dfe8ff', fin: '#8fb0ff', belly: '#ffffff', glow: 0.45 } },

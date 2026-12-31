@@ -6,6 +6,8 @@ export class Space {
     this.map = new Map();
     this.stamp = 0;
     this.firm = null; // grond voor wie niet over een afgrond mag; in een kerker is die daar zo hoog als een muur
+    this.low = null; // onderkant van zwevend land: daaronder is er geen grond
+    this.none = () => -6; // en dan val je tot hier
     this.roof = null; // hoogte van het plafond, voor wie een hoofd heeft dat hij kan stoten (e.head)
   }
 
@@ -41,7 +43,7 @@ export class Space {
 
   /** Hoogste vlak waarop je kunt staan, niet hoger dan y. */
   floorAt(x, z, y) {
-    let best = this.ground(x, z);
+    let best = this.low && y < this.low(x, z) ? this.none() : this.ground(x, z);
     this.near(x, z, 0.01, (c) => {
       if (c.top <= y && c.top > best && this.inside(c, x, z, 0.12)) best = c.top;
     });
@@ -56,7 +58,7 @@ export class Space {
 
   /** Is er een muur, boom of grond op dit punt? Door de spijlen van een leuning kun je heen kijken en schieten. */
   hit(x, y, z, pad = 0) {
-    if (this.ground(x, z) > y) return true;
+    if (this.ground(x, z) > y && !(this.low && y < this.low(x, z))) return true;
     return this.near(x, z, pad + 0.01, (c) => c.top > y && c.bottom < y && !c.slats && this.inside(c, x, z, pad));
   }
 
@@ -73,7 +75,7 @@ export class Space {
    */
   move(e, dx, dz, step = 0.6) {
     const len = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(len / 0.4));
-    const ground = (!e.over && this.firm) || this.ground, fit = e.fit ?? e.r;
+    const solid = (!e.over && this.firm) || this.ground, fit = e.fit ?? e.r, ground = this.low ? (x, z) => (e.y + (e.h || 1.7) < this.low(x, z) ? -99 : solid(x, z)) : solid;
     let bumped = false;
     for (let s = 0; s < n; s++) {
       const r = Math.min(e.r, 0.9), lim = e.y + step, q = r * 0.62;
@@ -114,7 +116,7 @@ export class Space {
   /** Past iemand met straal r hier zonder ergens in te staan? */
   free(x, z, r, y, h = 1.7) {
     const ground = this.firm || this.ground;
-    for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (ground(x + a, z + b) > y + 0.6) return false;
+    for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (ground(x + a, z + b) > y + 0.6 && !(this.low && y + h < this.low(x + a, z + b))) return false;
     return !this.near(x, z, r + 0.01, (c) => c.top > y + 0.6 && c.bottom < y + h && this.inside(c, x, z, r));
   }
 }

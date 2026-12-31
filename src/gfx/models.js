@@ -8,6 +8,7 @@ import { weaponParts, offhandParts } from './gear.js';
 import { myceel, slak } from './models_zwam.js';
 import { HATS_KOPER, keyParts, ketel, klokkenmaker, trein, watch } from './models_koper.js';
 import { HATS_ZOUT, hannah, krab, niemand, prisma, vlinder, walvis } from './models_zout.js';
+import { ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos } from './models_wolk.js';
 import { clamp, lerp } from '../core/util.js';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -675,7 +676,7 @@ function dragon(r, m) {
   };
 }
 
-const KINDS = { hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
+const KINDS = { ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos, hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
 
 export function makeModel(model) {
   const r = new Rig(model);
@@ -685,7 +686,7 @@ export function makeModel(model) {
 }
 /** Standbeeld van een model: alles in één stuk metaal, hoogstens h hoog en w breed, met de voeten op nul. side draait lange dieren half opzij. */
 export function statue(model, color, h = 1, w = 99, side = 0) {
-  const rig = makeModel(model), pos = [], norm = [], col = [], uv = [], mat = [], idx = [], v = new THREE.Vector3(), turn = new THREE.Matrix3(), [r, g, b] = [...rgb(color)];
+  const rig = makeModel(model), pos = [], norm = [], col = [], uv = [], mat = [], idx = [], v = new THREE.Vector3(), turn = new THREE.Matrix3(), [r, g, b] = color ? [...rgb(color)] : [1, 1, 1];
   rig.animate({ t: 0.6, walk: 0, move: 0, atk: 0, hover: 0 });
   rig.group.updateMatrixWorld(true);
   rig.group.traverseVisible((o) => {
@@ -697,10 +698,10 @@ export function statue(model, color, h = 1, w = 99, side = 0) {
       pos.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).applyMatrix3(turn).normalize();
       norm.push(v.x, v.y, v.z);
-      const k = 0.4 + Math.min(0.75, (C.getX(i) + C.getY(i) + C.getZ(i)) * 0.4);
-      col.push(r * k, g * k, b * k);
+      const k = 0.4 + Math.min(0.75, (C.getX(i) + C.getY(i) + C.getZ(i)) * 0.4), M = o.geometry.attributes.aMat;
+      if (color) col.push(r * k, g * k, b * k); else col.push(C.getX(i), C.getY(i), C.getZ(i)); // zonder kleur houdt het beeld zijn eigen kleuren
       uv.push(U.getX(i), U.getY(i));
-      mat.push(T.METAL, 0, 0);
+      if (color || !M) mat.push(T.METAL, 0, 0); else mat.push(M.getX(i), M.getY(i), 0);
     }
     for (const i of o.geometry.index.array) idx.push(base + i);
   });

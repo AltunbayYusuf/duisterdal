@@ -334,11 +334,11 @@ const angle = (g, id, clumsy) => {
 };
 
 test('vissen: elk water heeft zijn vissen, en met geduld vang je ze', () => {
-  assert.equal(Object.keys(FISH).length, ACHIEVEMENTS.visboek.n);
-  for (const kind of ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'schaduw', 'lava', 'zee']) for (const night of [false, true]) { const id = pickFish({ rod: 1 }, kind, night, () => 0.2); assert.ok(FISH[id].in.includes(kind), kind); }
+  assert.ok(Object.values(FISH).filter((f) => !f.in.includes('wolken')).length >= ACHIEVEMENTS.visboek.n, 'het visboek kan vol zonder het Wolkenrijk');
+  for (const kind of ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'schaduw', 'lava', 'zee', 'wolken']) for (const night of [false, true]) { const id = pickFish({ rod: 1 }, kind, night, () => 0.2); assert.ok(FISH[id].in.includes(kind), kind); }
   const seen = new Set();
-  for (let i = 0; i < 6000; i++) for (const k of ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'schaduw', 'lava', 'zee']) seen.add(pickFish({ rod: 3 }, k, true));
-  assert.equal(seen.size, 30, 'elke soort bijt ooit');
+  for (let i = 0; i < 6000; i++) for (const k of ['weide', 'bos', 'moeras', 'woestijn', 'sneeuw', 'schaduw', 'lava', 'zee', 'wolken']) seen.add(pickFish({ rod: 3 }, k, true));
+  assert.equal(seen.size, Object.keys(FISH).length, 'elke soort bijt ooit');
 
   const g = start('krijger', 4), { p } = g;
   toDock(g);

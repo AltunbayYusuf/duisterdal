@@ -29,6 +29,11 @@ function buildMap(t) {
   for (let k = 0; k < SIZE * SIZE; k++) {
     const y = t.h[k], o = k * 4;
     d[o + 3] = 255;
+    if (t.low && y < WATER) { // wolken
+      const i = k % SIZE, j = (k / SIZE) | 0, n = (hash(i >> 3, j >> 3, 5) * 0.6 + hash(i >> 2, j >> 2, 6) * 0.4) * 34;
+      d[o] = 206 + n; d[o + 1] = 222 + n * 0.8; d[o + 2] = 244 + n * 0.3;
+      continue;
+    }
     if (y < WATER && t.surf[k] !== T.ICE && t.waterKind[k] !== 3) {
       const w = clamp((WATER - y) / 4.5, 0, 1), n = hash(k % SIZE >> 2, (k / SIZE) >> 2, 5) * 6;
       d[o] = 62 - 34 * w + n; d[o + 1] = 142 - 72 * w + n; d[o + 2] = 190 - 60 * w + n;

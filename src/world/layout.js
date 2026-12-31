@@ -111,16 +111,22 @@ export const MAINLAND = {
   roads: ROADS, river: RIVER, lakes: LAKES, flat: FLAT, pois: POIS, winds: WINDS, giants: GIANT_SPOTS, chests: 14, harbour: HARBOUR,
 };
 
+/** Op zwevende eilanden loopt er een pad van elke bezienswaardigheid naar elke brug. */
+const trails = (land, pois) => (land.bridges || []).flatMap(([a, b, kind]) => (kind === 'veer' ? [] : [[a, b], [b, a]])).filter(([q]) => land.islets[q]).map(([q, o]) => {
+  const [x, z, R] = land.islets[q], [tx, tz] = land.islets[o] || o, L = Math.hypot(tx - x, tz - z), dx = (tx - x) / L, dz = (tz - z) / L, near = pois.find((p) => Math.hypot(p.x - x, p.z - z) < 7), from = near ? near.r * 0.92 : 3;
+  return { pts: [[x + dx * from, z + dz * from], [x + dx * R * 1.16, z + dz * R * 1.16]], w: 1.7 };
+});
+
 /** Maakt van de tekening van een eiland over zee net zo'n pakketje. Afstanden zijn in meters vanaf het midden. */
 function overseas(isle) {
   const { land, zone, id } = isle, d = zone.dungeon, o = OUTPOSTS[id], [hx, hz] = land.harbour, far = Math.hypot(d.x - land.start[0], d.z - land.start[1]);
   const pois = land.pois.map(([type, x, z, more]) => ({ type, x, z, r: 6, ...more }));
   return {
     town: 0, chests: 8, river: null, path: undefined, ...land, id, name: isle.name, zones: [id], far, pois, giants: Object.fromEntries(Object.entries(land.giants).map(([k, [x, z]]) => [k, { x, z }])),
-    harbour: { x: hx, z: hz, q: 0 },
-    lakes: [{ x: hx, z: hz + 24, r: 19, d: 3 }, ...(land.lakes || [])],
-    fairway: [hx, hz + 22, hz + 80], // van de haven naar open zee
-    flat: [[hx, hz, 11, 9, 1], [o.x, o.z, 14, 12], [d.x, d.z, 9, 12], ...(land.flat || []), ...pois.filter((p) => p.flat !== false).map((p) => [p.x, p.z, p.r, 9])],
+    harbour: { x: hx, z: hz, q: 0 }, roads: [...land.roads, ...(land.float ? trails(land, pois) : [])],
+    lakes: [...(land.float ? [] : [{ x: hx, z: hz + 24, r: 19, d: 3 }]), ...(land.lakes || [])],
+    fairway: land.float ? null : [hx, hz + 22, hz + 80], // van de haven naar open zee
+    flat: [[hx, hz, 11, 9, land.float ? undefined : 1], [o.x, o.z, 14, 12], [d.x, d.z, 9, 12], ...(land.flat || []), ...pois.filter((p) => p.flat !== false).map((p) => [p.x, p.z, p.r, 9])],
   };
 }
 /** Alle eilanden, op naam. */

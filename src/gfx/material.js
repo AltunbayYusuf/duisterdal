@@ -7,6 +7,7 @@ export const shared = {
   uTime: { value: 0 },
   uTiles: { value: tileTexture() },
   uWind: { value: 1 },
+  uDim: { value: 1 }, // hoeveel van het vaste licht in een kerker er nog brandt
   uLit: { value: 1 }, // ramen branden 's avonds feller
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uSunGlow: { value: new THREE.Color(0, 0, 0) },
@@ -67,9 +68,9 @@ function setup(mat, kind, baked = false) {
   mat.onBeforeCompile = (s) => {
     if (baked) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLight;\nvarying vec3 vLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLight = aLight;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLight;\nuniform float uShade;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLight;\nuniform float uShade;\nuniform float uDim;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.indirectDiffuse *= uShade;
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight * (0.95 + 0.05 * sin(uTime * 9.0 + vWorld.x * 0.7) * sin(uTime * 5.3 + vWorld.z * 0.6));`);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vLight * uDim * (0.95 + 0.05 * sin(uTime * 9.0 + vWorld.x * 0.7) * sin(uTime * 5.3 + vWorld.z * 0.6));`);
     }
     for (const k of Object.keys(shared)) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader

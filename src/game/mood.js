@@ -51,8 +51,8 @@ export function updateWeather(g, dt) {
 
 export function moodFor(g, snap = false) {
   if (g.dungeon) {
-    const { def, theme } = g.dungeon, boss = g.inBossRoom;
-    return { sky: theme.sky || blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1) * (g.mods.has('donker') ? 0.45 : 1), air: theme.air, lamp: theme.lamp ?? 1.05, mirror: boss ? g.dungeon.mirror : undefined, snap: true };
+    const { def, theme, dim = 1 } = g.dungeon, boss = g.inBossRoom;
+    return { sky: theme.sky || blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1) * (g.mods.has('donker') ? 0.45 : 1) * dim, dim, air: theme.air, lamp: theme.lamp ?? 1.05, mirror: boss ? g.dungeon.mirror : undefined, snap: true };
   }
   const z = ZONES[g.zone], [near, far, cover, mist, air] = PLACE[g.zone], w = g.weather?.kind, out = { ...air };
   const own = ISLE[g.zone]?.look.skies?.[w] || {}; // weer dat alleen op dat eiland bestaat
@@ -64,6 +64,7 @@ export function moodFor(g, snap = false) {
   if (w === 'asregen') out.as = 1;
   if (g.night > 0.4) { delete out.pluis; if (!wet && (g.zone === 'weide' || g.zone === 'bos')) out.vuurvlieg = 1; }
   if (g.indoors) for (const k of Object.keys(out)) delete out[k]; // binnen regent het niet
+  if (g.world?.land.float && !g.world.frozen && g.hero.y < -1.4) return { sky: '#ffffff', fog: '#f4f9ff', cloud: '#ffffff', near: 0.4, far: 13, cover: 1, mist: [0, 0, 1], light: 1, rain: 0, air: {}, wind: 1, snap: true }; // midden in een wolk
   return {
     sky: own.sky || z.sky, fog: own.fog || z.fog, cloud: CLOUD[g.zone], near: near * (storm ? 0.25 : own.near ?? 1), far: far * (storm ? 0.42 : own.far ?? 1), cover: cover + storm * 0.25, mist: [mist, -1, 5],
     light: g.zone === 'sneeuw' ? 0.85 : g.zone === 'woestijn' ? 0.92 : 1, rain: wet, air: out, wind: wet || storm ? 2 : 1, snap,

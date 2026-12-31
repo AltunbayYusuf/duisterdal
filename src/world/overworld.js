@@ -1,6 +1,6 @@
 // De open wereld: landschap in stukken van 32 × 32, bomen, bouwwerken en alles waar je iets mee kunt.
 import * as THREE from 'three';
-import { Terrain, WATER } from './terrain.js';
+import { Terrain, VOID, WATER } from './terrain.js';
 import { Space, solidsOf } from './space.js';
 import { Home } from './home.js';
 import { Village } from './village.js';
@@ -13,6 +13,8 @@ import { placeHarbour } from './ship.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { CLOCKWORK, alarmClock } from './clockwork.js';
 import { LIGHTWORK } from './lightwork.js';
+import { SKYWORK } from './skywork.js';
+import { placeBridges } from './bridges.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { PLAIN } from '../gfx/mirror.js';
 import { T } from '../gfx/textures.js';
@@ -20,7 +22,7 @@ import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, 
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
-const MOVING = { ...CLOCKWORK, ...LIGHTWORK };
+const MOVING = { ...CLOCKWORK, ...LIGHTWORK, ...SKYWORK };
 const REGROW = 40; // zoveel seconden duurt het voor een kapotte stuifzwam weer opkomt
 const key = (i, j) => (i + 50) * 1000 + j + 50;
 
@@ -62,6 +64,12 @@ export class Overworld {
     this.main = this.land.id === HOME;
     this.posts = this.land.zones.filter((z) => OUTPOSTS[z]).map((z) => OUTPOSTS[z]);
     this.space = new Space((x, z) => this.terrain.height(x, z));
+    if (this.land.float) { // zwevende eilanden: eronder is lucht, en als het vriest kun je over de wolken lopen
+      this.frozen = false;
+      this.space.ground = (x, z) => { const h = this.terrain.height(x, z); return h <= VOID && this.frozen ? WATER : h; };
+      this.space.low = (x, z) => this.terrain.lowAt(x, z);
+      this.space.none = () => (this.frozen ? WATER : VOID);
+    }
     this.chunks = new Map();
     this.byChunk = new Map(); // wat er in elk stuk staat
     this.trees = [];
@@ -89,7 +97,7 @@ export class Overworld {
 
   // ---------- Vloer en regels ----------
   floor(x, z, y = 1e9) { return this.space.floorAt(x, z, y); }
-  water(x, z) { return this.terrain.depth(x, z); }
+  water(x, z) { return this.frozen ? 0 : this.terrain.depth(x, z); }
   zoneAt(x, z) { return this.terrain.zoneAt(x, z); }
   levelAt(x, z) { return this.terrain.levelAt(x, z); }
   safe(x, z) { const { town, harbour } = this.land; return Math.hypot(x, z) < town || this.posts.some((o) => Math.hypot(x - o.x, z - o.z) < 18) || Math.hypot(x - harbour.x, z - harbour.z) < 14; }
@@ -313,6 +321,7 @@ export class Overworld {
     });
     this.runeCount = rune;
     placeHarbour(this);
+    if (land.bridges) placeBridges(this);
 
     // Losse schatkisten op afgelegen plekken
     for (let i = 0, made = 0; i < 600 && made < land.chests; i++) {
@@ -377,6 +386,7 @@ export class Overworld {
 
   /** Alles waar je vanaf het dorp te voet kunt komen, op een raster van 2 bij 2 meter. */
   onFoot() {
+    if (this.land.float) return (x, z) => this.terrain.height(x, z) > VOID && !this.land.apart?.some(([a, b, r]) => Math.hypot(x - a, z - b) < r);
     const t = this.terrain, { size: SIZE, half: HALF } = t, N = SIZE / 2, h = new Float32Array(N * N), seen = new Uint8Array(N * N), at = (x, z) => Math.floor((z + HALF) / 2) * N + Math.floor((x + HALF) / 2), queue = [at(...this.land.start)];
     for (let k = 0; k < N * N; k++) { const x = (k % N) * 2 - HALF + 1, z = Math.floor(k / N) * 2 - HALF + 1; h[k] = Math.hypot(x, z) > t.edge - 6 || t.surface(x, z) === T.LAVA ? 99 : t.height(x, z); }
     seen[queue[0]] = 1;
@@ -495,7 +505,7 @@ export class Overworld {
 
   /** Bouwt één stuk landschap in kleine stapjes, zodat het beeld niet hapert. */
   *chunkJob(ci, cj) {
-    const t = this.terrain, { h, size: SIZE, half: HALF } = t, b = new Builder(), grass = new Builder(), l = b.s, c = [0, 0, 0], sc = [0, 0, 0], ao = [1, 1, 1, 1];
+    const t = this.terrain, { h, low, size: SIZE, half: HALF } = t, b = new Builder(), grass = new Builder(), l = b.s, c = [0, 0, 0], sc = [0, 0, 0], ao = [1, 1, 1, 1], rock = this.land.rock ?? T.STONE;
     const push = (x, y, z, nx, ny, nz, r, g, bl, u, v, tex) => { l.pos.push(x, y, z); l.norm.push(nx, ny, nz); l.col.push(r, g, bl); l.uv.push(u, v); l.mat.push(tex, 0, 0); };
     for (let j = 0; j < CHUNK; j++) {
       for (let i = 0; i < CHUNK; i++) {
@@ -516,8 +526,9 @@ export class Overworld {
         }
         if (ao[0] + ao[2] > ao[1] + ao[3]) l.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); else l.idx.push(i0 + 1, i0 + 2, i0 + 3, i0 + 1, i0 + 3, i0);
         const side = SIDE[s], fringe = FRINGE.has(s);
-        const wallQ = (hn, ax, az, bx, bz, nx, nz) => {
-          if (hn >= y) return;
+        const wallQ = (hn, ax, az, bx, bz, nx, nz, kn) => {
+          if (low) hn = Math.max(hn, low[k]); // een zwevend eiland houdt vanonder op
+          if (hn >= y && !(low && h[kn] > VOID && low[kn] > low[k])) return;
           this.color(k, x, z, side, sc);
           let top = y;
           const quad = (y1, y0, col, tex, d0, d1) => {
@@ -528,13 +539,26 @@ export class Overworld {
             push(ax, y1, az, nx, 0, nz, col[0] * r1, col[1] * r1, col[2] * r1, 0, y1, tex);
             l.idx.push(m, m + 1, m + 2, m, m + 2, m + 3);
           };
+          if (low) { // eerst aarde, daaronder rots, en onderaan steekt het ene blok verder uit dan het andere
+            const rc = this.color(k, x, z, rock, [0, 0, 0]), part = (a, z0) => { const cut = y - 1.5 - hash(x, z, 161); if (a > cut) quad(a, Math.max(z0, cut), sc, side, 0.8, 0.92); if (z0 < cut) quad(Math.min(a, cut), z0, rc, rock, 0.5, 0.78); };
+            if (hn < y) { if (fringe) { quad(y, y - 0.1875, c, s, 0.92, 0.95); top = y - 0.1875; } part(top, hn); }
+            if (h[kn] > VOID && low[kn] > low[k]) part(Math.min(low[kn], y), low[k]);
+            return;
+          }
           if (fringe) { quad(y, y - 0.1875, c, s, 0.92, 0.95); top = y - 0.1875; }
           quad(top, hn, sc, side, 0.72, fringe ? 0.86 : 0.95);
         };
-        wallQ(e, x + 1, z + 1, x + 1, z, 1, 0);
-        wallQ(w, x, z, x, z + 1, -1, 0);
-        wallQ(S, x, z + 1, x + 1, z + 1, 0, 1);
-        wallQ(n, x + 1, z, x, z, 0, -1);
+        wallQ(e, x + 1, z + 1, x + 1, z, 1, 0, k + 1);
+        wallQ(w, x, z, x, z + 1, -1, 0, k - 1);
+        wallQ(S, x, z + 1, x + 1, z + 1, 0, 1, k + SIZE);
+        wallQ(n, x + 1, z, x, z, 0, -1, k - SIZE);
+        if (low) { // de onderkant
+          const m = l.size, f = 0.44, d = low[k];
+          this.color(k, x, z, rock, sc);
+          push(x, d, z, 0, -1, 0, sc[0] * f, sc[1] * f, sc[2] * f, 0, 0, rock); push(x + 1, d, z, 0, -1, 0, sc[0] * f, sc[1] * f, sc[2] * f, 1, 0, rock);
+          push(x + 1, d, z + 1, 0, -1, 0, sc[0] * f, sc[1] * f, sc[2] * f, 1, 1, rock); push(x, d, z + 1, 0, -1, 0, sc[0] * f, sc[1] * f, sc[2] * f, 0, 1, rock);
+          l.idx.push(m, m + 1, m + 2, m, m + 2, m + 3);
+        }
         this.decor(grass, k, x, y, z, s, c);
       }
       if (j % 4 === 3) yield;
@@ -574,6 +598,7 @@ export class Overworld {
 
   /** Grof eiland voor de verte: blokken van 4 × 4, met een blokje per boom. */
   buildFar() {
+    if (this.land.float) return this.farFloat();
     const t = this.terrain, { size: SIZE, half: HALF } = t, Q = 4, N = SIZE / Q, SEC = this.main ? 6 : 4, c = [0, 0, 0], hs = new Float32Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let m = 99; for (let b = 0; b < Q; b++) for (let a = 0; a < Q; a++) m = Math.min(m, t.h[(j * Q + b) * SIZE + i * Q + a]); hs[j * N + i] = m; }
     this.farGroup = new THREE.Group();
@@ -592,13 +617,46 @@ export class Overworld {
         if (o < y) b.quad(l, [[p[0][0], o, p[0][1]], [p[1][0], o, p[1][1]], [p[1][0], y, p[1][1]], [p[0][0], y, p[0][1]]], n, [sd, sd, sd, sd], [[0, o], [4, o], [4, y], [0, y]], SIDE[s]);
       }
     }
+    this.farTrees(secs, per);
+    for (const b of secs) { const g = b.geometry(); if (g) { const m = new THREE.Mesh(g, far); m.matrixAutoUpdate = false; this.farGroup.add(m); } }
+    this.group.add(this.farGroup);
+  }
+  /** Zwevende eilanden in de verte: ook van onderen, want je kijkt er vaak tegenaan. */
+  farFloat() {
+    const t = this.terrain, { size: SIZE, half: HALF } = t, Q = 4, N = SIZE / Q, SEC = 4, c = [0, 0, 0], hs = new Float32Array(N * N).fill(VOID), ls = new Float32Array(N * N).fill(VOID), rock = this.land.rock ?? T.STONE, per = N / SEC;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      let n = 0, top = 99, low = 0;
+      for (let b = 0; b < Q; b++) for (let a = 0; a < Q; a++) { const k = (j * Q + b) * SIZE + i * Q + a; if (t.h[k] > VOID) { n++; top = Math.min(top, t.h[k]); low += t.low[k]; } }
+      if (n >= 8) { hs[j * N + i] = top; ls[j * N + i] = Math.min(top - 1, Math.round((low / n) * 2) / 2); }
+    }
+    this.farGroup = new THREE.Group();
+    const secs = Array.from({ length: SEC * SEC }, () => new Builder());
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+      const o = j * N + i, y = hs[o], d = ls[o];
+      if (y <= VOID) continue;
+      const k = (j * Q + 2) * SIZE + i * Q + 2, x = i * Q - HALF, z = j * Q - HALF, s = t.surf[k], b = secs[Math.floor(j / per) * SEC + Math.floor(i / per)], l = b.s;
+      this.color(k, x, z, s, c);
+      const col = [...c], rc = [...this.color(k, x, z, rock, c)], dim = (f) => rc.map((v) => v * f), up = dim(0.44), sd = dim(0.66);
+      b.quad(l, [[x, y, z + Q], [x + Q, y, z + Q], [x + Q, y, z], [x, y, z]], [0, 1, 0], [col, col, col, col], [[0, 0], [4, 0], [4, 4], [0, 4]], s);
+      b.quad(l, [[x, d, z], [x + Q, d, z], [x + Q, d, z + Q], [x, d, z + Q]], [0, -1, 0], [up, up, up, up], [[0, 0], [4, 0], [4, 4], [0, 4]], rock);
+      for (const [dn, p, n] of [[1, [[x + Q, z + Q], [x + Q, z]], [1, 0, 0]], [-1, [[x, z], [x, z + Q]], [-1, 0, 0]], [N, [[x, z + Q], [x + Q, z + Q]], [0, 0, 1]], [-N, [[x + Q, z], [x, z]], [0, 0, -1]]]) {
+        const wall = (y1, y0) => b.quad(l, [[p[0][0], y0, p[0][1]], [p[1][0], y0, p[1][1]], [p[1][0], y1, p[1][1]], [p[0][0], y1, p[0][1]]], n, [sd, sd, sd, sd], [[0, y0], [4, y0], [4, y1], [0, y1]], rock), hn = Math.max(hs[o + dn], d);
+        if (hn < y) wall(y, hn);
+        if (hs[o + dn] > VOID && ls[o + dn] > d) wall(Math.min(ls[o + dn], y), d);
+      }
+    }
+    this.farTrees(secs, per);
+    for (const b of secs) { const g = b.geometry(); if (g) { const m = new THREE.Mesh(g, far); m.matrixAutoUpdate = false; this.farGroup.add(m); } }
+    this.group.add(this.farGroup);
+  }
+  /** Een blokje per boom, voor in de verte. */
+  farTrees(secs, per) {
+    const { half: HALF } = this.terrain, Q = 4, SEC = Math.sqrt(secs.length);
     const TC = { eik: ['#4f8f34', 3, 3], berk: ['#8fae45', 2, 3], den: ['#33682f', 2, 5], sneeuwden: ['#c8dcdc', 2, 5], donkereik: ['#2f6a30', 4, 4], wilg: ['#627a38', 3.6, 3], palm: ['#5fa040', 2, 1], dood: ['#5a4c3c', 0.6, 3], verkoold: ['#2a2222', 0.6, 3], duister: ['#3a2f4e', 0.6, 3], gloeipaddo: ['#6a5ac0', 1.4, 1], ...Object.assign({}, ...Object.values(looks('far'))) };
     for (const [x, y, z, type, s] of this.trees) {
       const [col, w, hh, up = type === 'palm' ? 4.5 : 1.6] = TC[type] || TC.eik, i = Math.floor((x + HALF) / Q), j = Math.floor((z + HALF) / Q);
       secs[Math.floor(j / per) * SEC + Math.floor(i / per)]?.box([w * s, hh * s, w * s, x, y + (up + hh / 2) * s, z, col, T.GRASS, { skip: 'bottom' }]);
     }
-    for (const b of secs) { const g = b.geometry(); if (g) { const m = new THREE.Mesh(g, far); m.matrixAutoUpdate = false; this.farGroup.add(m); } }
-    this.group.add(this.farGroup);
   }
 
   setRadius(r) { if (r !== this.radius) { this.radius = r; this.center = [999, 999]; } }
@@ -674,8 +732,6 @@ export class Overworld {
     this.chunks.clear();
     if (!this.sea) return;
     this.scene.remove(this.sea);
-    this.sea.geometry.dispose();
-    this.sea.material.uniforms.uMap.value.dispose();
-    this.sea.material.dispose();
+    this.sea.userData.dispose();
   }
 }

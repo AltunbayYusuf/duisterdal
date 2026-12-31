@@ -156,7 +156,7 @@ export const ACHIEVEMENTS = {
   duik: { name: 'Uit de lucht gevallen', text: 'Raak 25 vijanden met een duikaanval', stat: 'plunges', n: 25 },
   vis1: { name: 'Beet!', text: 'Vang je eerste vis', stat: 'fish', n: 1 },
   vis100: { name: 'Vol net', text: 'Vang 100 vissen', stat: 'fish', n: 100 },
-  visboek: { name: 'Alles wat zwemt', text: 'Vang alle dertig vissoorten', check: (p) => Object.keys(p.fishBook).length, n: 30 },
+  visboek: { name: 'Alles wat zwemt', text: 'Vang dertig soorten vis', check: (p) => Object.keys(p.fishBook).length, n: 30 },
   kok: { name: 'Chef-kok', text: 'Maak alle twaalf gerechten', check: (p) => Object.keys(p.cooked).length, n: 12 },
   handel: { name: 'Handelsgeest', text: 'Verdien 2.500 goud met verkopen', stat: 'sold', n: 2500 },
   koopman: { name: 'Rijke koopman', text: 'Verdien 50.000 goud met verkopen', stat: 'sold', n: 50000 },

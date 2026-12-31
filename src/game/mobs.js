@@ -14,6 +14,7 @@ import { updateDoom } from './forms.js';
 import { landing, toward } from './steps.js';
 import { quirks } from './quirks.js';
 import { still } from './still.js';
+import { lost } from './clouds.js';
 import { WATER } from '../world/terrain.js';
 
 const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25), STILL = tinted('#ffd9a0', 0.5), PALE = tinted('#a8ccff', 0.42);
@@ -69,6 +70,7 @@ const seesMe = (g, m) => g.area.space.sees(m.x, m.y + Math.min(m.h * 0.8, 2.4), 
 function bad(g, m, x, z) {
   if (g.dungeon) return false;
   const a = g.area;
+  if (a.land.float) return a.floor(x, z, m.base + 1.2) < m.base - 2.5 || (a.safe(x, z) && !m.boss); // niet van een eiland af, wel een brug op
   return a.water(x, z) > (m.def.model.kind === 'croc' || m.def.model.kind === 'frog' ? 1.6 : 0.8) || (a.hot(x, z, a.floor(x, z, m.base + 1)) && m.zone !== 'vulkaan') || (a.safe(x, z) && !m.boss);
 }
 
@@ -397,9 +399,13 @@ export function updateMob(g, m, dt) {
   if (m.dead) return;
 
   // Hoogte: over de grond of zwevend
-  const wing = g.dungeon && m.over, f = Math.max(g.area.floor(m.x, m.z, m.base + 1.3), (m.liftT -= dt) > 0 ? m.lift : -1e9);
+  if (m.drop > 0) m.hov = m.drop = Math.max(0, m.drop - dt * 7); // zijn ballon is geknapt
+  const wing = g.dungeon && m.over;
+  let f = Math.max(g.area.floor(m.x, m.z, m.base + 1.3), (m.liftT -= dt) > 0 ? m.lift : -1e9);
+  if (f < WATER + 1 && m.hov > 0.4 && !g.dungeon && g.world.land.float) { const y = m.brink?.y ?? me.y; f = m.awake ? clamp(me.y, y - 14, y + 14) : y; } // wie vliegt, valt niet in de wolken
   m.base += clamp(f - m.base, (wing ? -5 : -14) * dt, (wing ? 6 : 9) * dt);
   m.y = m.base + m.hov + (m.leap || 0);
+  if (!g.dungeon && g.world.land.float) { if (f > WATER + 1 && !m.leap && Math.abs(f - m.base) < 1) m.brink = { x: m.x, y: f, z: m.z }; else if (m.base < WATER - 2.6 && !m.leap) return lost(g, m, killMob, removeMob); }
   if (m.elite?.some((e) => e.aura) && D < 2.6 && !g.safe) { m.auraT = (m.auraT || 0) + dt; if (m.auraT > 0.8) { m.auraT = 0; hurtPlayer(g, m.dmg * 0.16, m.level, { kind: 'dot', from: m }); } }
 
   // Kringen in ondiep water, ook van wie je niet kunt zien

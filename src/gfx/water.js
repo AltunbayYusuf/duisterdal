@@ -96,6 +96,7 @@ export function makeWater(terrain, sky) {
     u.uFogNear.value = sky.fog.near;
     u.uFogFar.value = sky.fog.far;
   };
+  mesh.userData.dispose = () => { mesh.geometry.dispose(); map.dispose(); mesh.material.dispose(); };
   /** Kringen in het water, waar iemand een voet neerzet. */
   let ring = 0;
   mesh.userData.ring = (x, z, power = 0.5) => { u.uRings.value[ring++ % RINGS].set(x, z, shared.uTime.value, power); };

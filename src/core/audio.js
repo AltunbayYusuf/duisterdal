@@ -157,6 +157,14 @@ const SOUNDS = {
   stone: (s) => { s.noise(0.35, { f: 330, to: 110, v: 0.8 }); s.tone(70, 44, 0.3, { type: 'sine', v: 0.4 }); },
   metal: (s) => { s.tone(740, 700, 0.18, { v: 0.07 }); s.tone(1110, 1040, 0.14, { v: 0.05 }); s.noise(0.05, { type: 'bandpass', f: 3000, v: 0.3 }); },
   neigh: (s) => { s.tone(900, 1250, 0.18, { type: 'sawtooth', v: 0.09, lp: 2400, vib: 26 }); s.tone(1200, 480, 0.6, { type: 'sawtooth', v: 0.1, lp: 2200, vib: 20, at: 0.17 }); },
+  /** Wolkenrijk: een wolk die niest, een schaap, een haan, een vinger tegen de lippen, een gaap, en iemand die eindelijk slaapt. */
+  nies: (s) => { for (const [f, at] of [[300, 0], [360, 0.24]]) { s.noise(0.2, { type: 'bandpass', f: f * 3, to: f * 5, q: 1, v: 0.2, a: 0.14, at }); s.tone(f, f * 1.3, 0.18, { type: 'triangle', v: 0.1, a: 0.1, at }); } s.noise(0.5, { f: 3400, to: 260, v: 0.9, at: 0.52 }); s.tone(420, 90, 0.34, { type: 'sawtooth', v: 0.2, lp: 1500, at: 0.52 }); },
+  beh: (s) => s.tone(rand(330, 420), 290, 0.55, { type: 'sawtooth', v: 0.12, lp: 1500, vib: 24, a: 0.05 }),
+  haan: (s) => { for (const [f, to, at, d] of [[520, 620, 0, 0.12], [640, 700, 0.15, 0.12], [700, 980, 0.3, 0.34], [960, 560, 0.62, 0.4]]) { s.tone(f, to, d, { type: 'sawtooth', v: 0.1, lp: 3000, vib: 14, at }); s.tone(f * 2, to * 2, d, { type: 'triangle', v: 0.05, at }); } },
+  sst: (s) => { s.noise(0.7, { ...SHARP, f: 3800, to: 5200, v: 0.42, a: 0.06 }); s.noise(0.5, { type: 'bandpass', f: 6200, q: 2, v: 0.2, a: 0.1 }); },
+  geeuw: (s) => { s.tone(150, 260, 0.7, { type: 'sawtooth', v: 0.16, lp: 760, vib: 4, a: 0.3 }); s.tone(260, 92, 1.3, { type: 'sawtooth', v: 0.18, lp: 620, vib: 4, a: 0.1, at: 0.68 }); s.noise(1.8, { type: 'bandpass', f: 420, to: 260, q: 1.2, v: 0.4, a: 0.5 }); },
+  snurk: (s) => { s.noise(1.3, { type: 'bandpass', f: 130, to: 210, q: 5, v: 0.9, a: 0.4 }); s.tone(58, 72, 1.2, { type: 'sawtooth', v: 0.14, lp: 260, vib: 20, a: 0.4 }); s.noise(1.2, { type: 'bandpass', f: 900, to: 480, q: 2, v: 0.16, a: 0.3, at: 1.6 }); },
+  slaaplied: (s) => { for (const [f, at, d] of [[659, 0, 0.5], [659, 0.5, 0.25], [784, 0.75, 0.9], [659, 1.7, 0.5], [659, 2.2, 0.25], [784, 2.45, 0.9]]) { s.tone(f, f, d + 0.5, { type: 'sine', v: 0.18, a: 0.02, at }); s.tone(f * 3, f * 3, d * 0.6, { type: 'sine', v: 0.04, at }); } },
   // Omgeving
   bird: (s) => { const f = rand(2300, 3600); for (let i = 0, n = 2 + ((Math.random() * 4) | 0); i < n; i++) s.tone(f * rand(0.9, 1.15), f * rand(0.8, 1.25), 0.07, { type: 'sine', v: 0.1, at: i * 0.11 }); },
   cricket: (s) => { for (let i = 0; i < 6; i++) s.tone(4200, 4100, 0.025, { type: 'sine', v: 0.06, at: i * 0.05 }); },

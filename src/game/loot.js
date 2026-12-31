@@ -11,6 +11,7 @@ import { T } from '../gfx/textures.js';
 import { spoilParts } from '../gfx/spoils.js';
 import { DROPS, SPOILS, TREASURES, TROPHY, spoilValue } from '../data/spoils.js';
 import { WORLD, ZONES } from '../data/zones.js';
+import { WATER } from '../world/terrain.js';
 import { pick, rand, randInt, weighted } from '../core/util.js';
 
 const COIN = [[0.22, 0.22, 0.05, 0, 0, 0, '#ffcf3e', T.METAL, { glow: 0.5 }], [0.1, 0.12, 0.07, 0, 0, 0, '#ffe98a', T.METAL, { glow: 0.5 }]];
@@ -25,6 +26,7 @@ export const itemColor = (i) => (i.set ? SET_COLOR : RARITIES[i.rarity].color);
 /** Laat iets op de grond vallen: { type: gold|hp|mana|meat|essence|key|spoil|item, n, item, id }. */
 export function drop(g, x, y, z, o) {
   if (g.dungeon?.deep(x, z)) { const q = g.dungeon.shore(x, z); x = q.x; y = Math.max(y, q.y + 0.4); z = q.z; } // niets verdwijnt in een afgrond
+  if (!g.dungeon && g.world.land.float && !(g.world.floor(x, z, y + 3) > WATER)) ({ x, y, z } = g.me.perch || g.me); // en ook niet in de wolken
   const grp = new THREE.Group(), m = o.type === 'item' ? mesh(itemParts(o.item), false) : new THREE.Mesh(sharedGeo(PARTS[o.type] || spoilParts(o.id)), solid);
   if (o.type === 'item') m.scale.setScalar(o.item.slot === 'weapon' ? 0.62 : 0.55);
   if (o.type === 'gold') m.scale.setScalar(o.n > 40 ? 1.5 : 1);
@@ -66,7 +68,7 @@ export function updateDrops(g, dt) {
     } else {
       if (full && D < 2 && !(g.fullMsg > g.t)) { g.fullMsg = g.t + 4; g.ui.msg('Je tas is vol. Verkoop iets in een winkel of breek het af bij de smid.', '#ff9a6a'); }
       let f = g.area.floor(e.x, e.z, e.y + 0.4) + 0.34;
-      if (f > e.y + 1.5) { e.x = e.okX; e.z = e.okZ; e.vx = e.vz = 0; f = g.area.floor(e.x, e.z, e.y + 0.4) + 0.34; } else { e.okX = e.x; e.okZ = e.z; } // onderweg in een muur blijven steken: terug naar de laatste vrije plek
+      if (f > e.y + 1.5 || (f < WATER - 1 && !g.dungeon && g.world.land.float)) { e.x = e.okX; e.z = e.okZ; e.vx = e.vz = 0; f = g.area.floor(e.x, e.z, e.y + 0.4) + 0.34; } else { e.okX = e.x; e.okZ = e.z; } // onderweg in een muur blijven steken: terug naar de laatste vrije plek
       e.vy -= 14 * dt;
       if (e.vx || e.vz) { g.area.space.move(e, e.vx * dt, e.vz * dt, 0.3); e.vx *= 1 - dt * 2.4; e.vz *= 1 - dt * 2.4; }
       e.y += e.vy * dt;

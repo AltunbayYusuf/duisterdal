@@ -8,7 +8,7 @@ import { find } from '../src/isles/fights.js';
 import { Stage } from '../src/gfx/stage.js';
 import { makeModel } from '../src/gfx/models.js';
 import { Overworld } from '../src/world/overworld.js';
-import { Terrain, WATER } from '../src/world/terrain.js';
+import { Terrain, VOID, WATER } from '../src/world/terrain.js';
 import { LANDS } from '../src/world/layout.js';
 import { Game } from '../src/game/game.js';
 import { makeMob, removeMob } from '../src/game/mobs.js';
@@ -22,6 +22,7 @@ import { NPCS, QUESTS } from '../src/data/quests.js';
 import { SETS, UNIQUES } from '../src/data/items.js';
 import { CRAFTS, DROPS, SPOILS } from '../src/data/spoils.js';
 import { THEMES } from '../src/world/dungeon.js';
+import { drive } from './herd.js';
 
 const DT = 1 / 30, LIFE = 1e9;
 const stage = new Stage(), home = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
@@ -49,10 +50,13 @@ for (const isle of ISLES) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = i - H + 0.5, z = j - H + 0.5, k = j * N + i;
       if (Math.hypot(x, z) > terrain.edge) continue;
-      const floor = space.floorAt(x, z, terrain.depth(x, z) > 1.1 ? WATER + 2.6 : terrain.height(x, z) + 1.6); // boven diep water telt het dek van een schip
+      const empty = land.float && terrain.height(x, z) <= VOID; // tussen zwevende eilanden tellen alleen de bruggen
+      const floor = space.floorAt(x, z, empty ? 60 : terrain.depth(x, z) > 1.1 ? WATER + 2.6 : terrain.height(x, z) + 1.6); // boven diep water telt het dek van een schip
+      if (empty && floor < WATER) continue;
       y[k] = terrain.depth(x, z) > 1.1 ? Math.max(floor, WATER - 1.05) : floor;
       kind[k] = space.free(x, z, 0.36, floor) ? (y[k] > floor ? 2 : 1) : 0;
     }
+    const apart = (x, z) => !!land.apart?.some(([a, b, r]) => Math.hypot(x - a, z - b) < r); // daar kom je alleen langs een omweg, en die heeft een eigen test
     const at = (x, z) => Math.floor(z + H) * N + Math.floor(x + H), [sx, sz] = land.harbour.step, home = at(sx, sz);
     assert.ok(kind[home], 'je stapt aan wal op een vrije plek');
     const flood = (climb) => { const seen = new Uint8Array(N * N), queue = [home]; seen[home] = 1; for (const a of queue) for (const d of [1, -1, N, -N]) { const b = a + d; if (kind[b] && !seen[b] && climb(a, b)) { seen[b] = 1; queue.push(b); } } return seen; };
@@ -60,7 +64,7 @@ for (const isle of ISLES) {
     const near = (x, z, r) => { for (let a = -r; a <= r; a += 0.7) for (let b = -r; b <= r; b += 0.7) if (Math.hypot(a, b) <= r && walk[at(x + a, z + b)]) return true; return false; };
     const places = [...world.interact.filter((o) => o.y - terrain.height(o.x, o.z) < 5).map((o) => [`${o.kind} ${o.id ?? o.zone ?? ''}`, o.x, o.z, o.r]), ...Object.entries(land.giants).map(([k, o]) => [k, o.x, o.z, 5]), ...land.pois.map((o) => [o.name, o.x, o.z, o.r + 2]), ...g.npcs.map((n) => [n.id, n.x, n.z, 2]), ...world.camps.map((c) => [c.name, c.x, c.z, c.r])];
     assert.ok(places.length > 30, `${places.length} plekken`);
-    assert.deepEqual(places.filter(([, x, z, r]) => !near(x, z, r)).map(([n, x, z]) => `${n} (${Math.round(x)}, ${Math.round(z)})`), []);
+    assert.deepEqual(places.filter(([, x, z, r]) => !near(x, z, r) && !apart(x, z)).map(([n, x, z]) => `${n} (${Math.round(x)}, ${Math.round(z)})`), []);
     for (let k = 0; k < N * N; k++) if (there[k] && !back[k]) stuck.push(`${(k % N) - H}, ${Math.floor(k / N) - H}`);
     assert.ok(stuck.length < 5, `vast bij ${stuck.length} plekken, zoals ${stuck.slice(0, 5).join(' | ')}`);
     // Van de haven kun je naar open zee
@@ -80,11 +84,13 @@ for (const isle of ISLES) {
 
   test(`${name}: er lopen vijanden rond en elke soort vecht zonder rekenfouten`, () => {
     const g = on(id, 'krijger', level);
-    g.put(land.start[0], land.start[1] - 40);
+    const field = land.field || [land.start[0], land.start[1] - 40];
+    g.put(...field);
     play(g, 12, () => { g.me.inv = 1e9; g.me.hp = g.d.maxHp; });
     assert.ok(g.mobs.length > 2 && g.mobs.every((m) => zone.mobs[m.kind] || zone.night[m.kind] || GIANTS[m.kind] || MOBS[m.kind].ai?.flee), g.mobs.map((m) => m.kind).join());
     for (const kind of Object.keys(isle.mobs)) for (const elite of [false, true]) {
       for (const m of [...g.mobs]) removeMob(g, m);
+      g.put(...field); // een windhoos kan je een heel eind weggooien
       const { me } = g, m = makeMob(g, kind, me.x + 4, me.z + 2, { level, elite, awake: true });
       let hits = 0;
       play(g, 20, () => { g.weather = { kind: 'helder', left: 99 }; if (me.hp < LIFE) hits++; g.d.maxHp = me.hp = LIFE; me.inv = 0; });
@@ -187,6 +193,9 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
         g.put(x, z, undefined, y);
         play(g, 0.5, care);
       },
+      // Alle hendels van het Weerhuis
+      weer: () => { for (const k of ['regen', 'vorst', 'onweer', 'helder']) { beside(g.world.interact.find((o) => o.weer === k), 1.4); assert.equal(g.target?.weer, k); g.interact(); play(g, 0.4, () => { me.inv = 1e9; }); assert.equal(g.weather.kind, k); } },
+      schaap: () => { for (const s of g.world.flock.list) { g.put(s.x + 4, s.z + 4); assert.ok(drive(g, s, (inp) => { care(); step(g, inp); }), 'het schaap loopt de kooi in'); } play(g, 0.2, care); },
       barst: (goal) => { for (let i = 0; i < goal.n; i++) g.smash(g.world.breakables[0]); },
       // Achteruit een herberg in lopen die er alleen is als je niet kijkt
       fata: () => {

@@ -5,6 +5,7 @@ import { Post } from './post.js';
 import { Particles, Air, Lights } from './particles.js';
 import { Fx } from './fx.js';
 import { makeWater, WATER_Y } from './water.js';
+import { makeClouds } from './cloudsea.js';
 import { Mirror, PLAIN } from './mirror.js';
 import { shared } from './material.js';
 
@@ -53,7 +54,7 @@ export class Stage {
   /** De zee rond het eiland waar je nu bent; elk eiland heeft zijn eigen. */
   useSea(world) {
     if (this.water) this.water.visible = false;
-    if (!world.sea) this.scene.add((world.sea = makeWater(world.terrain, this.sky)));
+    if (!world.sea) this.scene.add((world.sea = world.land.float ? makeClouds(this.sky) : makeWater(world.terrain, this.sky)));
     this.water = world.sea;
   }
 
@@ -87,6 +88,7 @@ export class Stage {
     this.time += dt;
     shared.uTime.value = this.time % 3600;
     shared.uWind.value = mood.wind ?? 1;
+    shared.uDim.value = mood.dim ?? 1;
     const cam = this.camera.position;
     this.sky.update(dt, clock, mood, cam);
     const dark = mood.indoor ? 1 : 1 - this.sky.day;

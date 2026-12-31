@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mesh } from '../gfx/build.js';
 import { T } from '../gfx/textures.js';
 import { solidsOf } from './space.js';
+import { balloon } from '../gfx/balloon.js';
 import { Site } from './buildings.js';
 import { WATER } from './terrain.js';
 
@@ -44,15 +45,18 @@ function pier(s) {
 /** Zet de steiger en het schip neer. Het schip deint, en je kunt erop staan. */
 export function placeHarbour(world) {
   const { harbour } = world.land, { x, z, q } = harbour, b = world.build(pier(new Site(9)), x, z, q), rot = (q * Math.PI) / 2, [sx, sz] = b.at(0, 9.4), parts = shipParts(), ship = new THREE.Group();
+  // Boven de wolken hangt het schip aan een ballon
+  const Y = world.land.float ? b.y - 1.3 : WATER;
+  if (world.land.float) parts.push(...balloon(0.4, 16.5, 0, 5.4, ['#e8584a', '#fff2dc']), ...[[3.4, 1.2], [3.4, -1.2], [-2.6, 1.2], [-2.6, -1.2]].map(([a, c]) => [0.06, 10.6, 0.06, 0.4 + (a - 0.4) * 0.72, 6.6, c * 1.1, '#c8a868', T.THATCH, { c: 0, r: [c * 0.03, 0, (a - 0.4) * 0.05] }]));
   ship.add(mesh(parts));
-  ship.position.set(sx, WATER, sz);
+  ship.position.set(sx, Y, sz);
   ship.rotation.y = rot;
-  ship.userData.tick = (dt, t) => { ship.position.y = WATER + Math.sin(t * 1.1) * 0.05; ship.rotation.x = Math.sin(t * 0.8) * 0.018; ship.rotation.z = Math.sin(t * 0.63 + 1) * 0.01; };
+  ship.userData.tick = (dt, t) => { ship.position.y = Y + Math.sin(t * 1.1) * 0.05; ship.rotation.x = Math.sin(t * 0.8) * 0.018; ship.rotation.z = Math.sin(t * 0.63 + 1) * 0.01; };
   world.group.add(ship);
   world.moving.push(ship);
-  for (const c of solidsOf(parts, sx, WATER, sz, q)) world.space.add(c);
+  for (const c of solidsOf(parts, sx, Y, sz, q)) world.space.add(c);
   const [lx, lz] = b.at(5.1, 10.6), [ex, ez] = b.at(0, 6.4), [nx, nz] = b.at(1.1, 1.2);
-  world.lights.push({ x: lx, y: 2, z: lz, color: '#ffcf6a', power: 10, range: 10 });
+  world.lights.push({ x: lx, y: Y + 2.3, z: lz, color: '#ffcf6a', power: 10, range: 10 });
   harbour.npc = [nx, nz, rot + Math.PI];
   harbour.step = [...b.at(0, 2.6), rot]; // hier stap je aan wal
   world.thing({ kind: 'schip', x: ex, y: b.y + 0.5, z: ez, r: 2.6, label: 'Bekijk de zeekaart', around: true });

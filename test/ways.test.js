@@ -50,6 +50,15 @@ const press = (g, i) => { const o = g.target; if (o?.kind === 'list' && (i === u
 
 /** Hoe een speler elke list uitvoert: krijgt het spel en de baas, geeft terug wat hij doet. */
 const PLAY = {
+  nachtlampje(g, b, k) {
+    // Is het donker, dan langs alle lampjes: steeds het dichtstbijzijnde dat nog uit is
+    if (!k.dark) return go(g, b, b, 5)[0];
+    const i = [0, 1, 2, 3].filter((j) => !k.list[j].lit).sort((x, y) => dist(g.me, k.spots[x]) - dist(g.me, k.spots[y]))[0];
+    if (i === undefined) return {};
+    const [inp, there] = go(g, k.spots[i], k.spots[i], 2.2);
+    if (there) press(g, i);
+    return inp;
+  },
   rots(g, b, k) {
     // Naar de dichtstbijzijnde paal met een rots, en pas hakken als de baas eronder staat
     const i = k.list.map((q, j) => j).filter((j) => k.list[j].state === 'hangt').sort((x, y) => dist(g.me, k.spots[x]) - dist(g.me, k.spots[y]))[0];

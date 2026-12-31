@@ -124,6 +124,7 @@ test('elk raadsel in het spel zelf: de kist blijft dicht tot het klaar is', () =
 
 test('drie klappen, een geheime kamer, een bladzijde en de opdrachten die erbij horen', () => {
   const g = start('krijger', 12), { p } = g;
+  g.die = () => {}; // een held van level 12 overleeft geen stekels in de Vuurburcht
   assert.equal(Q.questState(p, 'g4'), 'locked');
   p.quests.done.push('s_olle');
   Q.accept(g, 'g1');
@@ -134,7 +135,7 @@ test('drie klappen, een geheime kamer, een bladzijde en de opdrachten die erbij 
     const D = g.dungeon, w = D.breakables.find((b) => b.type === 'muur'), page = D.interact.find((o) => o.kind === 'blad');
     g.put(w.x + w.nx * 1.5, w.z + w.nz * 1.5, 0);
     face(g, w);
-    play(g, 5, () => ({ attack: true, yaw: g.me.yaw }));
+    play(g, 5, () => { g.me.hp = g.d.maxHp; return { attack: true, yaw: g.me.yaw }; });
     assert.ok(w.room.found && !D.breakables.includes(w), zone);
     assert.equal(p.tally.secrets, n + 1);
     g.put(page.x + w.nx * 1.2, page.z + w.nz * 1.2, 0);

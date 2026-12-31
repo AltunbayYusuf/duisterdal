@@ -299,7 +299,7 @@ export class Game {
     const { me } = this, H = this.world.home, home = this.area === this.world && H.inside(x, z, 0.6);
     if (home && !H.owned) { x = H.front.x; z = H.front.z - 1.8; } // hier stond in een oud spel nog geen huis
     clearArms(this);
-    Object.assign(me, { x, z, vx: 0, vy: 0, vz: 0, px: 0, pz: 0, rush: null, dance: null, atk: null, grounded: true, air: 0, glide: false, plunge: false, high: 0 });
+    Object.assign(me, { x, z, vx: 0, vy: 0, vz: 0, px: 0, pz: 0, rush: null, dance: null, atk: null, grounded: true, air: 0, glide: false, plunge: false, high: 0, hurl: null });
     me.y = me.camY = me.top = this.area.floor(x, z, home ? H.y + 1.6 : y !== undefined ? y + 0.8 : 1e9);
     if (yaw !== undefined) this.look(yaw, 0);
     for (const a of this.allies) { a.x = x + 1; a.z = z + 1; a.y = me.y; }

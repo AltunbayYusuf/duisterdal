@@ -10,7 +10,7 @@ import { updateDoom } from './forms.js';
 import { hurtMerc, mercKill } from './merc.js';
 import { begs, finish } from './ways.js';
 import { pop, vanish } from './quirks.js';
-import { died, factor, powers } from '../isles/fights.js';
+import { died, factor, powers, ward } from '../isles/fights.js';
 
 export const ELEMENT = { fire: '#ff8a2e', ice: '#8fdcff', poison: '#9be05a', shock: '#ffe95a', magic: '#c9a0ff', holy: '#ffe9a0', phys: '#ffffff' };
 
@@ -237,6 +237,7 @@ export function hurtPlayer(g, raw, level, o = {}) {
     if (me.inv > g.t) { if (o.kind !== 'area' || me.dashT > 0) g.popup('Ontweken', '#bff0ff'); return 'ontweken'; }
     if (me.hidden > g.t && o.kind !== 'area') return 'ontweken';
     if (Math.random() < d.dodgeChance) { g.popup('Ontweken', '#bff0ff'); return 'ontweken'; }
+    if (o.from && ward(g, o)) return 'ontweken';
     if (me.block && !me.guardBroken && o.from && Math.abs(angleDiff(angleTo(me, o.from), me.yaw + Math.PI)) < 1.35) {
       const perfect = g.t - me.blockAt < 0.24;
       if (perfect) {
@@ -307,6 +308,8 @@ export function afflictPlayer(g, kind, raw, level) {
   if (kind === 'burn') s.burn = { until: g.t + 3, dps: raw * 0.15, level, tick: 0 };
   if (kind === 'slow') s.slow = { until: g.t + 2.2 };
   if (kind === 'root') s.root = { until: g.t + 1.1 };
+  if (kind === 'slaap') { s.root = { until: g.t + 1.5 }; g.popup('Zzz...', '#c8b8ff'); }
+  if (kind === 'sst') { for (let i = 0; i < 4; i++) g.cds[i] = Math.max(g.cds[i], 2.2); g.popup('Sst! Stil zijn!', '#ffd0d8'); g.tip('sst', 'Een kindermeisje! Zegt ze "Sst!" terwijl jij in haar kring staat, dan kun je twee tellen lang geen vaardigheden gebruiken. Stap eruit.'); }
   if (kind === 'tijd') { for (let i = 0; i < g.cds.length; i++) if (g.cds[i] > 0) g.cds[i] += 1; g.popup('Je tijd is gestolen!', '#ffd88a'); g.tip('tijd', 'Een tijddief! Elke klap laat je een tel langer wachten op je vaardigheden. Dood hem en je krijgt je tijd terug.'); }
 }
 export function tickPlayerStatus(g, dt) {

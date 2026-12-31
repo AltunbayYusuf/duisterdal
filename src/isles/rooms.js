@@ -2,6 +2,7 @@
 import * as zwam from './zwam_rooms.js';
 import * as koper from './koper_rooms.js';
 import * as zout from './zout_rooms.js';
+import * as wolk from './wolk_rooms.js';
 
-const ALL = [zwam, koper, zout], from = (k) => Object.assign({}, ...ALL.map((o) => o[k]));
+const ALL = [zwam, koper, zout, wolk], from = (k) => Object.assign({}, ...ALL.map((o) => o[k]));
 export const PIECES = from('PIECES'), SETS = from('SETS'), HALLS = from('HALL'), ABOVE = from('ABOVE'), RELIEFS = from('RELIEFS'), NICHES = from('NICHES');
