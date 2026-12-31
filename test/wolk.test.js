@@ -203,7 +203,8 @@ test('een donderschaap doet niets tot je het slaat, en dan gaat het onweren', ()
   const a = alone('donderschaap', null, 5, (g, m) => { dark = Math.max(dark, m.rig.dark || 0); });
   assert.ok(dark < 0.05, 'zolang je het met rust laat, blijft het wit');
   assert.ok(a.g.dangers.every((d) => d.color !== '#ffe24a'));
-  alone('donderschaap', null, 5, (g, m) => { if (g.t % 1 < 0.05) hurtMob(g, m, 1, { kind: 'melee' }); dark = Math.max(dark, m.rig.dark || 0); rings += g.dangers.filter((d) => d.color === '#ffe24a').length; });
+  // Een schaap dat net wakker is, wacht tot vijf tellen met zijn eerste onweer.
+  alone('donderschaap', null, 9, (g, m) => { if (g.t % 1 < 0.05) hurtMob(g, m, 1, { kind: 'melee' }); dark = Math.max(dark, m.rig.dark || 0); rings += g.dangers.filter((d) => d.color === '#ffe24a').length; });
   assert.ok(dark > 0.8 && rings > 10, `donker ${dark}, kringen ${rings}`);
 });
 
