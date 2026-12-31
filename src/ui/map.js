@@ -36,6 +36,7 @@ function buildMap(t) {
     }
     if (y < WATER && t.surf[k] !== T.ICE && t.waterKind[k] !== 3) {
       const w = clamp((WATER - y) / 4.5, 0, 1), n = hash(k % SIZE >> 2, (k / SIZE) >> 2, 5) * 6;
+      if (t.deep) { const c = own[t.surf[k]] || COLOR[t.surf[k]] || COLOR[T.SAND], q = clamp(0.3 - (y + 11) * 0.05 - (y < -15 ? (y + 15) * 0.2 : 0), 0.24, 0.85); [40, 122, 160].forEach((v, i) => { d[o + i] = c[i] * (1 - q) * 0.92 + v * q + n; }); continue; } // de stad schemert door het water heen
       d[o] = 62 - 34 * w + n; d[o + 1] = 142 - 72 * w + n; d[o + 2] = 190 - 60 * w + n;
       continue;
     }

@@ -28,6 +28,7 @@ const $ = (id) => document.getElementById(id);
 const SEA_TALK = [
   'Mare: "Dat lek is maar klein. Blijf er gewoon op staan."', 'Mare: "Zie je die wolk? Daar gaan we dwars doorheen."', 'Mare: "Een meeuw! Dat betekent land. Of een boze meeuw."',
   'Mare: "Niet over de rand hangen. De vissen lachen je uit."', 'Mare: "We zijn verdwaald. Grapje. Denk ik."', 'Mare: "Als ik spring, spring jij ook."',
+  'Mare: "Die walvis daar? Lijn 12. Altijd te laat, maar wel gratis."', 'Mare: "Er zwom net een badeend voorbij. Ik zeg niks."', 'Mare: "Onder ons ligt een stad. Als je zwaait, zwaaien ze terug."',
 ];
 /** Schrijft alleen naar het scherm als er echt iets veranderd is. */
 function put(el, k, v) {

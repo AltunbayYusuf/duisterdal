@@ -661,7 +661,8 @@ export class Game {
 
   // ---------- Bewoners ----------
   /** Vrije plek naast een bouwwerk, aan de kant van het dorp. */
-  beside(q) {
+  beside(q, spot) {
+    if (spot) return [...q.at(...spot), q.q * (Math.PI / 2) + (spot[2] || 0), q.base + 1.6]; // een vaste plek, zoals achter een toonbank
     const { space, terrain } = this.world, a0 = Math.atan2(-q.x, -q.z), y = terrain.height(q.x, q.z);
     for (let i = 0; i < 40; i++) { const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16, x = q.x + Math.sin(a) * (q.r - 0.9), z = q.z + Math.cos(a) * (q.r - 0.9); if (space.free(x, z, 0.8, y)) return [x, z, a]; }
     return null;
@@ -678,9 +679,9 @@ export class Game {
     const { land } = this.world;
     for (const [id, def] of Object.entries(NPCS)) {
       if (!def.harbour && (def.land || HOME) !== land.id) continue;
-      const at = def.harbour ? land.harbour.npc : def.poi ? this.beside(land.pois.find((q) => q.name === def.poi)) : def.zone ? OUTPOSTS[def.zone].npcAt : def.project ? VILLAGE.town[id] : VILLAGE.npcs[id];
+      const at = def.harbour ? land.harbour.npc : def.poi ? this.beside(land.pois.find((q) => q.name === def.poi), def.spot) : def.zone ? OUTPOSTS[def.zone].npcAt : def.project ? VILLAGE.town[id] : VILLAGE.npcs[id];
       if (!at) continue;
-      const [x, z] = at, rig = makeModel(MERCS[id] ? mercModel(this.p, id) : { kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, def.poi || def.zone || def.harbour ? 1e9 : 1), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
+      const [x, z] = at, rig = makeModel(MERCS[id] ? mercModel(this.p, id) : { kind: 'humanoid', ...def.look }), y = this.world.floor(x, z, at[3] ?? (def.poi || def.zone || def.harbour ? 1e9 : 1)), rot = at[2] ?? angleTo({ x, z }, OUTPOSTS[def.zone] || { x: 0, z: 0 });
       rig.group.position.set(x, y, z);
       this.world.group.add(rig.group);
       const solid = this.world.space.add({ x, z, r: 0.42, top: y + 1.8, bottom: y });

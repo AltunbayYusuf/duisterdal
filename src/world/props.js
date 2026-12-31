@@ -7,6 +7,7 @@ import { BRASS, COPPER, IRON, IVORY, RUST, VERDI, gear } from '../gfx/gears.js';
 import { looks } from '../isles/index.js';
 import { GLASSWORK, GLASSWORK_SOLID } from './props_zout.js';
 import { SKYPLANTS, SKYPLANTS_SOLID } from './props_wolk.js';
+import { SEAPLANTS, SEAPLANTS_SOLID } from './props_diep.js';
 
 const leaf = (w, h, d, x, y, z, c, sway = 0.5) => [w, h, d, x, y, z, c, T.LEAVES, { leaf: true, sway, flat: h < 0.8 }];
 /** Bladerkroon: een dichte kern met luchtige bladeren eromheen. */
@@ -98,7 +99,7 @@ const B = {
     return p;
   },
   ...GLASSWORK,
-  ...SKYPLANTS,
+  ...SKYPLANTS, ...SEAPLANTS,
   // ---------- Koperstad ----------
   /** Een boom van koperen buis, met tandwielen als kruin. */
   koperboom: (r) => {
@@ -228,7 +229,7 @@ export const SOLID = {
   eik: [0.42, 5], berk: [0.32, 5], den: [0.36, 6], sneeuwden: [0.36, 6], donkereik: [0.62, 7], wilg: [0.5, 5], waaiden: [0.36, 4], dood: [0.4, 4], verkoold: [0.4, 4], duister: [0.4, 4], palm: [0.34, 5], cactus: [0.42, 2.6],
   steen: [0.8, 0.95], mossteen: [0.8, 0.95], zandsteen: [0.8, 0.95], ijsblok: [0.8, 0.95], lavasteen: [0.8, 0.95], duistersteen: [0.8, 0.95], boomstam: [0.6, 0.6], stronk: [0.45, 0.5], paddo: [0.32, 2], gloeipaddo: [0.32, 2],
   reuzenzwam: [0.62, 4.6], slankzwam: [0.5, 2.2], plaatboom: [0.6, 4], krulwortel: [0.6, 0.9], mosbult: [0.72, 0.42],
-  koperboom: [0.36, 4], buisboom: [0.74, 3], tandsteen: [0.72, 0.9], buis: [0.4, 1], ...GLASSWORK_SOLID, ...SKYPLANTS_SOLID,
+  koperboom: [0.36, 4], buisboom: [0.74, 3], tandsteen: [0.72, 0.9], buis: [0.4, 1], ...GLASSWORK_SOLID, ...SKYPLANTS_SOLID, ...SEAPLANTS_SOLID,
   kristal: [0.55, 1.8], ijskristal: [0.55, 1.8], gloedkristal: [0.55, 1.8], ton: [0.38, 0.86], krat: [0.5, 0.86], hooibaal: [0.68, 0.9], paal: [0.52, 3.2], lantaarn: [0.2, 2.3], fakkel: [0.14, 2], wegwijzer: [0.14, 2],
 };
 

@@ -403,7 +403,9 @@ export function updateMob(g, m, dt) {
   const wing = g.dungeon && m.over;
   let f = Math.max(g.area.floor(m.x, m.z, m.base + 1.3), (m.liftT -= dt) > 0 ? m.lift : -1e9);
   if (f < WATER + 1 && m.hov > 0.4 && !g.dungeon && g.world.land.float) { const y = m.brink?.y ?? me.y; f = m.awake ? clamp(me.y, y - 14, y + 14) : y; } // wie vliegt, valt niet in de wolken
-  m.base += clamp(f - m.base, (wing ? -5 : -14) * dt, (wing ? 6 : 9) * dt);
+  const swims = m.ai.swim && !g.dungeon && g.world.land.deep;
+  if (swims) f = Math.max(f, m.awake ? Math.min(me.y, WATER - 1.9) : f + (m.idle ??= rand(0.4, 4))); // wie zwemt, komt naar je toe, hoe hoog je ook zit
+  m.base += clamp(f - m.base, (swims ? -3.4 : wing ? -5 : -14) * dt, (swims ? 3.4 : wing ? 6 : 9) * dt);
   m.y = m.base + m.hov + (m.leap || 0);
   if (!g.dungeon && g.world.land.float) { if (f > WATER + 1 && !m.leap && Math.abs(f - m.base) < 1) m.brink = { x: m.x, y: f, z: m.z }; else if (m.base < WATER - 2.6 && !m.leap) return lost(g, m, killMob, removeMob); }
   if (m.elite?.some((e) => e.aura) && D < 2.6 && !g.safe) { m.auraT = (m.auraT || 0) + dt; if (m.auraT > 0.8) { m.auraT = 0; hurtPlayer(g, m.dmg * 0.16, m.level, { kind: 'dot', from: m }); } }

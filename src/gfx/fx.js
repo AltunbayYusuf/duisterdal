@@ -185,6 +185,7 @@ export function projectileModel(kind, color, size = 1) {
   const g = new THREE.Group(), geo = sharedGeo([[1, 1, 1, 0, 0, 0, '#ffffff']]);
   if (kind === 'draak') { const d = sharedGeo(DRAGON), core = new THREE.Mesh(d, glowing('#ffffff', 2.4)), glow = new THREE.Mesh(d, glowing(color, 2.2, 0.55)); core.scale.setScalar(0.72 * size); glow.scale.set(1.25 * size, 1.25 * size, size); g.add(core, glow); return g; }
   if (kind === 'rock') { const m = mesh([[1, 0.9, 1, 0, 0, 0, '#5a4038', T.MAGMA], [0.8, 1.1, 0.8, 0.1, 0, -0.1, '#4a342e', T.MAGMA]], false); m.scale.setScalar(size); g.add(m); return g; }
+  if (kind === 'munt') { const m = mesh([[0.34, 0.2, 0.07, 0, 0, 0, '#ffc93a', T.METAL], [0.2, 0.34, 0.07, 0, 0, 0, '#ffc93a', T.METAL], [0.14, 0.14, 0.09, 0, 0, 0, '#fff0a0', T.PLAIN, { glow: 1.2 }]], false); m.scale.setScalar(size * 1.3); g.add(m); g.userData.spin = true; return g; }
   if (kind === 'bomb') return mesh([[0.42, 0.42, 0.42, 0, 0, 0, '#2a2a32', T.METAL], [0.12, 0.1, 0.12, 0, 0.25, 0, '#6a6a72', T.METAL], [0.09, 0.14, 0.09, 0, 0.36, 0, '#ffb02e', T.PLAIN, { glow: 2.5 }]], false);
   const a = new THREE.Mesh(geo, glowing('#ffffff', 2)), b = new THREE.Mesh(geo, glowing(color, 2.4, 0.75)), c = new THREE.Mesh(geo, glowing(color, 1.4, 0.25));
   a.scale.setScalar(0.16 * size);

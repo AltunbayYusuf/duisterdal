@@ -19,6 +19,8 @@ import { mapOf } from './ui/map.js';
 import { WORLD } from './data/zones.js';
 import { explore } from './game/fog.js';
 import { vuurwerk } from './game/feest.js';
+import { seaAt } from './game/diep.js';
+import { shared } from './gfx/material.js';
 import { clamp, lerp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
@@ -84,7 +86,11 @@ function drawGame(dt, paused) {
   u.hurt.value = (game.hurt || 0) * 0.8 + low * (0.3 + Math.sin(game.t * 5) * 0.12);
   u.fade.value = Math.max(game.fade || 0, me.dead ? clamp(cam.fall - 0.5, 0, 0.45) : 0);
   u.sat.value = me.dead ? 0.25 : me.hidden > game.t ? 0.45 : 1.08;
-  u.under.value = y < WATER - 0.02 && !game.dungeon && !game.world.land.float ? 1 : 0;
+  // Onder water: een ander licht, een andere mist en gedempt geluid
+  const { land } = game.world, sea = seaAt(game, me.x, y, me.z), sub = sea !== null ? y < sea : y < WATER - 0.02 && !game.dungeon && !land.float && !land.deep;
+  u.under.value = sub ? 1 : 0;
+  if (sub !== !!game.sub) { game.sub = sub; game.snap = true; audio.muffle(sub); }
+  shared.uSea.value.set(sea !== null || (land.deep && !game.dungeon) ? 1 : 0, sea ?? WATER, sub ? 1 : 0, game.dungeon ? 0.5 : 0.75 * (1 - game.night * 0.7));
   u.time.value = game.t % 1000;
   const st = me.st, edge = me.hidden > game.t ? ['#2a1c4a', 1] : st.freeze?.until > game.t || st.slow?.until > game.t ? ['#8fdcff', 0.5] : st.burn?.until > game.t ? ['#ff6a1f', 0.45] : st.poison?.until > game.t ? ['#6ab02a', 0.45] : game.buff.power ? ['#ff7a3a', 0.16] : null;
   if (edge) u.edge.value.set(edge[0]);

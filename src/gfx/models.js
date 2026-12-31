@@ -9,6 +9,7 @@ import { myceel, slak } from './models_zwam.js';
 import { HATS_KOPER, keyParts, ketel, klokkenmaker, trein, watch } from './models_koper.js';
 import { HATS_ZOUT, hannah, krab, niemand, prisma, vlinder, walvis } from './models_zout.js';
 import { ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos } from './models_wolk.js';
+import { badeend, duiker, garnaal, haai, inktklerk, kluizenaar, kogelvis, kraanvogel, kwal, murene, octaaf, schildpad, werpster } from './models_diep.js';
 import { clamp, lerp } from '../core/util.js';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -78,6 +79,10 @@ const HATS = {
     [s + 0.24, 0.13, s + 0.1, 0, s + 0.18, 0, blend(c, '#ffffff', 0.06), T.CAP], [s + 0.1, 0.13, s + 0.24, 0, s + 0.18, 0, blend(c, '#ffffff', 0.06), T.CAP], [s - 0.08, 0.1, s - 0.08, 0, s + 0.28, 0, blend(c, '#ffffff', 0.12), T.CAP],
     ...[[0.28, 0.12, 0.13], [-0.3, 0.02, 0.13], [0.06, -0.31, 0.13], [-0.08, 0.3, 0.13], [0.14, 0.17, 0.25], [-0.17, -0.12, 0.25], [0.02, 0.02, 0.34]].map(([x, z, y], i) => [0.09 + (i % 3) * 0.02, 0.03, 0.09 + (i % 2) * 0.03, x, s + y, z, '#fff2dc']),
   ],
+  /** De pet van iemand die een fluitje heeft. */
+  pet: (s, c = '#1e4a8a') => [[s + 0.1, 0.12, s + 0.1, 0, s + 0.05, 0, shade(c, 0.8), T.CLOTH], [s + 0.24, 0.12, s + 0.22, 0, s + 0.16, 0.02, c, T.CLOTH], [s + 0.12, 0.08, s + 0.1, 0, s + 0.25, 0, shade(c, 1.1), T.CLOTH], [s + 0.02, 0.05, 0.22, 0, s + 0.01, s / 2 + 0.12, '#14161e', T.PLAIN, { r: [0.22, 0, 0] }], [0.16, 0.14, 0.05, 0, s + 0.13, s / 2 + 0.12, '#ffc93a', T.METAL]],
+  /** Een badmuts met stippen. */
+  badmuts: (s, c = '#ff8ab8') => [[s + 0.07, 0.2, s + 0.07, 0, s - 0.03, 0, c, T.PLAIN], [s - 0.04, 0.14, s - 0.04, 0, s + 0.12, 0, c, T.PLAIN], [s + 0.1, 0.05, s + 0.1, 0, s - 0.11, 0, '#ffffff', T.PLAIN], ...[[-0.14, 0.02], [0.12, 0.05], [0, -0.05]].map(([x, y]) => [0.09, 0.09, 0.03, x, s + y, s / 2 + 0.035, '#ffffff', T.PLAIN])],
   zuidwester: (s, c = '#e8b02e') => [[s + 0.08, 0.22, s + 0.08, 0, s + 0.06, 0, c, T.CLOTH], [s - 0.08, 0.1, s - 0.08, 0, s + 0.2, 0, c, T.CLOTH], [s + 0.22, 0.05, 0.2, 0, s - 0.02, s / 2 + 0.1, shade(c, 0.9), T.CLOTH, { r: [0.25, 0, 0] }], [s + 0.3, 0.05, 0.42, 0, s - 0.1, -s / 2 - 0.17, shade(c, 0.9), T.CLOTH, { r: [-0.5, 0, 0] }], ...[-1, 1].map((k) => [0.2, 0.05, s + 0.16, k * (s / 2 + 0.1), s - 0.05, -0.02, shade(c, 0.9), T.CLOTH, { r: [0, 0, k * -0.4] }])],
 };
 
@@ -86,6 +91,7 @@ function face(m, parts, s, z) {
   if (!m.eyes && !m.bones) for (const k of [-1, 1]) parts.push([0.1, 0.08, 0.02, k * (ex + 0.015), y, z, '#f4f0e8']);
   for (const k of [-1, 1]) parts.push([m.bones && !m.eyes ? 0.11 : 0.065, m.bones && !m.eyes ? 0.11 : 0.08, 0.03, k * ex, y, z + 0.004, c, T.PLAIN, { glow }]);
   if (m.cheeks) for (const k of [-1, 1]) parts.push([0.11, 0.08, 0.02, k * (ex + 0.05), s * 0.34, z + 0.002, m.cheeks]);
+  if (m.glasses) { for (const k of [-1, 1]) parts.push([0.17, 0.15, 0.02, k * ex, y, z + 0.014, '#dff4ff', T.PLAIN, { glow: 0.3 }], [0.07, 0.08, 0.03, k * ex, y, z + 0.018, c], [0.19, 0.03, 0.03, k * ex, y + 0.08, z + 0.016, m.glasses, T.METAL], [0.19, 0.03, 0.03, k * ex, y - 0.08, z + 0.016, m.glasses, T.METAL], [0.03, 0.05, s * 0.5, k * (s / 2 + 0.01), y + 0.03, s * 0.22, m.glasses, T.METAL]); parts.push([0.08, 0.03, 0.03, 0, y + 0.02, z + 0.016, m.glasses, T.METAL]); }
   if (m.patch) parts.push([0.15, 0.14, 0.05, -ex, y, z + 0.012, '#14100e', T.CLOTH], [s + 0.04, 0.05, s + 0.04, 0, y + 0.09, 0, '#14100e', T.CLOTH, { r: [0, 0, -0.14] }]);
   if (m.bones) parts.push([0.05, 0.07, 0.03, 0, s * 0.36, z, '#1a1210'], [0.24, 0.025, 0.03, 0, s * 0.2, z, '#3a2f26']);
   else if (!m.mask && !m.beard) parts.push([0.14, 0.03, 0.02, 0, s * 0.22, z, shade(m.skin, 0.6)]);
@@ -676,7 +682,7 @@ function dragon(r, m) {
   };
 }
 
-const KINDS = { ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos, hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
+const KINDS = { badeend, duiker, garnaal, haai, inktklerk, kluizenaar, kogelvis, kraanvogel, kwal, murene, octaaf, schildpad, werpster, ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos, hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
 
 export function makeModel(model) {
   const r = new Rig(model);

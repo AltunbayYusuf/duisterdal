@@ -13,6 +13,8 @@ export const shared = {
   uSunGlow: { value: new THREE.Color(0, 0, 0) },
   uMist: { value: new THREE.Vector3(0, 0, 1) }, // hoeveelheid, onderkant, bovenkant
   uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, // hier tekenen de blokken van dichtbij
+  uSea: { value: new THREE.Vector4(0, -0.3, 0, 0) }, // kun je hier duiken, hoe hoog staat het water, kijk je van onder water, en hoe fel dansen de lichtlijntjes
+  uSeaColor: { value: new THREE.Color(0.03, 0.2, 0.34) },
   uShade: { value: 0.6 }, // hoeveel van het gewone licht er overblijft op de muren van een kerker
 };
 
@@ -52,10 +54,20 @@ uniform sampler2DArray uTiles;
 uniform float uTime;
 uniform vec3 uMist;
 uniform vec4 uHole;
+uniform vec4 uSea;
+uniform vec3 uSeaColor;
 uniform float uLit;
 ${HAZE}
 `;
 const FOG = `
+if (uSea.x > 0.5 && vWorld.y < uSea.y) {
+  // Licht dat door de golven valt, in blokjes; van boven gezien wordt alles blauwer naarmate het dieper ligt
+  float dp = uSea.y - vWorld.y;
+  vec2 q = floor((vWorld.xz + vWorld.y * 0.4) * 6.0) / 6.0;
+  float a = sin(q.x * 1.15 + uTime * 0.8 + sin(q.y * 0.9 + uTime * 0.5) * 1.5), b = sin(q.y * 1.3 - uTime * 0.6 + sin(q.x * 0.8 - uTime * 0.45) * 1.5);
+  gl_FragColor.rgb *= 0.92 + pow(1.0 - abs(a * b), 9.0) * uSea.w;
+  if (uSea.z < 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, uSeaColor, 1.0 - exp(-dp * 0.17));
+}
 #ifdef USE_FOG
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
   fogFactor = max(fogFactor, uMist.x * (1.0 - exp(-vFogDepth * 0.035)) * (1.0 - smoothstep(uMist.y, uMist.z, vWorld.y)));

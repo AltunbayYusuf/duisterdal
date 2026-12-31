@@ -11,7 +11,7 @@ const FLY = 9.5, FAST = 21, SINK = 1.2;
 
 /** Vleugels open of dicht: spatie vasthouden zodra je hoog genoeg bent. */
 export function wings(g, inp, wind) {
-  const { me, p } = g, ok = p.glider && inp.glide && !me.grounded && !me.swim && !me.horse && !me.dead && !me.rush && !me.plunge && !(me.dashT > 0) && !g.dungeon && !(me.folded > g.t);
+  const { me, p } = g, ok = p.glider && inp.glide && !me.grounded && !me.swim && !me.wet && !me.horse && !me.dead && !me.rush && !me.plunge && !(me.dashT > 0) && !g.dungeon && !(me.folded > g.t);
   if (me.glide) { if (!ok) me.glide = false; return; }
   if (!ok || me.vy > 4 || me.high < (wind ? 0.5 : 2.2)) return;
   me.glide = true;

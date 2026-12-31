@@ -25,7 +25,7 @@ export function fall(g, parts, x, y, z, time, o = {}) {
   const m = new THREE.Mesh(sharedGeo(parts), o.mat || solid), H = g.dungeon ? 8 : 16, s = rand(4, 8);
   m.scale.setScalar(o.size || 1);
   m.castShadow = true;
-  g.fx.add(m, time, (k) => { m.position.set(x, y + 0.3 + (1 - k * k) * H, z); m.rotation.set(k * s, k * s * 0.7, 0); });
+  g.fx.add(m, time, (k) => { m.position.set(x, y + 0.3 + (1 - k * k) * H, z); if (!o.still) m.rotation.set(k * s, k * s * 0.7, 0); });
 }
 
 export const QUIRKS = {

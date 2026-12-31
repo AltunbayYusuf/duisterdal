@@ -152,7 +152,7 @@ test('varen: heen en terug, bewaren onderweg, doodgaan en met een poort weer ter
     step(g);
     g.leaveDungeon();
     play(g, 2, () => { me.inv = 1e9; });
-    assert.ok(g.world.land.id === id && Math.hypot(me.x - d.x, me.z - d.z) < 14 && g.world.terrain.height(me.x, me.z) > -0.6, `${id}: voor de deur van de kerker`);
+    assert.ok(g.world.land.id === id && Math.hypot(me.x - d.x, me.z - d.z) < 14 && (LANDS[id].deep || g.world.terrain.height(me.x, me.z) > -0.6), `${id}: voor de deur van de kerker`);
     crossing(HOME);
     assert.ok(g.zone === 'weide' && p.home === 'dorp');
     // Er blijft niets van een eiland achter
@@ -170,9 +170,9 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
     const care = () => { g.d.maxHp = me.hp = LIFE; me.inv = 1e9; g.weather = { kind: 'helder', left: 99 }; };
     // Op een vrije plek naast iets of iemand gaan staan, en ernaar kijken
     const beside = (o, far = 1.6) => {
-      const { space, terrain } = g.world, spot = Array.from({ length: 12 }, (_, i) => [o.x + Math.sin(i * 0.52) * far, o.z + Math.cos(i * 0.52) * far]).find(([x, z]) => { const y = space.floorAt(x, z, (o.y ?? 0) + 1.2); return Math.abs(y - (o.y ?? y)) < 0.8 && y > -0.6 && space.free(x, z, 0.45, y) && terrain.height(x, z) > -3; }); // hooguit tot je enkels in het water
+      const { space, terrain } = g.world, spot = Array.from({ length: 12 }, (_, i) => [o.x + Math.sin(i * 0.52) * far, o.z + Math.cos(i * 0.52) * far]).find(([x, z]) => { const y = space.floorAt(x, z, (o.y ?? 0) + 1.2); return Math.abs(y - (o.y ?? y)) < 0.8 && space.free(x, z, 0.45, y) && (land.deep || y > -0.6 && terrain.height(x, z) > -3); }); // hooguit tot je enkels in het water
       assert.ok(spot, `geen plek naast ${o.kind || o.id}`);
-      g.put(...spot);
+      g.put(...spot, undefined, space.floorAt(...spot, (o.y ?? 0) + 1.2)); // op zijn verdieping, niet op het dak
       play(g, 0.5, care);
       step(g, { yaw: angleTo(me, o) + Math.PI });
     };
@@ -196,6 +196,20 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
       // Alle hendels van het Weerhuis
       weer: () => { for (const k of ['regen', 'vorst', 'onweer', 'helder']) { beside(g.world.interact.find((o) => o.weer === k), 1.4); assert.equal(g.target?.weer, k); g.interact(); play(g, 0.4, () => { me.inv = 1e9; }); assert.equal(g.weather.kind, k); } },
       schaap: () => { for (const s of g.world.flock.list) { g.put(s.x + 4, s.z + 4); assert.ok(drive(g, s, (inp) => { care(); step(g, inp); }), 'het schaap loopt de kooi in'); } play(g, 0.2, care); },
+      klok: () => { for (const o of g.world.interact.filter((q) => q.use === 'klok')) { beside(o, 2.2); assert.ok(g.target === o, 'je kunt bij elke klok'); g.interact(); play(g, 1, care); } },
+      // Bij de halte wachten, op de walvis stappen en blijven staan tot De Markt
+      lijn: () => {
+        const { bus } = g.world, o = g.world.interact.find((q) => q.use === 'halte' && q.stop === 0), b = bus.ride.body;
+        beside(o, 1.4);
+        assert.equal(g.target?.use, 'halte');
+        g.interact();
+        play(g, 2, care);
+        for (let t = 0; t < 5 && dist(me, b) > 0.8; t += 0.05) { care(); const a = angleTo(me, b); step(g, { mx: Math.sin(a), mz: Math.cos(a) }); }
+        assert.ok(dist(me, b) < 1 && Math.abs(me.y - b.top) < 0.3, `je staat op de walvis (${me.y.toFixed(1)} en ${b.top.toFixed(1)})`);
+        play(g, 20, care);
+        const market = land.pois.find((q) => q.type === 'markt');
+        assert.ok(dist(me, market) < 40, 'en hij brengt je naar De Markt');
+      },
       barst: (goal) => { for (let i = 0; i < goal.n; i++) g.smash(g.world.breakables[0]); },
       // Achteruit een herberg in lopen die er alleen is als je niet kijkt
       fata: () => {

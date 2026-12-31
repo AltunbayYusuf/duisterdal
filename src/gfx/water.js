@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { shared, HAZE } from './material.js';
 import { MIRRORED, reflection } from './mirror.js';
+import { seabed } from './deepsea.js';
 import { clamp } from '../core/util.js';
 
 export const WATER_Y = -0.3;
@@ -14,7 +15,7 @@ precision highp sampler2D;
 varying vec3 vWorld;
 uniform sampler2D uMap;   // r = hoogte van de bodem, g = soort water (0 helder, 1 moeras, 2 schaduw, 3 spiegel)
 uniform vec3 uLow, uTop, uCam, uSunLight;
-uniform float uTime, uSize, uFogNear, uFogFar;
+uniform float uTime, uSize, uFogNear, uFogFar, uDeep;
 uniform vec4 uRings[${RINGS}]; // x, z, begin, sterkte
 ${HAZE}
 ${MIRRORED}
@@ -30,6 +31,15 @@ void main() {
   float depth = ${WATER_Y.toFixed(2)} - m.r;
   float w = wave(p);
   bool glass = m.g > 2.5;
+  if (uDeep > 0.5 && uCam.y < vWorld.y) {
+    // Van onderaf: een dak van licht dat beweegt, en recht boven je het felst
+    vec3 dir = normalize(view);
+    vec2 q = floor(vWorld.xz * 2.5) / 2.5;
+    float k = wave(q * 1.5) * 0.6 + wave(q * 0.6 + 9.0) * 0.5, glint = step(0.98, k) * 0.35 + step(1.12, k) * 0.4, sun = pow(max(dot(dir, uSunDir), 0.0), 9.0);
+    vec3 c = mix(uLow, vec3(0.72, 0.97, 1.0) * (0.12 + 0.88 * clamp(dot(uTop, vec3(0.6)), 0.0, 1.0)), smoothstep(0.1, 0.95, dir.y) * 0.6 + glint * smoothstep(0.02, 0.4, dir.y)) + uSunLight * sun * 0.9;
+    gl_FragColor = vec4(mix(c, haze(uLow, view), smoothstep(uFogNear, uFogFar * 1.25, dist)), 0.97);
+    return;
+  }
   vec2 slope = vec2(w - wave(p + vec2(0.3, 0.0)), w - wave(p + vec2(0.0, 0.3))) * (glass ? 0.035 : 1.1);
   // Kringen waar iemand loopt
   if (dist < 50.0) for (int i = 0; i < ${RINGS}; i++) {
@@ -62,6 +72,7 @@ void main() {
   col = mix(col, vec3(0.92, 0.97, 1.0) * light * 1.15, foam * (m.g > 0.5 ? 0.3 : 0.75));
   col += step(1.36, w) * 0.09 * light; // kleine lichtplekjes op de golven
   float a = mix(0.62, 0.95, smoothstep(0.0, 2.6, depth));
+  if (uDeep > 0.5) a = mix(0.5, 0.72, smoothstep(0.0, 6.0, depth)); // hier schemert de stad erdoorheen
   a = max(a, max(foam * 0.9, fres * 0.9));
   if (glass) {
     // Recht naar beneden zie je het zout, vooruit alleen nog de lucht en wat ertegen afsteekt.
@@ -86,16 +97,18 @@ export function makeWater(terrain, sky) {
   for (let i = 0; i < n * n; i++) { data[i * 2] = terrain.h[i]; data[i * 2 + 1] = terrain.waterKind ? terrain.waterKind[i] : 0; }
   const map = new THREE.DataTexture(data, n, n, THREE.RGFormat, THREE.FloatType);
   map.needsUpdate = true;
-  const u = { uMap: { value: map }, uLow: sky.u.uLow, uTop: sky.u.uTop, uCam: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uTime: shared.uTime, uSize: { value: n }, uFogNear: { value: 60 }, uFogFar: { value: 300 }, uSunDir: shared.uSunDir, uSunGlow: shared.uSunGlow, uRings: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -9, 0)) }, ...reflection };
+  const u = { uMap: { value: map }, uLow: sky.u.uLow, uTop: sky.u.uTop, uCam: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uTime: shared.uTime, uSize: { value: n }, uDeep: { value: terrain.deep ? 1 : 0 }, uFogNear: { value: 60 }, uFogFar: { value: 300 }, uSunDir: shared.uSunDir, uSunGlow: shared.uSunGlow, uRings: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -9, 0)) }, ...reflection };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec3 vWorld; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: FRAG }));
   mesh.position.y = WATER_Y;
   mesh.renderOrder = 1;
   mesh.userData.update = (cam) => {
+    mesh.userData.below?.(cam, sky);
     u.uCam.value.copy(cam);
     u.uSunLight.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity * 0.5);
     u.uFogNear.value = sky.fog.near;
     u.uFogFar.value = sky.fog.far;
   };
+  if (terrain.deep) seabed(mesh);
   mesh.userData.dispose = () => { mesh.geometry.dispose(); map.dispose(); mesh.material.dispose(); };
   /** Kringen in het water, waar iemand een voet neerzet. */
   let ring = 0;

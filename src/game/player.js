@@ -8,6 +8,7 @@ import { leapLand } from './forms.js';
 import { WATER } from '../world/terrain.js';
 import { factor, find, powers } from '../isles/fights.js';
 import { springUp } from './spring.js';
+import { breathe, dive, soak } from './diep.js';
 import { cloudWalk, flyHurl, remember, sneeze } from './clouds.js';
 
 export const EYE = 1.62;
@@ -92,7 +93,7 @@ export function move(g, dt, inp) {
   } else if (me.rush) rush(g, dt);
   else if (me.glide) soar(g, dt, inp, wind);
   else {
-    const acc = me.grounded || me.swim ? 14 : 4;
+    const acc = me.grounded || me.swim ? 14 : me.wet ? 7 : 4;
     me.vx += (wx - me.vx) * Math.min(1, acc * dt);
     me.vz += (wz - me.vz) * Math.min(1, acc * dt);
   }
@@ -103,12 +104,14 @@ export function move(g, dt, inp) {
   const went = Math.hypot(me.x - x0, me.z - z0);
   me.moving = len > 0.1 && went > 0.2 * dt;
   if (me.grounded) me.walk += went;
-  if (!g.dungeon) { const R = Math.hypot(me.x, me.z), { edge } = g.world.terrain; if (R > edge) { me.x *= edge / R; me.z *= edge / R; if (!(g.edgeMsg > g.t)) { g.edgeMsg = g.t + 6; g.ui.msg(g.world.land.float ? 'Verderop zijn er alleen nog maar wolken.' : 'De zee is hier te ruw om verder te zwemmen.', '#8fc8e8'); } } }
+  if (!g.dungeon) { const R = Math.hypot(me.x, me.z), { edge } = g.world.terrain; if (R > edge) { me.x *= edge / R; me.z *= edge / R; if (!(g.edgeMsg > g.t)) { g.edgeMsg = g.t + 6; g.ui.msg(g.world.land.float ? 'Verderop zijn er alleen nog maar wolken.' : g.world.land.deep ? 'Verderop wordt de zee te diep. Zelfs voor jou.' : 'De zee is hier te ruw om verder te zwemmen.', '#8fc8e8'); } } }
 
   // Omhoog en omlaag
   const ground = (g.dungeon ? space.floorAt(me.x, me.z, me.y + 0.62) : area.floor(me.x, me.z, me.y + (me.horse ? 1.1 : 0.62))), swimY = depth > 1.1 ? WATER - 1.05 : -99;
   let floor = Math.max(ground, swimY);
   if (d.powers.has('cloudwalk')) floor = cloudWalk(g, floor, dt);
+  const sea = soak(g);
+  if (me.wet) dive(g, dt, inp, sea, ground); else {
   if (inp.jump) me.want = g.t + 0.13;
   if (me.want > g.t && !me.dead && !(me.st.root?.until > g.t)) {
     if (me.grounded || me.air < 0.1) { me.vy = JUMP * (me.swim ? 1.2 : me.horse ? 1.12 : 1) * factor(g, 'jump'); me.want = 0; me.grounded = false; me.air = 1; me.flips = d.powers.has('double') ? 1 : 0; g.sound('jump'); } else if (me.flips > 0) { me.flips--; me.vy = Math.max(me.vy, JUMP); me.want = 0; g.sound('jump'); g.particles.burst(me.x, me.y, me.z, { n: 10, color: '#bff0ff', speed: 2, up: -0.5, size: 0.1, life: 0.4, glow: 1.6 }); }
@@ -123,6 +126,8 @@ export function move(g, dt, inp) {
     if (me.y <= floor) land(g, floor, depth);
     else me.grounded = me.air < 0.08 && me.vy <= 0;
   } else { me.y = floor; me.vy = 0; me.grounded = true; me.air = 0; me.top = me.y; }
+  }
+  breathe(g, dt);
   if (me.grounded && g.dungeon?.steady(me.x, me.z)) me.steady = { x: me.x, y: me.y, z: me.z };
   if (me.grounded) springUp(g);
   if (sky) { remember(g); if (me.y < WATER - 2.6) return sneeze(g); }
@@ -135,7 +140,7 @@ export function move(g, dt, inp) {
   if (me.stepD > (me.horse ? 2.6 : 1.9)) {
     me.stepD = 0;
     const damp = depth > 0 && !me.wade && me.y < WATER; // enkeldiep, zoals op de zoutvlakte
-    g.sound(me.wade ? 'wade' : damp ? 'plas' : me.horse ? 'hoof' : 'step');
+    g.sound(me.wade ? 'wade' : damp ? 'plas' : me.horse && !me.wet ? 'hoof' : 'step');
     if (depth > 0 && me.y < WATER) g.world.sea?.userData.ring(me.x, me.z, me.horse ? 0.8 : 0.5);
     if (damp) g.particles.burst(me.x, WATER + 0.03, me.z, { n: 3, color: ['#e8f4ff', '#ffffff'], speed: 0.9, up: 1.3, size: 0.045, life: 0.4, spread: 0.2 });
     if (me.wade) g.particles.burst(me.x, WATER + 0.05, me.z, { n: 6, color: ['#bfe8ff', '#ffffff'], speed: 1.6, up: 1.8, size: 0.07, life: 0.5, spread: 0.3 });

@@ -329,7 +329,7 @@ export class Panels {
     return `<div class="scroll">${[...reached(p).map((z) => [z, ZONES[z].name]), ['schat', 'Schatten uit kisten']].map(([z, n]) => `<h3>${n}</h3><div class="grid4">${group(z).map(card).join('')}</div>`).join('')}</div>`;
   }
   fishBook() {
-    const { p } = this.g, where = [...STORY.map((z) => (z === 'vulkaan' ? ['lava', `${ZONES[z].name}, in de lava`] : [z, ZONES[z].name])), ['zee', 'De zee'], ...(reached(p).includes('wolk') ? [['wolken', 'Boven de wolken']] : [])], legend = Object.keys(FISH).filter((k) => FISH[k].rare === 3);
+    const { p } = this.g, where = [...STORY.map((z) => (z === 'vulkaan' ? ['lava', `${ZONES[z].name}, in de lava`] : [z, ZONES[z].name])), ['zee', 'De zee'], ...(reached(p).includes('wolk') ? [['wolken', 'Boven de wolken']] : []), ...(reached(p).includes('diep') ? [['diepzee', 'Boven het Verdronken Rijk']] : [])], legend = Object.keys(FISH).filter((k) => FISH[k].rare === 3);
     const card = (id) => { const f = FISH[id], b = p.fishBook[id]; return b ? `<div class="card fish done"><img src="${fishIcon(id)}" alt=""><b style="color:${RARE[f.rare][1]}">${f.name}</b><small>${b.n} gevangen, grootste ${b.best} cm</small></div>` : `<div class="card fish off"><img src="${fishIcon(id)}" alt=""><b>???</b><small>${RARE[f.rare][0].toLowerCase()}${f.night ? ', alleen in het donker' : ''}</small></div>`; };
     return `${p.rod ? '' : '<p class="gold">Visser Teun, op de steiger ten noordwesten van het dorp, leert je vissen.</p>'}<div class="scroll">${where.map(([z, n]) => `<h3>${n}</h3><div class="grid4">${Object.keys(FISH).filter((k) => FISH[k].in[0] === z && FISH[k].rare < 3).map(card).join('')}</div>`).join('')}<h3>Uit de verhalen</h3><div class="grid4">${legend.map(card).join('')}</div></div>`;
   }

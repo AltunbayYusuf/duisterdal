@@ -50,6 +50,13 @@ const press = (g, i) => { const o = g.target; if (o?.kind === 'list' && (i === u
 
 /** Hoe een speler elke list uitvoert: krijgt het spel en de baas, geeft terug wat hij doet. */
 const PLAY = {
+  knoop(g, b, k) {
+    // Kruipt er een arm achter je aan, dan rondjes rennen om de dichtstbijzijnde zuil
+    const p = [...k.pillars].sort((x, y) => dist(g.me, x) - dist(g.me, y))[0];
+    if (!k.arm) return go(g, p, p, 3)[0];
+    const a = angleTo(p, g.me) + 0.7, q = angleTo(g.me, { x: p.x + Math.sin(a) * 1.9, z: p.z + Math.cos(a) * 1.9 });
+    return { mx: Math.sin(q), mz: Math.cos(q) };
+  },
   nachtlampje(g, b, k) {
     // Is het donker, dan langs alle lampjes: steeds het dichtstbijzijnde dat nog uit is
     if (!k.dark) return go(g, b, b, 5)[0];

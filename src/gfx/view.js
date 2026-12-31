@@ -142,6 +142,11 @@ export class View {
   makeHorse(c) {
     const m = c === '#8a5a34' ? '#2a1a10' : shade(c, 0.45), g = new THREE.Group();
     g.add(mesh([[0.34, 0.8, 0.4, 0, -0.2, 0.1, c, T.FUR, { r: [-0.7, 0, 0] }], [0.3, 0.34, 0.62, 0, 0.16, -0.46, c, T.FUR, { r: [-0.35, 0, 0] }], [0.24, 0.24, 0.24, 0, 0.03, -0.82, shade(c, 0.7), T.FUR, { r: [-0.35, 0, 0] }], [0.08, 0.2, 0.07, -0.11, 0.42, -0.24, c, T.FUR, { r: [0, 0, 0.15] }], [0.08, 0.2, 0.07, 0.11, 0.42, -0.24, c, T.FUR, { r: [0, 0, -0.15] }], [0.1, 0.9, 0.16, 0, 0.06, 0.24, m, T.FUR, { r: [-0.7, 0, 0] }], [0.12, 0.12, 0.2, 0, 0.38, -0.36, m, T.FUR], [0.33, 0.05, 0.05, 0, 0.14, -0.6, '#4a2f1c', T.CLOTH], [0.03, 0.03, 0.9, -0.17, 0.02, -0.12, '#4a2f1c', T.CLOTH, { r: [0.12, 0, 0] }], [0.03, 0.03, 0.9, 0.17, 0.02, -0.12, '#4a2f1c', T.CLOTH, { r: [0.12, 0, 0] }]], false));
+    // Onder water: een zeepaard, met een slurfje, een kuif en vinnen
+    const s = mesh([[0.36, 0.9, 0.4, 0, -0.24, 0.12, c, T.SCALE, { r: [-0.5, 0, 0] }], [0.34, 0.38, 0.44, 0, 0.18, -0.3, c, T.SCALE, { r: [-0.2, 0, 0] }], [0.17, 0.17, 0.5, 0, 0.1, -0.72, shade(c, 1.15), T.SCALE, { r: [-0.2, 0, 0] }], [0.23, 0.2, 0.09, 0, 0.05, -0.97, shade(c, 0.85), T.SCALE, { r: [-0.2, 0, 0] }], ...[0, 1, 2, 3].map((i) => [0.07, 0.26 - i * 0.03, 0.12, 0, 0.42 - i * 0.16, -0.16 + i * 0.13, i % 2 ? m : shade(c, 1.3), T.PLAIN, { r: [-0.5, 0, 0] }]), ...[-1, 1].flatMap((k) => [[0.05, 0.1, 0.1, k * 0.175, 0.22, -0.4, '#ffffff', T.PLAIN], [0.055, 0.06, 0.06, k * 0.18, 0.22, -0.42, '#14101a'], [0.3, 0.22, 0.04, k * 0.3, -0.08, 0, shade(c, 1.3), T.PLAIN, { r: [0, k * 0.5, k * 0.3] }]])], false);
+    s.visible = false;
+    g.add(s);
+    g.userData.wet = (on) => { g.children[0].visible = !on; s.visible = on; };
     this.horse = g;
     this.root.add(g);
   }
@@ -308,7 +313,7 @@ export class View {
     this.armL.rotation.set(0, clamp(-L[0] * 0.5, -0.4, 0.4), 0);
     this.updateRod(dt, g);
 
-    if (this.horse) { this.horse.visible = this.low > 0.02; this.horse.position.set(-bx * 1.5, -1.5 + this.low * 0.78 + Math.sin(w * 1) * 0.03 * mv, -0.95); this.horse.rotation.set(Math.sin(w) * 0.05 * mv - cam.pitch * 0.35, 0, 0); }
+    if (this.horse) { this.horse.userData.wet(!!me.wet); this.horse.visible = this.low > 0.02; this.horse.position.set(-bx * 1.5, -1.5 + this.low * 0.78 + Math.sin(w * 1) * 0.03 * mv, -0.95); this.horse.rotation.set(Math.sin(w) * 0.05 * mv - cam.pitch * 0.35, 0, 0); }
     this.updateTrail(dt, a, me);
   }
 

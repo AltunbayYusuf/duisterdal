@@ -1,7 +1,7 @@
 // De sfeer van een plek: kleur van de lucht, mist, wolken, weer en wat er rondzweeft.
 import { ZONES } from '../data/zones.js';
 import { blend, shade } from '../gfx/build.js';
-import { rand } from '../core/util.js';
+import { clamp, rand } from '../core/util.js';
 import { ISLE, ISLES, looks } from '../isles/index.js';
 
 // [helder tot, mist vanaf, bewolking, grondmist, in de lucht]
@@ -50,6 +50,11 @@ export function updateWeather(g, dt) {
 }
 
 export function moodFor(g, snap = false) {
+  const dry = !g.sub && !g.dungeon && g.world?.land.deep && g.hero.y < -3.4; // in de stolp
+  if (dry || (g.sub && (g.dungeon ? g.dungeon.flood : g.world.land.deep))) { // onder water
+    const n = g.dungeon ? 0.1 : g.night, d = clamp(-g.hero.y / 14, 0, 1);
+    return { sky: blend('#6ae4e8', '#0e3458', n), fog: blend(blend('#3ab4c4', '#1f86a2', d), '#0a2a46', n), cloud: '#ffffff', near: 2, far: g.dungeon ? 44 : 66 - n * 18, cover: 0, mist: [0, 0, 1], light: 0.85, rain: 0, air: dry ? { stof: 0.3 } : { plankton: 1, luchtbel: 1 }, wind: dry ? 0.5 : 1.7, snap, ...(g.dungeon && { indoor: true, ambient: 2.4 }) };
+  }
   if (g.dungeon) {
     const { def, theme, dim = 1 } = g.dungeon, boss = g.inBossRoom;
     return { sky: theme.sky || blend(def.light, '#ffffff', 0.5), fog: shade(def.wall, 0.1), near: 9, far: boss ? 62 : 48, light: 1, cover: 0, mist: [0, 0, 1], indoor: true, ambient: INDOOR[def.theme] * (boss ? 1.25 : 1) * (g.mods.has('donker') ? 0.45 : 1) * dim, dim, air: theme.air, lamp: theme.lamp ?? 1.05, mirror: boss ? g.dungeon.mirror : undefined, snap: true };

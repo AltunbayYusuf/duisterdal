@@ -10,6 +10,7 @@ import { makeMob, shootAt, swing, turn, walk } from './mobs.js';
 import { danger } from './shots.js';
 import { landing, toward } from './steps.js';
 import { QUIRKS } from '../isles/wolk_mobs.js';
+import { QUIRKS as DEEP } from '../isles/diep_mobs.js';
 
 /** Een opwindsoldaat loopt af. Dan staat hij even stil met zijn hoofd omlaag, en komt elke klap harder aan. */
 function wind(g, m, dt) {
@@ -188,10 +189,11 @@ function unseen(g, m) {
 export const outOfSight = (g, m) => !!m.veiled && g.t - (m.hitT ?? -99) > 2.5;
 
 /** True als hij deze tel niets anders mag doen. */
+const habit = (Q, g, m, dt) => { for (const k in Q) if (m.ai[k] && Q[k](g, m, dt)) return true; return false; };
 export const quirks = (g, m, dt) => {
   const { ai } = m;
   if (m.fake && ((m.left -= dt) < 0 || m.owner?.dead || m.owner?.gone)) { vanish(g, m); return true; }
   if (ai.unseen) unseen(g, m);
-  for (const k in QUIRKS) if (ai[k] && QUIRKS[k](g, m, dt)) return true;
+  if (habit(QUIRKS, g, m, dt) || habit(DEEP, g, m, dt)) return true;
   return (ai.wind && wind(g, m, dt)) || (ai.shy && shy(g, m, dt)) || (ai.copy && copy(g, m, dt)) || (ai.ray && ray(g, m, dt)) || (ai.bubble && bubble(g, m)) || (ai.twins && twins(g, m)) || false;
 };

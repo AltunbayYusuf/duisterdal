@@ -8,24 +8,24 @@ import { mesh } from '../gfx/build.js';
 import { drop } from './loot.js';
 import { checkReady, onEvent } from './quests.js';
 
-/** Welk water is dit? Een gebied, de zee of lava. Rond een eiland over zee is alles zee, en boven de wolken alles wolk. */
-export const waterKind = (world, x, z) => (world.hot(x, z, world.terrain.height(x, z)) ? 'lava' : world.land.float ? 'wolken' : !world.main || Math.hypot(x, z) > world.land.shore - 20 ? 'zee' : world.zoneAt(x, z));
+/** Welk water is dit? Een gebied, de zee of lava. Rond een eiland over zee is alles zee, boven de wolken alles wolk, en boven het Verdronken Rijk is het heel diep. */
+export const waterKind = (world, x, z) => (world.hot(x, z, world.terrain.height(x, z)) ? 'lava' : world.land.float ? 'wolken' : world.land.deep ? 'diepzee' : !world.main || Math.hypot(x, z) > world.land.shore - 20 ? 'zee' : world.zoneAt(x, z));
 
 /** Plek in het water recht voor je waar de dobber terechtkomt, of null. */
 export function castSpot(g) {
   const { me, world } = g, fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), want = clamp(7 + me.pitch * 14, 3.5, 11);
   let best = null;
   for (let d = 2.4; d <= 12; d += 0.6) {
-    const x = me.x + fx * d, z = me.z + fz * d, h = world.terrain.height(x, z), lava = world.hot(x, z, h);
+    const x = me.x + fx * d, z = me.z + fz * d, h = world.terrain.height(x, z), lava = world.hot(x, z, h), deep = world.land.deep && h < WATER - 1;
     if (world.floor(x, z, me.y + 2.5) > me.y + 1.6) break; // een muur of een helling
-    if (!(lava || world.water(x, z) > 0.5) || world.floor(x, z, me.y + 1) > (lava ? h : WATER) + 0.1) continue;
+    if (!(lava || deep || world.water(x, z) > 0.5) || world.floor(x, z, me.y + 1) > (lava ? h : WATER) + 0.1) continue;
     if (!best || Math.abs(d - want) < Math.abs(best.d - want)) best = { x, z, y: lava ? h + 0.08 : WATER, d, zone: waterKind(world, x, z) };
   }
   return best;
 }
 export function canFish(g) {
   const { me, p } = g;
-  return p.rod && !g.fish && !g.dungeon && !g.route && !g.boss && !me.dead && !me.horse && !me.swim && !me.glide && me.grounded && !g.casting && !g.mobs.some((m) => m.awake && !m.dead && dist(m, me) < 12) ? castSpot(g) : null;
+  return p.rod && !g.fish && !g.dungeon && !g.route && !g.boss && !me.dead && !me.horse && !me.swim && !me.wet && !me.glide && me.grounded && !g.casting && !g.mobs.some((m) => m.awake && !m.dead && dist(m, me) < 12) ? castSpot(g) : null;
 }
 
 /** Welke vis bijt: past bij het water, de hengel en het uur. */
@@ -68,7 +68,7 @@ export function updateFish(g, dt, inp) {
   const f = g.fish, { me, p } = g, click = inp.attack && !f.held;
   f.held = inp.attack;
   f.t += dt;
-  if (me.dead || g.dungeon || g.trans || me.horse || me.swim || dist(me, f) > 15 || me.lastHit > g.t - 0.1) { stopFish(g, me.dead ? '' : 'Je lijn schiet los.'); return { ...inp, attack: false }; }
+  if (me.dead || g.dungeon || g.trans || me.horse || me.swim || me.wet || dist(me, f) > 15 || me.lastHit > g.t - 0.1) { stopFish(g, me.dead ? '' : 'Je lijn schiet los.'); return { ...inp, attack: false }; }
   if (f.phase !== 'strijd' && (Math.hypot(inp.mx, inp.mz) > 0.3 || inp.dash || inp.jump || inp.block)) { stopFish(g); return { ...inp, attack: false }; }
 
   const wave = Math.sin(g.t * 2.2) * 0.03;

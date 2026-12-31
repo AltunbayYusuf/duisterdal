@@ -4,6 +4,8 @@ import { clamp, pick, rand } from './util.js';
 import { looks } from '../isles/index.js';
 
 const seq = (s, notes, step, dur, o) => notes.forEach((f, i) => s.tone(f, f, dur, { ...o, at: (o?.at || 0) + i * step }));
+/** Een klok van brons: een grondtoon en een paar scheve boventonen. */
+const chime = (s, f) => { for (const [k, v, d] of [[1, 0.26, 3], [2, 0.16, 2.2], [2.4, 0.13, 1.8], [3, 0.08, 1.3], [4.1, 0.05, 0.8]]) s.tone(f * k, f * k * 0.998, d, { type: 'sine', v }); s.noise(0.05, { type: 'bandpass', f: 1800, v: 0.3 }); };
 const SHARP = { type: 'highpass' };
 /** Tonen die altijd bij elkaar passen, voor alles van glas. */
 const NOTES = [523.3, 587.3, 740, 784, 880, 1046.5, 1174.7, 1480];
@@ -167,6 +169,20 @@ const SOUNDS = {
   geeuw: (s) => { s.tone(150, 260, 0.7, { type: 'sawtooth', v: 0.16, lp: 760, vib: 4, a: 0.3 }); s.tone(260, 92, 1.3, { type: 'sawtooth', v: 0.18, lp: 620, vib: 4, a: 0.1, at: 0.68 }); s.noise(1.8, { type: 'bandpass', f: 420, to: 260, q: 1.2, v: 0.4, a: 0.5 }); },
   snurk: (s) => { s.noise(1.3, { type: 'bandpass', f: 130, to: 210, q: 5, v: 0.9, a: 0.4 }); s.tone(58, 72, 1.2, { type: 'sawtooth', v: 0.14, lp: 260, vib: 20, a: 0.4 }); s.noise(1.2, { type: 'bandpass', f: 900, to: 480, q: 2, v: 0.16, a: 0.3, at: 1.6 }); },
   slaaplied: (s) => { for (const [f, at, d] of [[659, 0, 0.5], [659, 0.5, 0.25], [784, 0.75, 0.9], [659, 1.7, 0.5], [659, 2.2, 0.25], [784, 2.45, 0.9]]) { s.tone(f, f, d + 0.5, { type: 'sine', v: 0.18, a: 0.02, at }); s.tone(f * 3, f * 3, d * 0.6, { type: 'sine', v: 0.04, at }); } },
+  /** Verdronken Rijk: drie klokken onder water, een discokwal, een ballon die opgeblazen wordt en leegloopt, een badeend, een
+   *  scheidsrechtersfluitje, een stempel, een bus die stopt, een kurk die losschiet en een walvis die zingt. */
+  beier0: (s) => chime(s, 131), beier1: (s) => chime(s, 196), beier2: (s) => chime(s, 262),
+  disco: (s) => { for (let i = 0; i < 6; i++) { s.tone([523, 659, 784, 1047][i % 4], [523, 659, 784, 1047][i % 4], 0.12, { type: 'square', v: 0.045, lp: 2600, at: i * 0.18 }); s.noise(0.05, { f: 160, v: 0.7, at: i * 0.18 }); } },
+  blaas: (s) => { s.noise(0.9, { type: 'bandpass', f: 500, to: 1500, q: 1.2, v: 0.34, a: 0.3 }); s.tone(180, 420, 0.9, { type: 'triangle', v: 0.1, a: 0.3 }); },
+  ballon: (s) => { s.tone(620, 180, 1.1, { type: 'sawtooth', v: 0.1, lp: 1500, vib: 38 }); s.noise(1.1, { type: 'bandpass', f: 1600, to: 500, q: 1.4, v: 0.34 }); },
+  kwaak: (s) => { s.tone(880, 1320, 0.09, { type: 'square', v: 0.06, lp: 3000 }); s.tone(1240, 760, 0.16, { type: 'square', v: 0.07, lp: 2600, at: 0.1 }); },
+  fluitje: (s) => { s.tone(2350, 2420, 0.16, { type: 'square', v: 0.05, lp: 5200, vib: 46 }); s.tone(2350, 2480, 0.5, { type: 'square', v: 0.06, lp: 5200, vib: 46, at: 0.22 }); },
+  stempel: (s) => { s.noise(0.09, { f: 300, v: 1.1 }); s.tone(150, 62, 0.16, { type: 'triangle', v: 0.4 }); s.noise(0.05, { ...SHARP, f: 2600, v: 0.24, at: 0.02 }); },
+  halte: (s) => { s.tone(988, 988, 0.5, { type: 'sine', v: 0.16 }); s.tone(740, 740, 0.8, { type: 'sine', v: 0.16, at: 0.34 }); },
+  smak: (s) => { s.noise(0.2, { f: 420, to: 120, v: 1.2 }); s.tone(120, 48, 0.24, { type: 'triangle', v: 0.5 }); s.noise(0.28, { type: 'bandpass', f: 1500, to: 600, q: 0.8, v: 0.4, at: 0.03 }); },
+  kraan: (s) => { for (let i = 0; i < 5; i++) s.tone(rand(700, 900), rand(560, 640), 0.12, { type: 'square', v: 0.03, lp: 2400, at: i * 0.1 }); s.noise(3.2, { type: 'bandpass', f: 420, to: 900, q: 0.6, v: 0.9, a: 0.6, at: 0.4 }); s.noise(3, { f: 2600, v: 0.24, a: 0.5, at: 0.5 }); },
+  kurk: (s) => { s.tone(140, 620, 0.12, { type: 'sine', v: 0.4 }); s.noise(0.5, { f: 900, to: 200, v: 0.7, at: 0.08 }); for (let i = 0; i < 6; i++) s.tone(rand(180, 300), rand(380, 620), 0.08, { type: 'sine', v: 0.12, at: 0.14 + i * 0.07 }); },
+  walvis: (s) => { s.tone(150, 330, 1.2, { type: 'sine', v: 0.16, a: 0.3, vib: 4 }); s.tone(330, 210, 1.3, { type: 'sine', v: 0.16, a: 0.1, at: 1.1, vib: 5 }); s.tone(75, 165, 1.6, { type: 'triangle', v: 0.08, a: 0.4 }); },
   // Omgeving
   bird: (s) => { const f = rand(2300, 3600); for (let i = 0, n = 2 + ((Math.random() * 4) | 0); i < n; i++) s.tone(f * rand(0.9, 1.15), f * rand(0.8, 1.25), 0.07, { type: 'sine', v: 0.1, at: i * 0.11 }); },
   cricket: (s) => { for (let i = 0; i < 6; i++) s.tone(4200, 4100, 0.025, { type: 'sine', v: 0.06, at: i * 0.05 }); },
@@ -229,7 +245,10 @@ export class Sound {
     soft.curve = curve;
     const pre = ctx.createGain();
     pre.gain.value = 1 / 1.6;
-    out.connect(master).connect(pre).connect(soft).connect(ctx.destination);
+    this.muff = ctx.createBiquadFilter(); // onder water klinkt alles dof
+    this.muff.type = 'lowpass';
+    this.muff.frequency.value = 20000;
+    out.connect(this.muff).connect(master).connect(pre).connect(soft).connect(ctx.destination);
     const bus = (v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); return g; };
     this.sfx = bus(this.volume);
     this.musicBus = bus(this.musicVolume);
@@ -251,6 +270,7 @@ export class Sound {
     this.music = new Music(ctx, this.musicBus, buf);
   }
 
+  muffle(on) { this.muff?.frequency.setTargetAtTime(on ? 1000 : 20000, this.ctx.currentTime, on ? 0.05 : 0.12); }
   setVolume(v) { this.volume = v; this.sfx?.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   setMusic(v) { this.musicVolume = v; this.musicBus?.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   /** Zachter als het spel op pauze staat of het tabblad niet zichtbaar is. */

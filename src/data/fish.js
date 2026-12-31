@@ -42,6 +42,11 @@ export const FISH = {
   regenboogforel: { name: 'Echte regenboogforel', in: ['wolken'], w: 24, rare: 1, cm: [30, 80], price: 130, pull: 0.58, look: { l: 1, h: 0.32, body: '#6ab8ff', fin: '#ff6a8a', belly: '#ffe95a', stripe: '#7ae08a', glow: 0.25 } },
   donderpaling: { name: 'Donderpaling', in: ['wolken'], w: 14, rare: 1, cm: [70, 210], price: 160, pull: 0.72, look: { l: 1.6, h: 0.16, body: '#4a4f7a', fin: '#ffe24a', belly: '#c8ccf0', eel: true, glow: 0.35 } },
   zeppelinvis: { name: 'Zeppelinvis', in: ['wolken'], w: 5, rare: 2, cm: [180, 420], price: 390, pull: 0.86, look: { l: 1.5, h: 0.62, body: '#e8584a', fin: '#fff2dc', belly: '#f4e0b8', stripe: '#fff2dc' } },
+  // Boven het Verdronken Rijk woont alles wat groot, oud of eigenwijs is
+  blikvis: { name: 'Sardientje in blik', in: ['diepzee'], w: 38, rare: 0, cm: [8, 14], price: 75, pull: 0.3, look: { l: 0.6, h: 0.34, body: '#c8d0dc', fin: '#e8404a', belly: '#f0f4f8', stripe: '#ffd04a' } },
+  hengelvis: { name: 'Hengelvis (hij vist terug)', in: ['diepzee'], w: 22, rare: 1, cm: [40, 110], price: 160, pull: 0.66, look: { l: 0.9, h: 0.66, body: '#6a3a4a', fin: '#4a2a3a', belly: '#b88a8a', eye: '#ffffff', lamp: true, glow: 0.2 } },
+  rozekoi: { name: 'Keizerlijke koi', in: ['diepzee'], w: 14, rare: 1, cm: [50, 120], price: 190, pull: 0.7, look: { l: 1.1, h: 0.42, body: '#ffffff', fin: '#ff8ab8', belly: '#ffffff', stripe: '#ff5a5a' } },
+  reuzenpaling: { name: 'Sidderaal van de Achtste', in: ['diepzee'], w: 5, rare: 2, cm: [220, 480], price: 460, pull: 0.88, look: { l: 1.8, h: 0.18, body: '#3a4a2a', fin: '#ffe24a', belly: '#d8e08a', eel: true, glow: 0.5 } },
   // De drie waar de verhalen over gaan
   oudesnoek: { name: 'Oude Koning Snoek', in: ['weide'], w: 0.6, rare: 3, cm: [160, 210], price: 1050, pull: 0.92, look: { l: 1.7, h: 0.4, body: '#3f5a2a', fin: '#ffcf3e', belly: '#e8e0a0', stripe: '#ffe08a', horn: true, glow: 0.3 } },
   maanvis: { name: 'Maanvis', in: ['zee'], w: 1.6, rare: 3, night: true, cm: [120, 300], price: 1540, pull: 0.94, look: { l: 1.1, h: 1.05, body: '#dfe8ff', fin: '#8fb0ff', belly: '#ffffff', glow: 0.45 } },

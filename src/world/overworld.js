@@ -14,6 +14,7 @@ import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { CLOCKWORK, alarmClock } from './clockwork.js';
 import { LIGHTWORK } from './lightwork.js';
 import { SKYWORK } from './skywork.js';
+import { DEEPWORK, undersea } from './deepwork.js';
 import { placeBridges } from './bridges.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { PLAIN } from '../gfx/mirror.js';
@@ -22,7 +23,7 @@ import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, 
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
-const MOVING = { ...CLOCKWORK, ...LIGHTWORK, ...SKYWORK };
+const MOVING = { ...CLOCKWORK, ...LIGHTWORK, ...SKYWORK, ...DEEPWORK };
 const REGROW = 40; // zoveel seconden duurt het voor een kapotte stuifzwam weer opkomt
 const key = (i, j) => (i + 50) * 1000 + j + 50;
 
@@ -82,6 +83,7 @@ export class Overworld {
     this.winds = [];
     this.springs = [];
     this.rides = [];
+    this.domes = []; // glazen stolpen waar het droog is, ook onder water
     this.breakables = [];
     this.regrow = [];
     this.radius = radius;
@@ -314,14 +316,15 @@ export class Overworld {
       const zone = this.zoneAt(p.x, p.z), s = S(i * 53 + 17), q = p.type === 'dock' ? 2 : p.q ?? Math.floor(this.rng() * 4);
       SITES[p.type](s, zone, p.dead);
       const lvl = this.levelAt(p.x, p.z);
-      const b = this.build(s, p.x, p.z, p.type === 'pyramid' || p.type === 'oasis' ? 0 : q, { zone, y: p.type === 'oasis' ? 0.5 : undefined, gold: p.type === 'pyramid' });
-      p.zone = zone;
+      const b = this.build(s, p.x, p.z, p.type === 'pyramid' || p.type === 'oasis' ? 0 : q, { zone, y: p.type === 'oasis' ? 0.5 : p.y, gold: p.type === 'pyramid' });
+      Object.assign(p, { zone, at: b.at, base: b.y });
       if (p.rune) { const [x, z] = b.at(p.r > 12 ? 13 : p.r * 0.86, p.r > 12 ? 19 : p.r * 0.86); this.addRune(this.main ? rune : `${land.id}${rune}`, x, z); rune++; }
       if (p.mobs) this.camps.push({ x: p.x, z: p.z, r: Math.max(5, p.r * 0.8), zone, level: lvl, n: p.mobs, name: p.name, wait: 0 });
     });
     this.runeCount = rune;
     placeHarbour(this);
     if (land.bridges) placeBridges(this);
+    if (land.deep) undersea(this);
 
     // Losse schatkisten op afgelegen plekken
     for (let i = 0, made = 0; i < 600 && made < land.chests; i++) {
@@ -478,8 +481,8 @@ export class Overworld {
       const x = i * 4 - HALF + 0.6 + r() * 2.8, z = j * 4 - HALF + 0.6 + r() * 2.8, a = r(), b = r(), v = Math.floor(r() * 4), s = 0.8 + r() * 0.45;
       if (Math.hypot(x, z) > t.edge - 4) continue;
       const k = t.idx(x, z), y = t.h[k];
-      if (y < WATER || t.surf[k] === T.LAVA || t.surf[k] === T.ICE) continue;
-      const zone = ZONE_IDS[t.zone[k]], f = FLORA[zone];
+      if ((y < WATER && !t.deep) || t.surf[k] === T.LAVA || t.surf[k] === T.ICE) continue;
+      const zone = ZONE_IDS[t.zone[k]], wild = FLORA[zone], f = t.deep && y > WATER - 1.2 ? wild.dry : wild;
       const wood = noise(x * 0.028, z * 0.028, 131), dens = f.density * (zone === 'bos' || f.thick ? 0.45 + wood * 1.1 : wood > 0.52 ? 2.1 : 0.45);
       const isTree = a < dens;
       if (!isTree && a > dens + f.smallDensity) continue;
@@ -512,7 +515,7 @@ export class Overworld {
         const x = ci * CHUNK + i, z = cj * CHUNK + j, gi = x + HALF, gj = z + HALF;
         if (gi < 1 || gj < 1 || gi >= SIZE - 1 || gj >= SIZE - 1) continue;
         const k = gj * SIZE + gi, y = h[k], s = t.surf[k];
-        if (y <= -6) continue;
+        if (y <= -6 && !t.deep) continue;
         this.color(k, x, z, s, c);
         const n = h[k - SIZE], S = h[k + SIZE], w = h[k - 1], e = h[k + 1];
         // Hoeken donkerder als er een hoger blok naast staat
@@ -585,7 +588,7 @@ export class Overworld {
   decor(b, k, x, y, z, s, c) {
     const zone = ZONE_IDS[this.terrain.zone[k]], a = hash(x, z, 151), px = x + 0.25 + hash(x, z, 152) * 0.5, pz = z + 0.25 + hash(x, z, 153) * 0.5, v = hash(x, z, 154);
     if (this.terrain.road[k] > 0.94 || (this.main && Math.hypot(x, z) < 11) || this.home.bare(px, pz) || this.village.bare(px, pz)) return;
-    if (y < WATER) { if (y > -1.1 && a < REED[zone]) b.cross(1.1, 1.5 + v * 0.5, px, y, pz, zone === 'moeras' ? '#a8b058' : '#b8c870', T.REED, 0.8); return; }
+    if (y < WATER && !this.terrain.deep) { if (y > -1.1 && a < REED[zone]) b.cross(1.1, 1.5 + v * 0.5, px, y, pz, zone === 'moeras' ? '#a8b058' : '#b8c870', T.REED, 0.8); return; }
     if (s === T.GRASS) {
       const flowers = noise(x * 0.06, z * 0.06, 155);
       if (zone === 'weide' && flowers > 0.56 && a < 0.12) { b.cross(0.9, 0.9, px, y, pz, '#ffffff', [T.POPPY, T.DAISY, T.BELL][Math.floor(noise(x * 0.03, z * 0.03, 156) * 2.99)], 0.7); return; }
@@ -605,7 +608,7 @@ export class Overworld {
     const secs = Array.from({ length: SEC * SEC }, () => new Builder()), per = N / SEC;
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
       const y = hs[j * N + i];
-      if (y < -3) continue;
+      if (y < (t.deep ? t.deep + 1 : -3)) continue;
       const k = (j * Q + 2) * SIZE + i * Q + 2, x = i * Q - HALF, z = j * Q - HALF, s = t.surf[k], b = secs[Math.floor(j / per) * SEC + Math.floor(i / per)], l = b.s;
       this.color(k, x, z, s, c);
       const glow = s === T.LAVA ? 0.5 : 0, col = [c[0], c[1], c[2]];
@@ -613,7 +616,7 @@ export class Overworld {
       this.color(k, x, z, SIDE[s], c);
       const sd = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
       for (const [d, p, n] of [[1, [[x + Q, z + Q], [x + Q, z]], [1, 0, 0]], [-1, [[x, z], [x, z + Q]], [-1, 0, 0]], [N, [[x, z + Q], [x + Q, z + Q]], [0, 0, 1]], [-N, [[x + Q, z], [x, z]], [0, 0, -1]]]) {
-        const o = Math.max(-6, hs[j * N + i + d]);
+        const o = Math.max(t.deep || -6, hs[j * N + i + d]);
         if (o < y) b.quad(l, [[p[0][0], o, p[0][1]], [p[1][0], o, p[1][1]], [p[1][0], y, p[1][1]], [p[0][0], y, p[0][1]]], n, [sd, sd, sd, sd], [[0, o], [4, o], [4, y], [0, y]], SIDE[s]);
       }
     }
