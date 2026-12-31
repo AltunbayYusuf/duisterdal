@@ -11,6 +11,7 @@ import { has, hurtMob, hurtPlayer } from '../src/game/combat.js';
 import { Game } from '../src/game/game.js';
 import { ashore, goTo } from '../src/game/lands.js';
 import { makeMob, removeMob } from '../src/game/mobs.js';
+import { clearShots } from '../src/game/shots.js';
 import { Stage } from '../src/gfx/stage.js';
 import { Overworld } from '../src/world/overworld.js';
 import { angleTo, dist } from '../src/core/util.js';
@@ -310,7 +311,8 @@ test('terwijl zij zingt, dansen haar helpers: om de kring heen of in de mist, en
   const { g, b, calm, set } = meet(), { me } = g;
   for (const what of ['heksenkring', 'nevel']) {
     set(0, -3, 0, 6);
-    me.st = {}; // gif uit de vorige ronde telt niet als een klap
+    me.st = {}; // gif, sporen en plassen uit de vorige ronde tellen niet als een klap
+    clearShots(g);
     const pals = [0, 1, 2, 3].map((i) => helper(g, b, i % 2 ? 'sporengooier' : 'zwammerik', me.x + sin(i * 1.57) * 1.8, me.z + cos(i * 1.57) * 1.8)), mid = { x: me.x, z: me.z };
     for (const n of pals) n.cd.atk = 0;
     SPECIALS[what](g, b);
