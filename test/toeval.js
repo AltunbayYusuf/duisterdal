@@ -7,3 +7,6 @@ Math.random = () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+// En met dezelfde klok: het land wordt stukje bij beetje gebouwd, zolang er tijd is, en dan telt een snelle computer niet mee.
+let klok = 0;
+performance.now = () => (klok += 0.25);
