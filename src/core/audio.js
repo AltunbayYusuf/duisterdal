@@ -29,6 +29,8 @@ const SOUNDS = {
   thunk: (s) => { s.tone(240, 90, 0.08, { type: 'triangle', v: 0.26 }); s.noise(0.04, { f: 1400, v: 0.3 }); },
   thud: (s) => { s.tone(92, 34, 0.24, { type: 'sine', v: 0.6 }); s.noise(0.14, { f: 420, to: 90, v: 0.5 }); },
   boom: (s) => { s.noise(0.75, { f: 1300, to: 60, v: 0.85 }); s.tone(105, 26, 0.6, { type: 'sine', v: 0.7 }); },
+  pijl: (s) => { s.noise(0.95, { type: 'bandpass', f: 1100, to: 3600, q: 7, v: 0.3, a: 0.12 }); s.tone(900, 2300, 0.9, { type: 'sine', v: 0.03 }); },
+  knalvuur: (s) => { s.noise(0.6, { f: 950, to: 70, v: 0.75 }); s.tone(120, 34, 0.45, { type: 'sine', v: 0.5 }); for (let i = 0; i < 9; i++) s.noise(0.025, { ...SHARP, f: rand(3000, 7000), v: rand(0.08, 0.2), at: 0.3 + rand(0, 0.8) }); },
   whoosh: (s) => s.noise(0.36, { type: 'bandpass', f: 320, to: 1700, q: 1, v: 0.42, a: 0.08 }),
   zap: (s) => { s.tone(2000, 180, 0.16, { type: 'sawtooth', v: 0.1 }); for (let i = 0; i < 4; i++) s.noise(0.03, { ...SHARP, f: rand(2400, 5200), v: 0.35, at: i * 0.035 }); },
   ice: (s) => { for (const f of [2093, 2637, 3520]) s.tone(f, f * 0.6, 0.26, { type: 'triangle', v: 0.08, at: rand(0, 0.06) }); s.noise(0.2, { ...SHARP, f: 4200, v: 0.25 }); },

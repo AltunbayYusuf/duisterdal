@@ -18,6 +18,7 @@ import { Title } from './ui/title.js';
 import { mapOf } from './ui/map.js';
 import { WORLD } from './data/zones.js';
 import { explore } from './game/fog.js';
+import { vuurwerk } from './game/feest.js';
 import { clamp, lerp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
@@ -131,6 +132,7 @@ function frame(now) {
   if (paused) { input.moved.x = input.moved.y = 0; panels.update(dt); warm = 0; } else {
     if (++warm > 60) slowest = Math.max(slowest, ms);
     game.update(dt, input.read(dt, ms, 1 - game.me.zoom * 0.35));
+    vuurwerk(game, dt);
   }
   drawGame(dt, paused);
   sounds(dt, paused);
