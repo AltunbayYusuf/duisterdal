@@ -13,7 +13,7 @@ const STUN = 3.2, HURT = 0.1; // zo lang ligt hij stil, en zoveel van zijn leven
 const BEG = 0.08, PAUSE = 2.2, KNEEL = 10, UP = 0.14; // vanaf hoeveel leven hij smeekt, wanneer je weer kunt slaan, hoe lang hij wacht
 
 /** De roepnaam van een baas: Grom, Arax, Slibora... */
-const shortName = (m) => m.name.split(' ').at(-1);
+export const shortName = (m) => m.name.split(' ').at(-1);
 
 /** Een list is gelukt: de baas ligt even stil en verliest een flink stuk leven. */
 export function trickHit(g, m) {
@@ -33,7 +33,7 @@ export function trickHit(g, m) {
 
 /** Bijna verslagen in zijn laatste fase: hij gaat op zijn knieën en smeekt om genade. Eén keer per gevecht. */
 export function begs(g, m) {
-  if (m.giant || m.begged || m.phase < 3 || !g.dungeon?.trick || m.hp > m.maxHp * BEG) return false;
+  if (m.giant || m.begged || m.phase < m.phases || !g.dungeon?.trick || m.hp > m.maxHp * BEG) return false;
   const D = g.dungeon, name = shortName(m);
   m.begged = true;
   m.hp = Math.max(m.hp, Math.round(m.maxHp * 0.03));

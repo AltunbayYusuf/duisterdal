@@ -29,6 +29,7 @@ const SEA_TALK = [
   'Mare: "Dat lek is maar klein. Blijf er gewoon op staan."', 'Mare: "Zie je die wolk? Daar gaan we dwars doorheen."', 'Mare: "Een meeuw! Dat betekent land. Of een boze meeuw."',
   'Mare: "Niet over de rand hangen. De vissen lachen je uit."', 'Mare: "We zijn verdwaald. Grapje. Denk ik."', 'Mare: "Als ik spring, spring jij ook."',
   'Mare: "Die walvis daar? Lijn 12. Altijd te laat, maar wel gratis."', 'Mare: "Er zwom net een badeend voorbij. Ik zeg niks."', 'Mare: "Onder ons ligt een stad. Als je zwaait, zwaaien ze terug."',
+  'Mare: "De zee is hier blauw van de inkt. Niet drinken. Ik heb het al geprobeerd."', 'Mare: "Daar houdt de kaart op. Ik vaar gewoon door."', 'Mare: "Er mist een streep aan de horizon. Die hoort daar gewoon te staan."',
 ];
 /** Schrijft alleen naar het scherm als er echt iets veranderd is. */
 function put(el, k, v) {
@@ -233,6 +234,7 @@ export class Hud {
     this.bar();
     if (this.frameN % 6 === 0) this.slow();
     this.boss(dt);
+    this.quiz();
     put($('cast'), 'hidden', !g.casting);
     if (g.casting) { put($('cast').firstChild, '--v', (g.casting.t / g.casting.time).toFixed(2)); put($('cast').querySelector('span'), 'text', g.casting.name); }
     this.fishing(paused);
@@ -317,14 +319,23 @@ export class Hud {
     put(el, 'html', `<b>${escapeHtml(title(r.w))}</b><i>${sec(r.t)} s</i><span>Ring ${r.next + 1} van ${r.points.length}</span><small>${now === 3 ? `goud tot ${sec(gold)}` : now === 2 ? `zilver tot ${sec(silver)}` : 'brons'}${best ? `, jouw record ${sec(best)}` : ''}</small>`);
   }
 
+  /** De vraag van De Punt: drie antwoorden, en een balk die leegloopt. */
+  quiz() {
+    const el = $('vraag'), { quiz: q } = this.g, [title, list, bar] = el.children;
+    put(el, 'hidden', !q);
+    if (!q) return;
+    put(title, 'text', q.q);
+    q.a.forEach((a, i) => { put(list.children[i], 'html', `<i>${'ABC'[i]}</i>${escapeHtml(a)}`); put(list.children[i], 'class', q.at === i ? 'op' : ''); });
+    put(bar, '--v', Math.max(0, q.left).toFixed(2));
+  }
+
   boss(dt) {
     const b = this.g.boss, el = $('boss'), on = b && !b.dead;
     put(el, 'hidden', !on);
     if (!on) { this.bossGhost = 1; return; }
     const v = clamp(b.hp / b.maxHp, 0, 1), bar = el.querySelector('.bar');
     this.bossGhost = Math.max(v, (this.bossGhost ?? 1) - dt * 0.12);
-    // Bij elk streepje begint een nieuwe fase: twee bij een eindbaas, één bij een reus
-    const n = b.giant ? 2 : 3;
+    const n = b.phases; // bij elk streepje begint een nieuwe fase
     const note = b.kneel ? `<small class="beg">smeekt om genade, nog ${Math.max(0, Math.ceil(b.kneel.until - this.g.t))}</small>` : `<small>level ${b.level}, fase ${b.phase} van ${n}${b.tricks ? `, list ${b.tricks >= TRICKS_NEEDED ? 'gelukt' : `${b.tricks} van ${TRICKS_NEEDED}`}` : ''}</small>`;
     put($('bossname'), 'html', `${escapeHtml(b.name)} ${note}`);
     el.querySelectorAll('s').forEach((s, i) => { put(s, 'hidden', i > n - 2); put(s, '--at', `${((i + 1) / n) * 100}%`); });

@@ -94,10 +94,10 @@ export function hurtMob(g, m, amount, o = {}) {
   return amount;
 }
 
-/** Een eindbaas heeft drie fases, een reus in het wild twee. Ook de hardste klap slaat geen fase over. */
+/** Een eindbaas heeft drie fases, een reus in het wild twee, en De Punt vijf. Ook de hardste klap slaat geen fase over. */
 function nextPhase(g, m) {
-  const stop = (m.giant ? [0.5] : [0.667, 0.333])[m.phase - 1];
-  if (!stop || m.hp > m.maxHp * stop) return;
+  const stop = 1 - m.phase / m.phases;
+  if (m.phase >= m.phases || m.hp > m.maxHp * stop) return;
   if (!m.giant) m.hp = Math.max(m.hp, Math.round(m.maxHp * (stop - 0.05)));
   m.phase++;
   m.phase2 = true;
@@ -182,7 +182,7 @@ export function killMob(g, m) {
   m.deadT = 0;
   m.hp = 0;
   if (m.spared) g.sound('heal', m);
-  else { g.particles.burst(m.x, m.y + m.h * 0.5, m.z, { n: m.boss ? 70 : 20, color: m.blood, speed: m.boss ? 7 : 4, up: 3, size: m.boss ? 0.24 : 0.14, life: 1, spread: m.r, floor: m.y }); g.sound(m.boss ? 'bossdie' : 'die', m); }
+  else { g.particles.burst(m.x, m.y + m.h * 0.5, m.z, { n: m.boss ? 70 : 20, color: m.blood, speed: m.boss ? 7 : 4, up: 3, size: m.boss ? 0.24 : 0.14, life: 1, spread: m.r, floor: m.y }); g.sound(m.def.sleeps ? 'miauw' : m.boss ? 'bossdie' : 'die', m); }
   if (m.boss) stopBoss(m);
   if (m.doom) g.after(0.05, () => updateDoom(g, m));
   const a = m.def.ai || {};

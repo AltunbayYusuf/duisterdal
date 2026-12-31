@@ -22,6 +22,7 @@ import { updateAllies, setPet, removeAlly, summonWraith } from './allies.js';
 import { makeMob, removeMob, updateMob, separate, wake } from './mobs.js';
 import { callGuards } from './bossroom.js';
 import { updateShots, updateDangers, clearShots, danger, fallingRock } from './shots.js';
+import { resetPens } from './kleur.js';
 import { updateSpawns, updateCritters, hitCritter, removeCritter, campWait, giantWait } from './spawn.js';
 import { drop, updateDrops, removeDrop, chestLoot } from './loot.js';
 import { checkAchievements, checkReady, lookAround, onEvent, refreshBounties } from './quests.js';
@@ -36,7 +37,7 @@ import { explain, hidden, hitWall, readPage, senseWall, solved, stab } from './s
 import { updateWeather } from './mood.js';
 import { canEnter, clockTime, finishHard, hardDef, modsFor } from './hard.js';
 import { WAYS } from '../data/ways.js';
-import { spare, won } from './ways.js';
+import { shortName, spare, won } from './ways.js';
 import { canFish, startFish, stopFish, updateFish, useRod } from './fishing.js';
 import { makeRoute, startRoute, stopRoute, updateRoute, windLabel } from './glide.js';
 import { ashore, goTo, lightFire } from './lands.js';
@@ -222,7 +223,8 @@ export class Game {
     this.shake(0.7);
     this.fx.ring(m.x, m.base + 0.2, m.z, 9, { color: '#ff4a3a', time: 0.6, size: 0.5 });
     if (dist(m, this.me) < 7) this.push(angleTo(m, this.me), 9);
-    this.popup(`${m.name.split(' ')[0]} ${m.phase > 2 ? 'is razend! Laatste fase' : 'wordt woedend!'}`, '#ff6a5a');
+    const own = find('PHASES', m.kind); // sommige bazen worden iets heel anders
+    if (own) own(this, m); else this.popup(`${m.giant ? m.name : shortName(m)} ${m.phase > 2 ? 'is razend! Laatste fase' : 'wordt woedend!'}`, '#ff6a5a');
     if (!m.giant) callGuards(this, m);
   }
   campCleared(c) {
@@ -240,7 +242,7 @@ export class Game {
     this.boss = null;
     this.giantWait[m.giant] = giantWait(this);
     if (!p.giants.includes(m.giant)) { p.giants.push(m.giant); p.tally.giants = p.giants.length; }
-    this.ui.banner(`${m.name} verslagen!`, 'Een reus minder op het eiland', '#ffcf3e');
+    this.ui.banner(...(m.def.sleeps || [`${m.name} verslagen!`, 'Een reus minder op het eiland']), '#ffcf3e');
     this.sound('victory');
     checkReady(this);
     this.changed();
@@ -338,6 +340,8 @@ export class Game {
     stopFish(this);
     for (const c of this.world.camps) c.on = false;
     this.boss = null;
+    this.quiz = null;
+    resetPens(this);
     this.floats.length = 0;
     if (this.me.horse) this.me.horse = false;
   }
@@ -674,6 +678,7 @@ export class Game {
     if (fresh) this.placeNpcs();
     for (const w of world.winds) { w.route ||= makeRoute(world, w); w.stone.label = windLabel(p, w); }
     world.setFire(p.vuren.includes(id));
+    world.vuren?.show(p.vuren);
   }
   placeNpcs() {
     const { land } = this.world;

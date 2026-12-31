@@ -311,7 +311,8 @@ test('terwijl zij zingt, dansen haar helpers: om de kring heen of in de mist, en
   const { g, b, calm, set } = meet(), { me } = g;
   for (const what of ['heksenkring', 'nevel']) {
     set(0, -3, 0, 6);
-    me.st = {}; // gif, sporen en plassen uit de vorige ronde tellen niet als een klap
+    me.st = {}; // gif, sporen en plassen uit de vorige ronde tellen niet als een klap, en de laatste tik gif van daarnet ook niet
+    me.lastHit = -9;
     clearShots(g);
     const pals = [0, 1, 2, 3].map((i) => helper(g, b, i % 2 ? 'sporengooier' : 'zwammerik', me.x + sin(i * 1.57) * 1.8, me.z + cos(i * 1.57) * 1.8)), mid = { x: me.x, z: me.z };
     for (const n of pals) n.cd.atk = 0;

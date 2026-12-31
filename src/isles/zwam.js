@@ -56,7 +56,7 @@ const land = {
 export const zwam = {
   id: 'zwam', name: 'Zwamwoud', the: '', land,
   camp: { name: 'Hoedenhoek', x: 2, z: 124 },
-  chart: { pos: [0.83, 0.47], text: 'Paddenstoelen zo hoog als huizen, en iets onder de grond dat het licht niet verdraagt.', warn: 'Roze hoeden schieten je de lucht in. Paarse bollen ontploffen in een gifwolk: sla erop als je vijand ernaast staat.' },
+  chart: { pos: [0.83, 0.42], text: 'Paddenstoelen zo hoog als huizen, en iets onder de grond dat het licht niet verdraagt.', warn: 'Roze hoeden schieten je de lucht in. Paarse bollen ontploffen in een gifwolk: sla erop als je vijand ernaast staat.' },
 
   zone: {
     name: 'Zwamwoud', levels: [42, 50], deg: null, map: '#7a6a9c', fog: '#8f86b8', sky: '#6a62a4',

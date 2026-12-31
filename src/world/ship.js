@@ -60,4 +60,5 @@ export function placeHarbour(world) {
   harbour.npc = [nx, nz, rot + Math.PI];
   harbour.step = [...b.at(0, 2.6), rot]; // hier stap je aan wal
   world.thing({ kind: 'schip', x: ex, y: b.y + 0.5, z: ez, r: 2.6, label: 'Bekijk de zeekaart', around: true });
+  return b;
 }

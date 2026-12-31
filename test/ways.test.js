@@ -11,6 +11,7 @@ import { Game } from '../src/game/game.js';
 import { angleTo, angleDiff, dist } from '../src/core/util.js';
 import { Stage } from '../src/gfx/stage.js';
 import { Overworld } from '../src/world/overworld.js';
+import { lees } from './hoofdstuk.js';
 
 const stage = new Stage(), world = new Overworld({ scene: stage.scene, lights: stage.lights, particles: stage.particles });
 const heard = [], ui = new Proxy({}, { get: (_, k) => (...a) => { if (['msg', 'banner', 'popup'].includes(k)) heard.push(`${a[0]} ${a[1] || ''}`); } });
@@ -50,6 +51,7 @@ const press = (g, i) => { const o = g.target; if (o?.kind === 'list' && (i === u
 
 /** Hoe een speler elke list uitvoert: krijgt het spel en de baas, geeft terug wat hij doet. */
 const PLAY = {
+  hoofdstuk: lees,
   knoop(g, b, k) {
     // Kruipt er een arm achter je aan, dan rondjes rennen om de dichtstbijzijnde zuil
     const p = [...k.pillars].sort((x, y) => dist(g.me, x) - dist(g.me, y))[0];
@@ -155,10 +157,11 @@ test('elke eindbaas heeft een list die je echt kunt uitvoeren, in elke fase', ()
       assert.ok(heard.some((s) => s.includes(n < 3 ? `${n} van 3` : 'Driemaal')), at);
       // Door naar de volgende fase
       care(g, b);
-      if (b.phase === n && n < 3) { b.immune = 0; hurtMob(g, b, b.hp - b.maxHp * (n === 1 ? 0.6 : 0.3), { kind: 'dot' }); }
+      if (b.phase === n && n < 3) { b.immune = 0; hurtMob(g, b, b.hp - b.maxHp * (b.phases > 3 ? 0.85 - n * 0.2 : n === 1 ? 0.6 : 0.3), { kind: 'dot' }); }
       assert.equal(b.phase, Math.min(3, n + 1), at);
     }
-    // Afmaken: dat telt als een list
+    // Afmaken: dat telt als een list. Wie meer dan drie fases heeft, valt ook dan niet in één keer
+    for (; b.phase < b.phases; b.immune = 0) { const was = b.phase; b.immune = 0; hurtMob(g, b, 1e9, { kind: 'dot' }); assert.equal(b.phase, was + 1, at); }
     b.immune = 0;
     hurtMob(g, b, 1e9, { kind: 'dot' });
     assert.ok(b.kneel && !b.dead, `${at}: hij hoort te smeken`);
@@ -237,8 +240,8 @@ test('een list die niet klopt, werkt ook niet', () => {
 
 /** Slaat de baas door zijn fases heen tot hij smeekt. */
 function beg(g, b) {
-  for (const to of [0.6, 0.3, 0.02]) { b.immune = 0; care(g, b); hurtMob(g, b, b.hp - b.maxHp * to, { kind: 'dot' }); }
-  assert.ok(b.kneel && !b.dead && b.phase === 3 && b.hp > 0);
+  for (let i = 0; i < b.phases; i++) { b.immune = 0; care(g, b); hurtMob(g, b, b.hp - b.maxHp * 0.02, { kind: 'dot' }); }
+  assert.ok(b.kneel && !b.dead && b.phase === b.phases && b.hp > 0);
 }
 
 test('een baas smeekt om genade, en jij kiest', () => {
@@ -278,7 +281,7 @@ test('wie een baas spaart, wint ook, en krijgt voor altijd een gunst', () => {
     g.interact();
     assert.ok(b.dead && b.spared && p.bosses.includes(zone), zone);
     assert.deepEqual(p.ways[zone], { genade: 1 });
-    assert.ok(p.xp + p.level * 1e6 > xp && g.drops.some((d) => d.type === 'item'), `${zone}: een gespaarde baas geeft ook buit`);
+    assert.ok((p.level === R.MAX_LEVEL || p.xp + p.level * 1e6 > xp) && g.drops.some((d) => d.type === 'item'), `${zone}: een gespaarde baas geeft ook buit`);
     const now = R.derive(p);
     assert.equal(+(now[key] - was[key]).toFixed(6), v, `${zone}: ${key}`);
     for (let t = 0; t < 4; t += DT) step(g);
@@ -320,7 +323,7 @@ test('een oud spel houdt zijn gewonnen kerkers', () => {
   assert.deepEqual(p.ways, { weide: { kracht: 1 } });
   assert.deepEqual(R.migrate(structuredClone({ ...p, ways: { weide: { genade: 1 } } })).ways, { weide: { genade: 1 } });
   assert.ok(R.derive({ ...p, ways: undefined }).maxHp > 0, 'ook een voorbeeldheld zonder kerkers rekent goed');
-  for (const z of WORLD) { const w = WAYS[ZONES[z].dungeon.boss]; assert.ok(w && w.hint && w.mercy && w.spared && Object.keys(w.gift.bonus).length === 1, z); }
+  for (const z of WORLD) { const w = WAYS[ZONES[z].dungeon.boss]; assert.ok(w && w.hint && w.mercy && w.spared && Object.keys(w.gift.bonus).length === (z === WORLD.at(-1) ? 2 : 1), z); }
   assert.equal(Object.keys(WAYS).length, Object.keys(BOSSES).length);
 });
 

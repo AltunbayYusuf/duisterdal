@@ -59,7 +59,7 @@ export function helper(g, m, kind, x, z, o = {}) {
 
 /** Bij elke nieuwe fase roept de baas wachters: eerst gewone, in de laatste fase een elite erbij. Met `guard` komt er nog een ander soort mee. */
 export function callGuards(g, m) {
-  const { guard, minion } = m.def, strong = m.phase > 2 && m.level > 8, n = guard && strong ? 3 : 2;
+  const { guard, minion } = m.def, strong = m.fury > 2 && m.level > 8, n = guard && strong ? 3 : 2;
   for (let i = 0, t = 0; i < n && t < 30; t++) {
     const a = rand(0, 6.28), r = rand(4, 7), x = m.x + Math.sin(a) * r, z = m.z + Math.cos(a) * r;
     if (!g.area.space.free(x, z, 0.7, m.base) || !open(g, x, z)) continue;
@@ -76,6 +76,6 @@ export function roomTick(g, m, dt) {
   m.cd.room = (m.cd.room ?? 2.5) - dt;
   if (m.cd.room > 0 || m.beams || m.act?.alone || (['zon', 'golf'].includes(m.last) && m.act)) return;
   if (!m.told) { m.told = true; g.ui.msg(room.say, '#ff9a6a'); }
-  room.go(g, m, m.phase - 1);
-  m.cd.room = m.phase > 2 ? rand(4, 5.4) : rand(6, 7.8);
+  room.go(g, m, m.fury - 1);
+  m.cd.room = m.fury > 2 ? rand(4, 5.4) : rand(6, 7.8);
 }

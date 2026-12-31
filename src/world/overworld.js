@@ -10,11 +10,13 @@ import { VILLAGE, BRIDGE, ABYSS, VOLCANO } from './layout.js';
 import { ZONES, STORY, OUTPOSTS, ZONE_IDS } from '../data/zones.js';
 import { HOME, looks } from '../isles/index.js';
 import { placeHarbour } from './ship.js';
+import { Vuren } from './vuren.js';
 import { Builder, bake, rgb, dispose } from '../gfx/build.js';
 import { CLOCKWORK, alarmClock } from './clockwork.js';
 import { LIGHTWORK } from './lightwork.js';
 import { SKYWORK } from './skywork.js';
 import { DEEPWORK, undersea } from './deepwork.js';
+import { PAPERWORK } from './paperwork.js';
 import { placeBridges } from './bridges.js';
 import { solid, foliage, far, shared } from '../gfx/material.js';
 import { PLAIN } from '../gfx/mirror.js';
@@ -23,7 +25,7 @@ import { chestModel, runeStone, wayStone, portal, blades, shrineOrb, lightBeam, 
 import { clamp, hash, lerp, mulberry, noise, weighted, dist } from '../core/util.js';
 
 export const CHUNK = 32;
-const MOVING = { ...CLOCKWORK, ...LIGHTWORK, ...SKYWORK, ...DEEPWORK };
+const MOVING = { ...CLOCKWORK, ...LIGHTWORK, ...SKYWORK, ...DEEPWORK, ...PAPERWORK };
 const REGROW = 40; // zoveel seconden duurt het voor een kapotte stuifzwam weer opkomt
 const key = (i, j) => (i + 50) * 1000 + j + 50;
 
@@ -39,7 +41,7 @@ const GROUND = {
   ...looks('ground'),
 };
 const COMMON = { [T.BRICK]: ['#b47e58', '#9c6a4a'], [T.GRASS]: ['#6fb24a', '#93b84c'], [T.DIRT]: ['#a57a4c', '#8f683e'], [T.SAND]: ['#dccb98', '#cfb884'], [T.SNOW]: ['#e2eaf4', '#ccdcee'], [T.STONE]: ['#a2a2a6', '#8f8f95'], [T.COBBLE]: ['#b8b0a4', '#a8a094'], [T.MUD]: ['#6b5b3d', '#544a34'], [T.SANDSTONE]: ['#dca863', '#c98f50'], [T.ICE]: ['#a8dcf4', '#92cbea'], [T.LAVA]: ['#ffffff', '#ffffff'], [T.MAGMA]: ['#6f5f5c', '#5d4f4d'], [T.ASH]: ['#5f5150', '#4a4043'], [T.CRYSTAL]: ['#c56bff', '#a04ae0'], [T.SALT]: ['#f4f2f6', '#e6e2ee'], [T.CRUST]: ['#cfc6da', '#bdb4cc'] };
-const PAL = ZONE_IDS.map((z) => { const m = {}; for (const k of Object.keys(COMMON)) m[k] = (GROUND[z][k] || COMMON[k]).map((h) => [...rgb(h)]); return m; });
+const PAL = ZONE_IDS.map((z) => { const m = {}; for (const k of Object.keys({ ...COMMON, ...GROUND[z] })) m[k] = (GROUND[z][k] || COMMON[k]).map((h) => [...rgb(h)]); return m; });
 // Zijkant van een blok: [texture, zone-afhankelijke kleur]
 const SIDE = { [T.GRASS]: T.DIRT, [T.DIRT]: T.DIRT, [T.SAND]: T.SANDSTONE, [T.SNOW]: T.STONE, [T.STONE]: T.STONE, [T.COBBLE]: T.DIRT, [T.BRICK]: T.DIRT, [T.MUD]: T.MUD, [T.SANDSTONE]: T.SANDSTONE, [T.ICE]: T.ICE, [T.LAVA]: T.MAGMA, [T.MAGMA]: T.STONE, [T.ASH]: T.STONE, [T.CRYSTAL]: T.STONE, [T.SALT]: T.SALT, [T.CRUST]: T.SALT };
 const FRINGE = new Set([T.GRASS, T.SNOW]);
@@ -322,7 +324,8 @@ export class Overworld {
       if (p.mobs) this.camps.push({ x: p.x, z: p.z, r: Math.max(5, p.r * 0.8), zone, level: lvl, n: p.mobs, name: p.name, wait: 0 });
     });
     this.runeCount = rune;
-    placeHarbour(this);
+    const quay = placeHarbour(this);
+    if (this.main) this.vuren = new Vuren(this, quay);
     if (land.bridges) placeBridges(this);
     if (land.deep) undersea(this);
 
@@ -506,6 +509,9 @@ export class Overworld {
     return out;
   }
 
+  /** Waar is de zijkant van een blok van gemaakt? */
+  sideOf(s) { return this.land.side?.[s] ?? SIDE[s] ?? s; }
+
   /** Bouwt één stuk landschap in kleine stapjes, zodat het beeld niet hapert. */
   *chunkJob(ci, cj) {
     const t = this.terrain, { h, low, size: SIZE, half: HALF } = t, b = new Builder(), grass = new Builder(), l = b.s, c = [0, 0, 0], sc = [0, 0, 0], ao = [1, 1, 1, 1], rock = this.land.rock ?? T.STONE;
@@ -528,7 +534,7 @@ export class Overworld {
           push(x + (q === 1 || q === 2 ? 1 : 0), y, z + (q < 2 ? 1 : 0), 0, 1, 0, c[0] * f, c[1] * f, c[2] * f, uv[0], uv[1], s);
         }
         if (ao[0] + ao[2] > ao[1] + ao[3]) l.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); else l.idx.push(i0 + 1, i0 + 2, i0 + 3, i0 + 1, i0 + 3, i0);
-        const side = SIDE[s], fringe = FRINGE.has(s);
+        const side = this.sideOf(s), fringe = FRINGE.has(s);
         const wallQ = (hn, ax, az, bx, bz, nx, nz, kn) => {
           if (low) hn = Math.max(hn, low[k]); // een zwevend eiland houdt vanonder op
           if (hn >= y && !(low && h[kn] > VOID && low[kn] > low[k])) return;
@@ -609,15 +615,15 @@ export class Overworld {
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
       const y = hs[j * N + i];
       if (y < (t.deep ? t.deep + 1 : -3)) continue;
-      const k = (j * Q + 2) * SIZE + i * Q + 2, x = i * Q - HALF, z = j * Q - HALF, s = t.surf[k], b = secs[Math.floor(j / per) * SEC + Math.floor(i / per)], l = b.s;
+      const k = (j * Q + 2) * SIZE + i * Q + 2, x = i * Q - HALF, z = j * Q - HALF, s = this.land.distant?.[t.surf[k]] ?? t.surf[k], S = this.sideOf(s), b = secs[Math.floor(j / per) * SEC + Math.floor(i / per)], l = b.s;
       this.color(k, x, z, s, c);
       const glow = s === T.LAVA ? 0.5 : 0, col = [c[0], c[1], c[2]];
       b.quad(l, [[x, y, z + Q], [x + Q, y, z + Q], [x + Q, y, z], [x, y, z]], [0, 1, 0], [col, col, col, col], [[0, 0], [4, 0], [4, 4], [0, 4]], s, glow);
-      this.color(k, x, z, SIDE[s], c);
+      this.color(k, x, z, S, c);
       const sd = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
       for (const [d, p, n] of [[1, [[x + Q, z + Q], [x + Q, z]], [1, 0, 0]], [-1, [[x, z], [x, z + Q]], [-1, 0, 0]], [N, [[x, z + Q], [x + Q, z + Q]], [0, 0, 1]], [-N, [[x + Q, z], [x, z]], [0, 0, -1]]]) {
         const o = Math.max(t.deep || -6, hs[j * N + i + d]);
-        if (o < y) b.quad(l, [[p[0][0], o, p[0][1]], [p[1][0], o, p[1][1]], [p[1][0], y, p[1][1]], [p[0][0], y, p[0][1]]], n, [sd, sd, sd, sd], [[0, o], [4, o], [4, y], [0, y]], SIDE[s]);
+        if (o < y) b.quad(l, [[p[0][0], o, p[0][1]], [p[1][0], o, p[1][1]], [p[1][0], y, p[1][1]], [p[0][0], y, p[0][1]]], n, [sd, sd, sd, sd], [[0, o], [4, o], [4, y], [0, y]], S);
       }
     }
     this.farTrees(secs, per);
@@ -713,6 +719,7 @@ export class Overworld {
     for (const m of this.moving) if (Math.abs(m.position.x - cam.x) + Math.abs(m.position.z - cam.z) < 190) m.userData.tick?.(dt, t, night);
     for (const o of this.interact) if (o.mesh?.userData.lid) o.mesh.userData.tick(dt);
     if (this.regrow.length) this.growBack(dt, cam);
+    this.vuren?.tick(dt, t, night, cam);
     this.home.update(dt, t, cam);
     this.village.update(dt, t, cam);
     // Vlammen en rook in de buurt

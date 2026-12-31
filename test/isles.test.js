@@ -228,6 +228,24 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
         for (const [i, good] of [1, 1, 3, 1].entries()) { beside(garden.knobs[i], 1.3); assert.equal(g.target?.use, 'spiegel'); while (garden.turns[i] !== good) g.interact(); }
         assert.ok(garden.done);
       },
+      // De drie reuzenpotloden, de stekker, het papieren vliegtuig, een woord op de schrijfmachine en de briefjes van de Maker
+      kleur: () => { for (const o of g.world.interact.filter((q) => q.use === 'kleur')) { beside(o, 2.2); assert.ok(g.target === o, 'je kunt bij elk potlood'); g.interact(); play(g, 11, care); } assert.equal(p.kleuren.length, 3); },
+      stekker: () => { const o = g.world.interact.find((q) => q.use === 'stekker'); beside(o, 2); assert.ok(g.target === o); g.interact(); play(g, 0.5, care); },
+      vlucht: () => {
+        const { plane } = g.world, b = plane.ride.body, o = g.world.interact.find((q) => q.use === 'opstap' && q.stop === 1);
+        g.put(o.x, o.z, undefined, o.y);
+        play(g, 0.3, care);
+        assert.equal(g.target?.stop, 1);
+        g.interact();
+        play(g, 1.6, care);
+        for (let t = 0; t < 4 && dist(me, b) > 0.6; t += 0.05) { care(); const a = angleTo(me, b); step(g, { mx: Math.sin(a), mz: Math.cos(a), jump: me.grounded && b.top - me.y > 0.5 }); }
+        play(g, 60, care);
+        assert.ok(p.tally.flown, 'je bent een halte verder');
+      },
+      typ: () => { for (const ch of 'KAT') { const k = g.world.typer.keys.find((q) => q.ch === ch); g.put(k.x, k.z, undefined, k.top); play(g, 0.2, care); step(g, { jump: true }); play(g, 1, care); } play(g, 1, care); assert.deepEqual(p.woorden, ['KAT']); },
+      briefje: () => { for (const o of g.world.interact.filter((q) => q.use === 'briefje')) { beside(o, 1.5); assert.ok(g.target === o, `briefje ${o.i}`); g.interact(); } },
+      // Terug in Duisterdal, naast het schip: tellen maar
+      lichten: () => { g.clearArea(); goTo(g, HOME); const { spot } = g.world.vuren; g.put(spot.x - 1.4, spot.z + 0.8); play(g, 0.2, care); step(g, { yaw: angleTo(me, spot) + Math.PI }); assert.equal(g.target?.use, 'uitkijk'); g.interact(); play(g, 9, care); g.clearArea(); goTo(g, id); },
       chest: (goal) => { for (const c of g.world.interact.filter((o) => o.kind === 'chest').slice(0, goal.n)) g.openChest(c); },
       rune: () => { for (const r of g.world.interact.filter((o) => o.kind === 'rune')) { g.target = r; g.interact(); } },
       giant: (goal) => { kill(goal.id, { giant: true, boss: true }); },
@@ -241,7 +259,7 @@ test('de opdrachten over zee zijn van begin tot eind te spelen, tot en met het g
         g.dungeon.setGate(true);
         g.put(b.x + 3, b.z);
         play(g, 0.4, care);
-        for (let i = 0; i < 3; i++) { b.immune = 0; hurtMob(g, b, 1e9, { kind: 'dot' }); }
+        for (let i = 0; i < b.phases; i++) { b.immune = 0; hurtMob(g, b, 1e9, { kind: 'dot' }); }
         play(g, 2.4, care);
         hurtMob(g, b, 1, { kind: 'melee' });
         assert.ok(p.bosses.includes(id));

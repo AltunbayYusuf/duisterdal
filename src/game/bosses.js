@@ -235,10 +235,10 @@ export function bossThink(g, m, dt, D) {
 
   if (cd.special === undefined) cd.special = 3;
   if (cd.special <= 0) {
-    const list = [...m.def.specials, ...(m.phase2 ? m.def.phase2 || [] : [])].filter((s) => s !== m.last);
+    const list = (m.def.perPhase?.[m.phase - 1] || [...m.def.specials, ...(m.phase2 ? m.def.phase2 || [] : [])]).filter((s) => s !== m.last);
     m.last = (!m.giant && g.dungeon?.trick?.special()) || pick(list);
     (SPECIALS[m.last] || find('SPECIALS', m.last))(g, m);
-    cd.special = (m.phase > 2 ? rand(1.1, 2) : m.phase2 ? rand(1.6, 2.8) : rand(2.6, 4)) + (m.act?.dur || 0);
+    cd.special = (m.fury > 2 ? rand(1.1, 2) : m.phase2 ? rand(1.6, 2.8) : rand(2.6, 4)) + (m.act?.dur || 0);
     return;
   }
   const reach = m.range + m.r * 0.4;
@@ -247,7 +247,7 @@ export function bossThink(g, m, dt, D) {
     const a = m.yaw;
     danger(g, { shape: 'cone', x: m.x, z: m.z, y: m.base, r: reach + 0.9, angle: a, half: 0.95, time: 0.66, dmg: m.dmg, level: m.level, hit: m.hit, from: m, color: '#ff4a3a', cancel: dead(m) });
     swing(m, 1.1, () => g.sound('whoosh', m));
-    cd.atk = m.phase > 2 ? rand(0.4, 0.8) : m.phase2 ? rand(0.5, 1) : rand(0.8, 1.4);
+    cd.atk = m.fury > 2 ? rand(0.4, 0.8) : m.phase2 ? rand(0.5, 1) : rand(0.8, 1.4);
     return;
   }
   if (m.def.shot && D > 9 && cd.shot <= 0) {
@@ -255,7 +255,7 @@ export function bossThink(g, m, dt, D) {
     cd.shot = rand(2, 3.4);
     return;
   }
-  if (D > reach * 0.8) walk(g, m, ang, m.speed * (m.phase > 2 ? 1.35 : m.phase2 ? 1.2 : 1) * (D > 14 ? 1.35 : 1), dt);
+  if (D > reach * 0.8) walk(g, m, ang, m.speed * (m.fury > 2 ? 1.35 : m.phase2 ? 1.2 : 1) * (D > 14 ? 1.35 : 1), dt);
   else { turn(m, ang, dt * 4); m.move *= 0.8; }
 }
 

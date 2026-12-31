@@ -7,8 +7,9 @@ import * as koper from './koper_fight.js';
 import * as zout from './zout_fight.js';
 import * as wolk from './wolk_fight.js';
 import * as diep from './diep_fight.js';
+import * as einde from './einde_fight.js';
 
-const BY = { storm, zwam, koper, zout, wolk, diep }, ALL = [...Object.values(BY), mastery];
+const BY = { storm, zwam, koper, zout, wolk, diep, einde }, ALL = [...Object.values(BY), mastery];
 /** Zoekt iets op bij alle eilanden, zoals find('SPECIALS', 'golf'). */
 export const find = (kind, key) => { for (const isle of ALL) { const o = isle[kind]?.[key]; if (o) return o; } return null; };
 

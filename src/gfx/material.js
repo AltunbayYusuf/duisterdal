@@ -15,6 +15,8 @@ export const shared = {
   uHole: { value: new THREE.Vector4(0, 0, 0, 0) }, // hier tekenen de blokken van dichtbij
   uSea: { value: new THREE.Vector4(0, -0.3, 0, 0) }, // kun je hier duiken, hoe hoog staat het water, kijk je van onder water, en hoe fel dansen de lichtlijntjes
   uSeaColor: { value: new THREE.Color(0.03, 0.2, 0.34) },
+  uPen: { value: new THREE.Vector4(1, 1, 1, 0) }, // op papier: hoeveel rood, geel en blauw er al is, en of je op papier bent
+  uPour: { value: new THREE.Vector4(0, 0, 0, 0) }, // een kleur die over het land loopt: vanaf x en z, hoe ver al, en welke (min: hij verdwijnt)
   uShade: { value: 0.6 }, // hoeveel van het gewone licht er overblijft op de muren van een kerker
 };
 
@@ -57,7 +59,23 @@ uniform vec4 uHole;
 uniform vec4 uSea;
 uniform vec3 uSeaColor;
 uniform float uLit;
+uniform vec4 uPen;
+uniform vec4 uPour;
 ${HAZE}
+// Een tekening waar nog kleur in moet: wat nog geen potlood heeft gehad, is wit papier met grijs erop
+vec3 pencil(vec3 c) {
+  vec3 pen = uPen.xyz;
+  if (uPour.w != 0.0) {
+    float d = distance(vWorld.xz, uPour.xy) + sin(vWorld.x * 0.9 + vWorld.y) * 0.8 + sin(vWorld.z * 1.3 - vWorld.y) * 0.6, in_ = 1.0 - smoothstep(uPour.z - 2.0, uPour.z, d);
+    int i = int(abs(uPour.w)) - 1;
+    pen[i] = uPour.w > 0.0 ? max(pen[i], in_) : min(pen[i], 1.0 - in_);
+  }
+  float m = min(c.r, min(c.g, c.b)), L = dot(c, vec3(0.3, 0.59, 0.11));
+  vec3 q = c - m;
+  float y = min(q.r, q.g), cy = min(q.g, q.b), ma = min(q.r, q.b), r = max(0.0, q.r - max(y, ma)), g = max(0.0, q.g - max(y, cy)), b = max(0.0, q.b - max(cy, ma)), e = 0.03;
+  float k = (r * pen.x + y * pen.y + g * min(pen.y, pen.z) + (cy + b) * pen.z + ma * min(pen.x, pen.z) + e * (pen.x + pen.y + pen.z) / 3.0) / (r + g + b + y + cy + ma + e);
+  return mix(vec3(0.9, 0.87, 0.8) * mix(0.02, 1.0, sqrt(clamp(L * 2.1, 0.0, 1.0))), c, k);
+}
 `;
 const FOG = `
 if (uSea.x > 0.5 && vWorld.y < uSea.y) {
@@ -100,7 +118,8 @@ function setup(mat, kind, baked = false) {
         vec4 tile = texture(uTiles, tc);
         tile.rgb *= ${TEX_SCALE.toFixed(1)};
         ${kind === 'loof' ? 'if (tile.a < 0.42) discard;' : ''}
-        diffuseColor.rgb *= tile.rgb;`)
+        diffuseColor.rgb *= tile.rgb;
+        if (uPen.w > 0.5) diffuseColor.rgb = pencil(diffuseColor.rgb);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * (vGlow${kind === 'loof' ? '' : ' + (1.0 - tile.a) * 1.7'}) * (abs(vTile.z - ${T.WINDOW.toFixed(1)}) < 0.5 ? uLit : 1.0);`)
       .replace('#include <fog_fragment>', FOG);

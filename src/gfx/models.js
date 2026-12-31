@@ -10,6 +10,7 @@ import { HATS_KOPER, keyParts, ketel, klokkenmaker, trein, watch } from './model
 import { HATS_ZOUT, hannah, krab, niemand, prisma, vlinder, walvis } from './models_zout.js';
 import { ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos } from './models_wolk.js';
 import { badeend, duiker, garnaal, haai, inktklerk, kluizenaar, kogelvis, kraanvogel, kwal, murene, octaaf, schildpad, werpster } from './models_diep.js';
+import { boekenwurm, gummetje, kat, kladversie, kommaatje, nietmachine, papiervlinder, passer, propje, punaise, punt, schaar, vliegtuigje, zetduivel, zilvervisje } from './models_einde.js';
 import { clamp, lerp } from '../core/util.js';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -682,7 +683,7 @@ function dragon(r, m) {
   };
 }
 
-const KINDS = { badeend, duiker, garnaal, haai, inktklerk, kluizenaar, kogelvis, kraanvogel, kwal, murene, octaaf, schildpad, werpster, ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos, hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
+const KINDS = { boekenwurm, gummetje, kat, kladversie, kommaatje, nietmachine, papiervlinder, passer, propje, punaise, punt, schaar, vliegtuigje, zetduivel, zilvervisje, badeend, duiker, garnaal, haai, inktklerk, kluizenaar, kogelvis, kraanvogel, kwal, murene, octaaf, schildpad, werpster, ballonkobold, bui, bulder, donderschaap, merrie, valk, vonk, weerhaan, windhoos, hannah, krab, niemand, prisma, vlinder, walvis, klokkenmaker, ketel, trein, myceel, slak, humanoid, slime, beast, spider, flyer, wisp, treant, golem, frog, croc, snake, worm, eye, bird, dragon };
 
 export function makeModel(model) {
   const r = new Rig(model);

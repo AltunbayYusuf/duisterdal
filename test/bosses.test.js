@@ -38,7 +38,7 @@ function meet(zone, level = ZONES[zone].dungeon.bossLevel, tough = true) {
 }
 const hit = (g, b, to) => { b.immune = 0; hurtMob(g, b, b.hp - b.maxHp * to, { kind: 'dot', type: 'phys' }); };
 
-test('elke eindbaas heeft drie fases met wachters, en geen klap slaat er een over', () => {
+test('elke eindbaas heeft fases met wachters, en geen klap slaat er een over', () => {
   for (const zone of WORLD) {
     const { g, b, safe } = meet(zone), guards = () => g.mobs.filter((m) => m.owner === b && !m.dead).length;
     assert.ok(roomOf(b.kind), zone);
@@ -47,12 +47,13 @@ test('elke eindbaas heeft drie fases met wachters, en geen klap slaat er een ove
     b.act = null; b.cd.special = 99;
     hit(g, b, 0.05);
     assert.equal(b.phase, 2, `${zone}: na een reuzenklap hoort fase 2 te komen`);
-    assert.ok(b.hp > b.maxHp * 0.55 && !b.dead, `${zone}: ${b.hp} van ${b.maxHp}`);
+    assert.ok(b.hp > b.maxHp * 0.55 && !b.dead && b.phases >= 3, `${zone}: ${b.hp} van ${b.maxHp}`);
     assert.ok(guards() >= 1, `${zone}: geen wachters`);
     const n = guards();
     hit(g, b, 0.02);
     assert.equal(b.phase, 3);
     assert.ok(b.hp > b.maxHp * 0.25 && guards() > n);
+    while (b.phase < b.phases) { const was = b.phase; hit(g, b, 0.001); assert.ok(b.phase === was + 1 && !b.kneel, `${zone}: fase ${was + 1}`); }
     hit(g, b, -1);
     assert.ok(b.kneel && !b.dead && !guards(), `${zone}: bijna verslagen hoort hij om genade te smeken`);
     play(g, 2.3, undefined, safe);

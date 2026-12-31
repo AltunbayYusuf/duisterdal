@@ -5,6 +5,7 @@ import { MOBS, BOSSES, GIANTS } from '../data/mobs.js';
 import { ZONES, OUTPOSTS, STORY, WORLD, reached, runesOf } from '../data/zones.js';
 import { HOME, landOf } from '../isles/index.js';
 import { HARD } from '../data/hard.js';
+import { PENS } from './kleur.js';
 import { FISH } from '../data/fish.js';
 import { cleared, countHard } from './hard.js';
 import { bondRank } from './hire.js';
@@ -41,7 +42,7 @@ export function goalLabel(goal) {
 /** [gedaan, nodig] voor doel i van een opdracht. */
 export function goalState(p, id, i) {
   const goal = questDef(p, id).goals[i], n = goal.n || 1;
-  const have = { village: () => built(p), bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), vuur: () => +p.vuren.includes(goal.zone), rune: () => runesOf(p, goal.land).length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
+  const have = { village: () => built(p), bond: () => +Object.keys(p.mercs).some((k) => bondRank(p, k) > 1), riddles: () => Object.keys(p.riddles).length, pages: () => p.pages.length, briefje: () => p.briefjes.length, kleur: () => p.kleuren.length, boss: () => +p.bosses.includes(goal.zone), visit: () => +p.visited.includes(goal.zone), giant: () => +p.giants.includes(goal.id), vuur: () => +p.vuren.includes(goal.zone), rune: () => runesOf(p, goal.land).length, level: () => p.level, abyss: () => p.abyss, hard: () => countHard(p, goal.level), routes: () => Object.keys(p.routes).length, house: () => +!!p.house, rooms: () => Object.keys(p.house?.items || {}).length, species: () => Object.keys(p.fishBook).length, oldfish: () => Object.keys(p.fishBook).filter((k) => FISH[k]?.rare === 3).length }[goal.type];
   return [Math.min(n, have ? have() : p.quests.active[id]?.[i] || 0), n];
 }
 export const isReady = (p, id) => questDef(p, id).goals.every((_, i) => { const [a, b] = goalState(p, id, i); return a >= b; });
@@ -93,7 +94,9 @@ export function questGoal(g, id) {
     if (goal.poi) return on(goal.land, () => at(world.land.pois.find((o) => o.name === goal.poi), goal.poi));
     if (goal.type === 'barst') return on(goal.land, () => { const b = nearest([...world.breakables]); return b && at(b, b.type === 'wekker' ? 'Wekker' : 'Stuifzwam'); });
     if (goal.type === 'vuur') return on(goal.zone, () => { const o = things('vuur'); return o && at(o, 'Het grote vuur'); });
+    if (goal.type === 'lichten') return on(HOME, () => at(world.vuren.spot, 'Kijk over zee'));
     if (goal.land && goal.land !== here) return on(goal.land, () => null);
+    if (goal.type === 'kleur' || goal.type === 'briefje') { const o = nearest(world.interact.filter((e) => e.use === goal.type && !(goal.type === 'kleur' ? p.kleuren.includes(PENS[e.i]) : p.briefjes.includes(e.i)))); return o ? at(o, goal.type === 'kleur' ? 'Reuzenpotlood' : 'Briefje van de Maker') : null; }
     if (goal.type === 'upgrade' || goal.type === 'craft') return person('bram');
     if (goal.type === 'sell') { const n = nearest(g.npcs.filter((e) => e.def.does === 'shop')); return n ? at(n, n.def.name) : null; }
     if (goal.type === 'routes') { const w = nearest(world.winds.filter((o) => !p.routes[o.id])); return w ? at(w, w.name) : null; }

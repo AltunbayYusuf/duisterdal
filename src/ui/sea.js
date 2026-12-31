@@ -9,8 +9,8 @@ import { clamp, hash, noise, smooth } from '../core/util.js';
 
 // De kaart wordt klein getekend en daarna vergroot, dan zie je mooie grove beeldpunten.
 const W = 280, H = 206, METERS = 11;
-/** Hier liggen de eilanden die nog niemand teruggevonden heeft. */
-const MIST = [[0.43, 0.83], [0.13, 0.8]];
+/** Hier ligt iets wat nog niemand teruggevonden heeft. */
+const MIST = [[0.13, 0.8]];
 /** Waar een eiland op de kaart ligt, van 0 tot 1. */
 export const spotOf = (id) => ISLE[id]?.chart.pos || [0.24, 0.46];
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

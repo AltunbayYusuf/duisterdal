@@ -3,6 +3,7 @@ import { ZONES } from '../data/zones.js';
 import { blend, shade } from '../gfx/build.js';
 import { clamp, rand } from '../core/util.js';
 import { ISLE, ISLES, looks } from '../isles/index.js';
+import { onPaper, paper, tint } from './kleur.js';
 
 // [helder tot, mist vanaf, bewolking, grondmist, in de lucht]
 const PLACE = {
@@ -50,6 +51,14 @@ export function updateWeather(g, dt) {
 }
 
 export function moodFor(g, snap = false) {
+  const m = moodOf(g, snap);
+  if (!onPaper(g)) return m;
+  // Zonder potlood is de lucht papier. Pas met blauw wordt het echt lucht
+  m.paper = paper(g);
+  if (!m.indoor) { const b = tint(g, 2), a = (tint(g, 0) + tint(g, 1) + b) / 3; m.sky = blend('#e9e0cc', m.sky, b); m.fog = blend('#efe8d8', m.fog, a); m.cloud = blend('#ffffff', m.cloud, a); }
+  return m;
+}
+function moodOf(g, snap) {
   const dry = !g.sub && !g.dungeon && g.world?.land.deep && g.hero.y < -3.4; // in de stolp
   if (dry || (g.sub && (g.dungeon ? g.dungeon.flood : g.world.land.deep))) { // onder water
     const n = g.dungeon ? 0.1 : g.night, d = clamp(-g.hero.y / 14, 0, 1);

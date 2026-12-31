@@ -283,7 +283,7 @@ export function newPlayer(cls = 'krijger', name = 'Held') {
     bag: [], stash: [], potions: { hp: 3, mana: 2 }, food: null,
     bosses: [], ways: {}, giants: [], visited: [], runes: [], chests: {}, kills: {}, tally: {}, achievements: [], pets: [], pet: null, horse: false, glider: null, routes: {}, hard: {}, omens: {}, vuren: [], fogs: {},
     rod: 0, fishBook: {}, pantry: {}, dishes: {}, cooked: {}, picked: {}, house: null, rest: null,
-    copied: null, spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null, riddles: {}, pages: [], mercs: {}, hire: null,
+    copied: null, spoils: {}, found: {}, kept: {}, crafted: {}, wares: {}, bagUps: 0, elixirs: {}, feathers: 0, hunt: null, riddles: {}, pages: [], kleuren: [], briefjes: [], woorden: [], mercs: {}, hire: null,
     village: { paid: {}, tax: 0, quiz: 0, asked: 0 }, bless: null, sys: SYSTEM,
     quests: { active: {}, done: [], bounties: 0, offers: {}, track: null }, abyss: 0, clock: 0.3, time: 0, home: 'dorp', seen: {}, tips: {}, bonusSkill: 0,
   };

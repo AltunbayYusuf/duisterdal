@@ -58,7 +58,7 @@ test('eindbazen zijn zwaar maar haalbaar', () => {
   for (const cls of Object.keys(CLASSES)) for (const z of Object.values(ZONES)) {
     const { boss, bossLevel: L } = z.dungeon, p = typical(cls, L - 1);
     const kill = seconds(p, BOSSES[boss], L), die = hitsToDie(p, BOSSES[boss], L);
-    assert.ok(kill > 45 && kill < 240, `${cls} ${boss}: ${kill.toFixed(0)} s`); // alleen met gewone klappen
+    assert.ok(kill > 45 && kill < (BOSSES[boss].phases > 3 ? 320 : 240), `${cls} ${boss}: ${kill.toFixed(0)} s`); // alleen met gewone klappen, en de allerlaatste heeft vijf fases
     assert.ok(die > 1.8, `${cls} ${boss}: dood in ${die.toFixed(1)}`);
   }
 });

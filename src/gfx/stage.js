@@ -83,12 +83,24 @@ export class Stage {
     this.viewCamera.updateProjectionMatrix();
   }
 
+  /** Op papier zie je lijnen van inkt, en alleen de kleuren die er al zijn. o = { pen: [rood, geel, blauw], pour }, of niets. */
+  paper(o) {
+    const pen = o?.pen || [1, 1, 1], { post } = this;
+    shared.uPen.value.set(...pen, o ? 1 : 0);
+    if (o?.pour) shared.uPour.value.set(...o.pour); else shared.uPour.value.w = 0;
+    if (!post) return;
+    if (!!post.lines !== !!o) { post.lines = !!o; this.resize(); } // alleen hier is de diepte van het beeld nodig
+    post.final.uniforms.ink.value = o ? 1 : 0;
+    post.final.uniforms.hatch.value = o ? 1 - (pen[0] + pen[1] + pen[2]) / 3 : 0;
+  }
+
   /** Alles wat uit zichzelf beweegt. mood komt uit game/mood.js. */
   update(dt, clock, mood) {
     this.time += dt;
     shared.uTime.value = this.time % 3600;
     shared.uWind.value = mood.wind ?? 1;
     shared.uDim.value = mood.dim ?? 1;
+    this.paper(mood.paper);
     const cam = this.camera.position;
     this.sky.update(dt, clock, mood, cam);
     const dark = mood.indoor ? 1 : 1 - this.sky.day;
@@ -126,15 +138,19 @@ export class Stage {
     this.scene.background = null;
     // Eerst de spiegel. Daarna staat alles al op zijn plek en hoeft dat niet nog eens uitgerekend te worden.
     this.scene.matrixWorldAutoUpdate = !this.mirror.render(r, this.scene, this.camera, this.sky.dome, this.water ? [this.water] : []);
+    const { lines } = this.post, gl = lines && r.getContext(), on = shared.uPen.value.w;
     r.setRenderTarget(this.post.main);
     r.clear();
     r.render(this.scene, this.camera);
     this.scene.matrixWorldAutoUpdate = true;
     this.scene.background = bg;
     if (this.viewScene.visible) {
-      r.clearDepth();
+      if (lines) gl.depthRange(0, 0.01); else r.clearDepth(); // zo blijft de diepte van de wereld bewaard, voor de lijnen
+      shared.uPen.value.w = 0; // jij bent wel ingekleurd
       r.render(this.viewScene, this.viewCamera);
+      shared.uPen.value.w = on;
     }
+    if (lines) gl.depthRange(0, 1);
     // Zonnestralen alleen als de zon in beeld (of net erbuiten) staat
     let uv = null;
     const d = this.sky.dir, s = this.sky.sun;

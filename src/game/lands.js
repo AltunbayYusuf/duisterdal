@@ -82,6 +82,7 @@ export function lightFire(g, o) {
   g.weather = { kind: 'helder', left: 240 };
   g.after(1.6, () => g.ui.banner(`Het vuur van ${ISLE[o.id].the}${world.land.name} brandt weer`, `Voor altijd: ${FIRE.hpPct}% meer leven en ${FIRE.dmgPct}% meer schade.`, '#ffcf6a'));
   if (next) g.after(6.5, () => g.ui.msg(`In de verte wordt een donkere vlek zichtbaar. ${next.name} staat nu op de zeekaart.`, '#8fe8ff'));
+  else if (ISLE[o.id].lit) g.after(6.5, () => g.ui.msg(ISLE[o.id].lit, '#ffe45a'));
   checkReady(g);
   checkAchievements(g);
   g.changed();

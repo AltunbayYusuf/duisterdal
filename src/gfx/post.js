@@ -37,8 +37,11 @@ export class Post {
         vec2 d = (vUv - sun) * vec2(aspect, 1.0);
         gl_FragColor = vec4(vec3(s / tot * exp(-dot(d, d) * 2.2)), 1.0);
       }`);
-    this.final = make({ t: { value: null }, bloom: { value: null }, ray: { value: null }, rayColor: { value: new THREE.Color() }, bloomK: { value: 0.7 }, exposure: { value: 1.12 }, hurt: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, edge: { value: new THREE.Color(0, 0, 0) }, edgeK: { value: 0 }, sat: { value: 1.06 }, fade: { value: 0 }, time: { value: 0 }, under: { value: 0 } }, `
+    this.final = make({ t: { value: null }, bloom: { value: null }, ray: { value: null }, rayColor: { value: new THREE.Color() }, bloomK: { value: 0.7 }, exposure: { value: 1.12 }, hurt: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) }, edge: { value: new THREE.Color(0, 0, 0) }, edgeK: { value: 0 }, sat: { value: 1.06 }, fade: { value: 0 }, time: { value: 0 }, under: { value: 0 }, depth: { value: null }, ink: { value: 0 }, hatch: { value: 0 }, px: { value: new THREE.Vector2() } }, `
       uniform sampler2D t, bloom, ray; uniform vec3 rayColor, tint, edge; uniform float bloomK, exposure, hurt, sat, edgeK, fade, time, under;
+      uniform sampler2D depth; uniform float ink, hatch; uniform vec2 px;
+      // Eén gedeeld door de afstand. Op een vlak stuk verandert dat gelijkmatig, dus alles wat schokt is een rand. Het eerste honderdste van de diepte is voor je handen.
+      float inv(vec2 q) { float d = texture2D(depth, q).r; return d < 0.01 ? mix(50.0, 0.1, d * 100.0) + 100.0 : mix(12.5, 0.001, d); }
       vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       void main() {
         vec2 uv = vUv;
@@ -47,6 +50,14 @@ export class Post {
         c = aces(c * exposure * tint);
         c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, sat);
         c = pow(max(c, 0.0), vec3(1.0 / 2.2));
+        if (ink > 0.0) {
+          vec2 w = uv + vec2(sin(uv.y * 190.0), sin(uv.x * 230.0)) * px * 0.55;
+          float o = inv(w), n = abs(inv(w + vec2(px.x, 0.0)) + inv(w - vec2(px.x, 0.0)) + inv(w + vec2(0.0, px.y)) + inv(w - vec2(0.0, px.y)) - 4.0 * o) / (o > 100.0 ? o - 100.0 : o);
+          float L = dot(c, vec3(0.3, 0.59, 0.11)), s = gl_FragCoord.x + gl_FragCoord.y, z = gl_FragCoord.x - gl_FragCoord.y;
+          float h = (1.0 - smoothstep(0.42, 0.6, L)) * step(mod(s, 7.0), 1.6) + (1.0 - smoothstep(0.22, 0.38, L)) * step(mod(z, 7.0), 1.6);
+          c = mix(c, vec3(0.1, 0.09, 0.13), clamp(h, 0.0, 1.0) * hatch * 0.4);
+          c = mix(c, vec3(0.05, 0.045, 0.09), smoothstep(0.014, 0.06, n) * ink * smoothstep(0.0065, 0.02, o));
+        }
         vec2 d = (vUv - 0.5) * vec2(1.15, 1.0);
         float v = dot(d, d);
         c *= 1.0 - v * 0.42;
@@ -63,13 +74,16 @@ export class Post {
   resize(w, h, { samples = 4, bloom = true, rays = true } = {}) {
     this.dispose();
     const o = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples });
+    this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, ...(this.lines && { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }) });
+    this.final.uniforms.depth.value = this.main.depthTexture || null;
+    this.final.uniforms.px.value.set(1 / w, 1 / h).multiplyScalar(Math.max(1, h / 900));
     this.w = w; this.h = h;
     if (bloom) for (let i = 0, a = w, b = h; i < 5 && Math.min(a, b) > 16; i++) this.levels.push(new THREE.WebGLRenderTarget((a = Math.ceil(a / 2)), (b = Math.ceil(b / 2)), o));
     this.ray = rays ? new THREE.WebGLRenderTarget(Math.ceil(w / 4), Math.ceil(h / 4), o) : null;
   }
 
   dispose() {
+    this.main?.depthTexture?.dispose();
     this.main?.dispose();
     this.ray?.dispose();
     for (const l of this.levels) l.dispose();

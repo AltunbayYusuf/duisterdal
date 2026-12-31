@@ -15,13 +15,13 @@ precision highp sampler2D;
 varying vec3 vWorld;
 uniform sampler2D uMap;   // r = hoogte van de bodem, g = soort water (0 helder, 1 moeras, 2 schaduw, 3 spiegel)
 uniform vec3 uLow, uTop, uCam, uSunLight;
-uniform float uTime, uSize, uFogNear, uFogFar, uDeep;
+uniform float uTime, uSize, uFogNear, uFogFar, uDeep, uKind;
 uniform vec4 uRings[${RINGS}]; // x, z, begin, sterkte
 ${HAZE}
 ${MIRRORED}
 float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-vec2 at(vec2 p) { vec2 q = (floor(p) + 0.5) / uSize + 0.5; return q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 ? vec2(-9.0, 0.0) : texture2D(uMap, q).rg; }
+vec2 at(vec2 p) { vec2 q = (floor(p) + 0.5) / uSize + 0.5; return q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 ? vec2(-9.0, uKind) : texture2D(uMap, q).rg; }
 float wave(vec2 p) { return n(p * 0.55 + vec2(uTime * 0.5, uTime * 0.23)) + 0.55 * n(p * 1.3 - vec2(uTime * 0.6, -uTime * 0.4)); }
 void main() {
   vec3 view = vWorld - uCam;
@@ -30,7 +30,7 @@ void main() {
   vec2 m = at(vWorld.xz);
   float depth = ${WATER_Y.toFixed(2)} - m.r;
   float w = wave(p);
-  bool glass = m.g > 2.5;
+  bool ink = m.g > 3.5, glass = m.g > 2.5 && !ink;
   if (uDeep > 0.5 && uCam.y < vWorld.y) {
     // Van onderaf: een dak van licht dat beweegt, en recht boven je het felst
     vec3 dir = normalize(view);
@@ -52,8 +52,8 @@ void main() {
   vec3 nrm = normalize(vec3(slope.x, 1.6, slope.y));
   vec3 v = normalize(view), r = reflect(v, nrm);
   r.y = abs(r.y);
-  vec3 shallow = m.g > 1.5 ? vec3(0.16, 0.08, 0.3) : m.g > 0.5 ? vec3(0.2, 0.26, 0.08) : vec3(0.06, 0.42, 0.5);
-  vec3 deep = m.g > 1.5 ? vec3(0.05, 0.02, 0.12) : m.g > 0.5 ? vec3(0.07, 0.1, 0.04) : vec3(0.015, 0.12, 0.26);
+  vec3 shallow = ink ? vec3(0.03, 0.045, 0.2) : m.g > 1.5 ? vec3(0.16, 0.08, 0.3) : m.g > 0.5 ? vec3(0.2, 0.26, 0.08) : vec3(0.06, 0.42, 0.5);
+  vec3 deep = ink ? vec3(0.004, 0.007, 0.05) : m.g > 1.5 ? vec3(0.05, 0.02, 0.12) : m.g > 0.5 ? vec3(0.07, 0.1, 0.04) : vec3(0.015, 0.12, 0.26);
   float light = 0.25 + 0.75 * clamp(dot(uTop, vec3(0.6)), 0.0, 1.0);
   vec3 col = mix(shallow, deep, smoothstep(0.1, 4.0, depth)) * light;
   vec3 sky = haze(mix(uLow, uTop, pow(clamp(r.y, 0.0, 1.0), 0.6)), r);
@@ -69,7 +69,7 @@ void main() {
   if (at(vWorld.xz + vec2(0, 1)).r > ${WATER_Y.toFixed(2)}) e = min(e, 1.0 - f.y);
   if (at(vWorld.xz - vec2(0, 1)).r > ${WATER_Y.toFixed(2)}) e = min(e, f.y);
   float foam = step(e, 0.16 + 0.16 * sin(uTime * 1.4 + (p.x + p.y) * 0.8) + 0.12 * h(p * 8.0));
-  col = mix(col, vec3(0.92, 0.97, 1.0) * light * 1.15, foam * (m.g > 0.5 ? 0.3 : 0.75));
+  col = mix(col, vec3(0.92, 0.97, 1.0) * light * 1.15, foam * (ink ? 0.0 : m.g > 0.5 ? 0.3 : 0.75));
   col += step(1.36, w) * 0.09 * light; // kleine lichtplekjes op de golven
   float a = mix(0.62, 0.95, smoothstep(0.0, 2.6, depth));
   if (uDeep > 0.5) a = mix(0.5, 0.72, smoothstep(0.0, 6.0, depth)); // hier schemert de stad erdoorheen
@@ -97,7 +97,7 @@ export function makeWater(terrain, sky) {
   for (let i = 0; i < n * n; i++) { data[i * 2] = terrain.h[i]; data[i * 2 + 1] = terrain.waterKind ? terrain.waterKind[i] : 0; }
   const map = new THREE.DataTexture(data, n, n, THREE.RGFormat, THREE.FloatType);
   map.needsUpdate = true;
-  const u = { uMap: { value: map }, uLow: sky.u.uLow, uTop: sky.u.uTop, uCam: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uTime: shared.uTime, uSize: { value: n }, uDeep: { value: terrain.deep ? 1 : 0 }, uFogNear: { value: 60 }, uFogFar: { value: 300 }, uSunDir: shared.uSunDir, uSunGlow: shared.uSunGlow, uRings: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -9, 0)) }, ...reflection };
+  const u = { uMap: { value: map }, uLow: sky.u.uLow, uTop: sky.u.uTop, uCam: { value: new THREE.Vector3() }, uSunLight: { value: new THREE.Color() }, uTime: shared.uTime, uSize: { value: n }, uDeep: { value: terrain.deep ? 1 : 0 }, uKind: { value: terrain.land.liquid || 0 }, uFogNear: { value: 60 }, uFogFar: { value: 300 }, uSunDir: shared.uSunDir, uSunGlow: shared.uSunGlow, uRings: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, -9, 0)) }, ...reflection };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, side: THREE.DoubleSide, vertexShader: 'varying vec3 vWorld; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: FRAG }));
   mesh.position.y = WATER_Y;
   mesh.renderOrder = 1;

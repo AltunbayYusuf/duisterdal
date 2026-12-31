@@ -8,8 +8,8 @@ import { mesh } from '../gfx/build.js';
 import { drop } from './loot.js';
 import { checkReady, onEvent } from './quests.js';
 
-/** Welk water is dit? Een gebied, de zee of lava. Rond een eiland over zee is alles zee, boven de wolken alles wolk, en boven het Verdronken Rijk is het heel diep. */
-export const waterKind = (world, x, z) => (world.hot(x, z, world.terrain.height(x, z)) ? 'lava' : world.land.float ? 'wolken' : world.land.deep ? 'diepzee' : !world.main || Math.hypot(x, z) > world.land.shore - 20 ? 'zee' : world.zoneAt(x, z));
+/** Welk water is dit? Een gebied, de zee of lava. Rond een eiland over zee is alles zee, boven de wolken alles wolk, boven het Verdronken Rijk is het heel diep, en rond Het Einde is alles inkt. */
+export const waterKind = (world, x, z) => (world.hot(x, z, world.terrain.height(x, z)) ? 'lava' : world.land.float ? 'wolken' : world.land.deep ? 'diepzee' : world.land.liquid === 4 ? 'inkt' : !world.main || Math.hypot(x, z) > world.land.shore - 20 ? 'zee' : world.zoneAt(x, z));
 
 /** Plek in het water recht voor je waar de dobber terechtkomt, of null. */
 export function castSpot(g) {

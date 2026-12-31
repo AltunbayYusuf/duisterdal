@@ -161,6 +161,18 @@ const SOUNDS = {
   stone: (s) => { s.noise(0.35, { f: 330, to: 110, v: 0.8 }); s.tone(70, 44, 0.3, { type: 'sine', v: 0.4 }); },
   metal: (s) => { s.tone(740, 700, 0.18, { v: 0.07 }); s.tone(1110, 1040, 0.14, { v: 0.05 }); s.noise(0.05, { type: 'bandpass', f: 3000, v: 0.3 }); },
   neigh: (s) => { s.tone(900, 1250, 0.18, { type: 'sawtooth', v: 0.09, lp: 2400, vib: 26 }); s.tone(1200, 480, 0.6, { type: 'sawtooth', v: 0.1, lp: 2200, vib: 20, at: 0.17 }); },
+  /** Het Einde: krassen, typen, knippen, nieten, en een kat zo groot als een huis. */
+  potlood: (s) => { for (let i = 0; i < 5; i++) s.noise(0.2, { type: 'bandpass', f: 1500 + (i % 2) * 700, to: 1900 + (i % 2) * 500, q: 1.4, v: 0.5, a: 0.03, at: i * 0.2 }); },
+  krabbel: (s) => { for (let i = 0; i < 3; i++) s.noise(0.09, { type: 'bandpass', f: rand(1700, 2600), q: 1.6, v: 0.36, a: 0.01, at: i * 0.1 }); },
+  typ: (s) => { s.noise(0.03, { type: 'bandpass', f: 2300, q: 2, v: 0.9 }); s.tone(210, 120, 0.05, { type: 'square', v: 0.12, lp: 1500 }); s.noise(0.03, { type: 'bandpass', f: 1300, q: 2, v: 0.4, at: 0.06 }); },
+  ping: (s) => { for (const [f, v] of [[2093, 0.2], [4186, 0.07]]) s.tone(f, f, 0.9, { type: 'sine', v }); s.noise(0.3, { type: 'bandpass', f: 900, to: 1500, q: 1, v: 0.2, at: 0.12 }); },
+  scheur: (s) => { s.noise(0.5, { type: 'bandpass', f: 1100, to: 3600, q: 0.7, v: 0.7, a: 0.03 }); for (let i = 0; i < 7; i++) s.noise(0.02, { type: 'bandpass', f: rand(2000, 4000), q: 3, v: 0.4, at: i * 0.06 }); },
+  knip: (s) => { for (const at of [0, 0.2]) { s.noise(0.09, { type: 'bandpass', f: 3400, to: 5200, q: 3, v: 0.5, at }); s.tone(1500, 2300, 0.05, { type: 'triangle', v: 0.12, at: at + 0.07 }); } },
+  niet: (s) => { s.noise(0.04, { type: 'bandpass', f: 1700, q: 2, v: 0.9 }); s.tone(150, 80, 0.07, { type: 'square', v: 0.16, lp: 900 }); s.tone(2600, 2200, 0.05, { v: 0.07, at: 0.04 }); },
+  prop: (s) => { for (let i = 0; i < 6; i++) s.noise(0.04, { type: 'bandpass', f: rand(900, 2600), q: 1.5, v: 0.4, at: i * 0.035 }); },
+  slurp: (s) => { s.noise(0.5, { type: 'bandpass', f: 500, to: 1700, q: 4, v: 0.5, a: 0.12 }); s.tone(300, 90, 0.16, { type: 'sine', v: 0.24, at: 0.62 }); },
+  miauw: (s) => { s.tone(300, 620, 0.3, { type: 'sawtooth', v: 0.16, lp: 1500, vib: 5, a: 0.08 }); s.tone(620, 230, 0.7, { type: 'sawtooth', v: 0.18, lp: 1300, vib: 6, a: 0.02, at: 0.28 }); },
+  spin: (s) => { for (let i = 0; i < 18; i++) s.noise(0.05, { type: 'bandpass', f: 90 + (i % 9) * 5, q: 3, v: 0.8, at: i * 0.075 }); },
   /** Wolkenrijk: een wolk die niest, een schaap, een haan, een vinger tegen de lippen, een gaap, en iemand die eindelijk slaapt. */
   nies: (s) => { for (const [f, at] of [[300, 0], [360, 0.24]]) { s.noise(0.2, { type: 'bandpass', f: f * 3, to: f * 5, q: 1, v: 0.2, a: 0.14, at }); s.tone(f, f * 1.3, 0.18, { type: 'triangle', v: 0.1, a: 0.1, at }); } s.noise(0.5, { f: 3400, to: 260, v: 0.9, at: 0.52 }); s.tone(420, 90, 0.34, { type: 'sawtooth', v: 0.2, lp: 1500, at: 0.52 }); },
   beh: (s) => s.tone(rand(330, 420), 290, 0.55, { type: 'sawtooth', v: 0.12, lp: 1500, vib: 24, a: 0.05 }),

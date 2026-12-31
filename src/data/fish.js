@@ -49,6 +49,10 @@ export const FISH = {
   reuzenpaling: { name: 'Sidderaal van de Achtste', in: ['diepzee'], w: 5, rare: 2, cm: [220, 480], price: 460, pull: 0.88, look: { l: 1.8, h: 0.18, body: '#3a4a2a', fin: '#ffe24a', belly: '#d8e08a', eel: true, glow: 0.5 } },
   // De drie waar de verhalen over gaan
   oudesnoek: { name: 'Oude Koning Snoek', in: ['weide'], w: 0.6, rare: 3, cm: [160, 210], price: 1050, pull: 0.92, look: { l: 1.7, h: 0.4, body: '#3f5a2a', fin: '#ffcf3e', belly: '#e8e0a0', stripe: '#ffe08a', horn: true, glow: 0.3 } },
+  inktvis: { name: 'Inktvis (helemaal van inkt)', in: ['inkt'], w: 38, rare: 0, cm: [20, 60], price: 90, pull: 0.4, look: { l: 0.9, h: 0.4, body: '#1f2a5a', fin: '#2f4ac8', belly: '#5a7ae8' } },
+  vloeivis: { name: 'Vloeivis', in: ['inkt'], w: 22, rare: 1, cm: [30, 80], price: 190, pull: 0.62, look: { l: 0.8, h: 0.7, body: '#f4b8c8', fin: '#e88aa8', belly: '#fbe4ea', stripe: '#3a4a9a' } },
+  vulpenvis: { name: 'Vulpenvis', in: ['inkt'], w: 14, rare: 1, cm: [60, 160], price: 230, pull: 0.74, look: { l: 1.5, h: 0.3, body: '#8a2030', fin: '#e8b84a', belly: '#e8b84a', sword: true } },
+  schetswalvis: { name: 'Walvis in potlood (nog niet af)', in: ['inkt'], w: 5, rare: 2, cm: [300, 900], price: 540, pull: 0.9, look: { l: 1.7, h: 0.7, body: '#f4f0e4', fin: '#3a3850', belly: '#ffffff', stripe: '#3a3850' } },
   maanvis: { name: 'Maanvis', in: ['zee'], w: 1.6, rare: 3, night: true, cm: [120, 300], price: 1540, pull: 0.94, look: { l: 1.1, h: 1.05, body: '#dfe8ff', fin: '#8fb0ff', belly: '#ffffff', glow: 0.45 } },
   sterrensteur: { name: 'Sterrensteur', in: ['sneeuw', 'schaduw'], w: 0.9, rare: 3, night: true, cm: [150, 280], price: 1820, pull: 0.95, look: { l: 1.8, h: 0.36, body: '#1f2a5a', fin: '#ffe95a', belly: '#8fa8ff', stripe: '#ffe95a', glow: 0.9 } },
 };

@@ -18,7 +18,7 @@ import { lost } from './clouds.js';
 import { WATER } from '../world/terrain.js';
 
 const FROZEN = tinted('#6fc8ff', 0.5), POISON = tinted('#6ad82a', 0.22), CURSED = tinted('#a03cff', 0.25), STILL = tinted('#ffd9a0', 0.5), PALE = tinted('#a8ccff', 0.42);
-const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth, treant: () => '#6a9a3a', spider: () => '#7ab83a', eye: () => '#b05cff', worm: () => '#8a5a2a', flyer: () => '#a8b83a' };
+const BLOOD = { slime: (m) => m.skin, wisp: (m) => m.skin, golem: (m) => m.cloth, treant: () => '#6a9a3a', spider: () => '#7ab83a', eye: () => '#b05cff', worm: () => '#8a5a2a', flyer: () => '#a8b83a', kat: () => '#ffc88a', punt: () => '#3a3850', ...Object.fromEntries(['propje', 'schaar', 'punaise', 'nietmachine', 'gummetje', 'kladversie', 'vliegtuigje', 'passer', 'boekenwurm', 'zetduivel'].map((k) => [k, () => '#fbf6ea'])) }; // papier bloedt snippers
 
 export function makeMob(g, kind, x, z, o = {}) {
   const giant = GIANTS[kind], base = MOBS[giant?.base] || MOBS[kind];
@@ -30,7 +30,9 @@ export function makeMob(g, kind, x, z, o = {}) {
   const mul = (k) => (elite || []).reduce((v, e) => v * (e[k] || 1), 1), H = g.dungeon && g.hard ? HARD[g.hard] : { hp: 1, dmg: 1, reward: 1 };
   const rig = makeModel({ ...def.model, ...(def.model.self ? { ...heroModel(g.p), eyes: def.model.eyes } : null), scale }); // een evenbeeld ziet eruit zoals jij
   const m = {
-    kind, def, ai: def.ai || {}, level, elite, boss, phase: 1, giant: giant ? kind : null, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
+    kind, def, ai: def.ai || {}, level, elite, boss, phase: 1, phases: def.phases || (giant ? 2 : 3), giant: giant ? kind : null,
+    /** Hoe wild hij vecht, van 1 tot 3. Wie meer dan drie fases heeft, is pas in de allerlaatste razend. */
+    get fury() { return this.phases < 4 ? this.phase : this.phase === this.phases ? 3 : Math.min(2, this.phase); }, zone: o.zone || g.area.zoneAt(x, z), room: o.room, camp: o.camp, key: o.key, minion: o.minion,
     name: elite ? `${elite.map((e, i) => (i ? e.name.toLowerCase() : e.name)).join(' ')} ${def.name}` : def.name,
     x, z, base: 0, y: 0, hov: 0, over: !!def.ai?.fly, r: rig.radius, fit: g.dungeon && !boss ? Math.min(rig.radius, 0.6) : undefined, h: rig.height, rig, yaw: rand(0, 6.28), kx: 0, kz: 0,
     maxHp: Math.round(s.maxHp * mul('hp') * H.hp), dmg: s.dmg * mul('dmg') * H.dmg, xp: (boss ? plain.xp * R.BOSS_REWARD * (giant ? 0.8 : 1) : o.minion ? 0 : s.xp) * H.reward, gold: (boss ? plain.gold * R.BOSS_REWARD : s.gold) * H.reward,
@@ -364,6 +366,16 @@ export function updateMob(g, m, dt) {
     rig.group.scale.setScalar(Math.max(0.01, 1 - Math.max(0, m.deadT - 2.2) * 2.4));
     if (m.deadT > 0.8) g.particles.burst(m.x, m.base + rand(0, m.h), m.z, { n: 3, color: ['#fff6d0', '#8fe8ff', '#ffe08a'], speed: 0.8, up: 2.2, size: 0.12, life: 1.2, gravity: -0.6, glow: 2.4, spread: m.r });
     if (m.deadT > 2.7) removeMob(g, m);
+    return;
+  }
+  if (m.dead && m.def.sleeps) { // moe gespeeld: ze blijft nog een poosje liggen slapen
+    m.deadT += dt;
+    rig.slaap = Math.min(1, m.deadT / 1.4);
+    rig.group.position.set(m.x, m.base, m.z);
+    rig.group.scale.setScalar(Math.max(0.01, Math.min(1, (m.deadT > 240 ? 240.4 - m.deadT : 1) * 2.5)));
+    rig.animate({ t: m.t, walk: 0, move: 0, atk: 0, hover: 0 });
+    if (Math.random() < dt * 0.5) { g.float(m, 'Zzz', '#ffe8c0', 1); if (D < 22) g.sound('spin', m); }
+    if (m.deadT > 240.4) removeMob(g, m);
     return;
   }
   if (m.dead) {

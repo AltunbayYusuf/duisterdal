@@ -65,7 +65,7 @@ const kill = (mobs, n, label) => ({ type: 'kill', mobs, n, label }), it = (type,
 export const diep = {
   id: 'diep', name: 'Verdronken Rijk', the: 'het ', land,
   camp: { name: 'Kamp Dijkbreuk', x: 0, z: 143 },
-  chart: { pos: [0.85, 0.62], text: 'Een dijk, een torenspits en een gouden kraan. De rest van de stad staat op de bodem.', warn: 'Je kunt onder water gewoon ademen. Spatie is omhoog, en omlaag gaat vanzelf.' },
+  chart: { pos: [0.85, 0.66], text: 'Een dijk, een torenspits en een gouden kraan. De rest van de stad staat op de bodem.', warn: 'Je kunt onder water gewoon ademen. Spatie is omhoog, en omlaag gaat vanzelf.' },
 
   zone: {
     name: 'Verdronken Rijk', levels: [82, 90], deg: null, map: '#3aa6b0', fog: '#cfeaf0', sky: '#3a9be0',
